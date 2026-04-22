@@ -33,6 +33,14 @@ public sealed class GalleryWindow : BaseWindow
     /// </summary>
     private readonly Dictionary<int, GalleryEntry> _dragMap = new();
 
+    /// <summary>
+    /// Host-supplied callback fired when the user picks "load workflow"
+    /// on a gallery entry carrying embedded ComfyUI metadata. Port of
+    /// Python <c>on_load_workflow: Callable[[Path], None] | None</c>.
+    /// OomfiApp wires this to <c>WorkflowFileOps.OpenFromPng</c>.
+    /// </summary>
+    public Action<string>? OnLoadWorkflow { get; set; }
+
     public GalleryWindow(object app) : base(app, "Gallery")
     {
     }

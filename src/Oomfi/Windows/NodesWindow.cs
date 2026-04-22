@@ -101,6 +101,15 @@ public sealed class NodesWindow : BaseWindow
     /// </summary>
     public NodeEditorWidget? ActiveWidget => _widget;
 
+    /// <summary>
+    /// Per-tab widget surrogate map — the C# port uses a single reusable
+    /// widget with stashed per-tab session state, but downstream tracing
+    /// code (OomfiApp.RebindNodeRenderDelegate) still wants a dict-like
+    /// Count so the event log keeps its "editor_tabs=N" field. We expose
+    /// the tab-session dict under the Python name <c>_widgets</c> → Widgets.
+    /// </summary>
+    public IReadOnlyDictionary<string, EditorSessionState> Widgets => _tabSessions;
+
     public bool ShowPalette => _showPalette;
     public void SetPaletteVisible(bool value) => _showPalette = value;
 
