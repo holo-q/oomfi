@@ -118,9 +118,10 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
         ImGui.PushID(pin.Name);
         try
         {
+            var ctx = ComfyParamSurfaceHelpers.CreateEditContext(workflow, nodeId, parameters);
             _params.GuiParamLabel(pin);
             GuiBrowseButton(pin);
-            _params.GuiParamControl(workflow, nodeId, pin, parameters);
+            _params.GuiParamControl(ctx, pin);
             ImGui.Spacing();
         }
         finally

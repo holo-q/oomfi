@@ -169,6 +169,7 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vec2(8.0f, 6.0f));
         try
         {
+            var ctx = ComfyParamSurfaceHelpers.CreateEditContext(workflow, nodeId, parameters);
             CardGrid.BeginChildCard($"##drawer_card_{nodeId}");
             try
             {
@@ -197,7 +198,7 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
                             ImGui.PushID(pin.Name);
                             try
                             {
-                                _params.GuiParamControl(workflow, nodeId, pin, parameters);
+                                _params.GuiParamControl(ctx, pin);
                             }
                             finally
                             {
