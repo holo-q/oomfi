@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace Oomfi.Platform;
 
 /// <summary>
@@ -8,5 +10,12 @@ public sealed class HistoryStatus
 {
     public string StatusStr { get; set; } = "";
     public bool Completed { get; set; }
-    public List<object?> Messages { get; set; } = new();
+    public JsonArray Messages { get; set; } = new();
+
+    public static HistoryStatus FromJson(JsonObject obj) => new()
+    {
+        StatusStr = ComfyJson.String(obj, "status_str"),
+        Completed = ComfyJson.Bool(obj, "completed"),
+        Messages = ComfyJson.CloneArray(obj["messages"]),
+    };
 }

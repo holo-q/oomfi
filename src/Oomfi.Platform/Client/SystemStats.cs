@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace Oomfi.Platform;
 
 /// <summary>
@@ -9,40 +11,45 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class SystemStats
 {
-    public Dictionary<string, object?> System { get; set; } = new();
+    public JsonObject System { get; set; } = new();
     public List<DeviceInfo> Devices { get; set; } = new();
+    public JsonObject? Extra { get; set; }
 
-    public string ComfyuiVersion
-        => System.TryGetValue("comfyui_version", out var v) && v is string s ? s : "";
+    public string ComfyuiVersion => ComfyJson.String(System, "comfyui_version");
 
-    public static SystemStats FromRaw(IReadOnlyDictionary<string, object?> data)
+    public static SystemStats FromJson(JsonNode? node)
     {
+        var data = ComfyJson.AsObject(node);
         var devs = new List<DeviceInfo>();
-        if (data.TryGetValue("devices", out var d) && d is IEnumerable<object?> list)
+        if (data["devices"] is JsonArray devices)
         {
-            foreach (var entry in list)
+            foreach (var entry in devices)
             {
-                if (entry is not IReadOnlyDictionary<string, object?> dd) continue;
-                T Get<T>(string key, T fallback)
-                    => dd.TryGetValue(key, out var x) && x is T t ? t : fallback;
+                if (entry is not JsonObject dd) continue;
                 devs.Add(new DeviceInfo
                 {
-                    Name = Get("name", ""),
-                    Type = Get("type", ""),
-                    Index = Get("index", 0),
-                    VramTotal = Get<long>("vram_total", 0),
-                    VramFree = Get<long>("vram_free", 0),
-                    TorchVramTotal = Get<long>("torch_vram_total", 0),
-                    TorchVramFree = Get<long>("torch_vram_free", 0),
+                    Name = ComfyJson.String(dd, "name"),
+                    Type = ComfyJson.String(dd, "type"),
+                    Index = ComfyJson.Int(dd, "index"),
+                    VramTotal = ComfyJson.Long(dd, "vram_total"),
+                    VramFree = ComfyJson.Long(dd, "vram_free"),
+                    TorchVramTotal = ComfyJson.Long(dd, "torch_vram_total"),
+                    TorchVramFree = ComfyJson.Long(dd, "torch_vram_free"),
                 });
             }
         }
+
         return new SystemStats
         {
-            System = data.TryGetValue("system", out var s)
-                && s is IReadOnlyDictionary<string, object?> sd
-                    ? new Dictionary<string, object?>(sd) : new(),
+            System = ComfyJson.CloneObject(data["system"]) ?? new JsonObject(),
             Devices = devs,
+            Extra = ComfyJson.ExtraOrNull(data, "system", "devices"),
         };
+    }
+
+    public static SystemStats FromRaw(IReadOnlyDictionary<string, object?> data)
+    {
+        var json = JsonSerializer.SerializeToNode(data);
+        return FromJson(json);
     }
 }

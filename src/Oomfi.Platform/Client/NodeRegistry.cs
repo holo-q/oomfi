@@ -20,6 +20,18 @@ public sealed class NodeRegistry : INodeTypeProvider
 
     public Dictionary<string, ComfyNodeDef> Defs { get; } = new();
 
+    public void LoadFromObjectInfo(ComfyObjectInfoResponse data)
+    {
+        Defs.Clear();
+        foreach (var (name, nodeDef) in data.Nodes)
+        {
+            using var doc = JsonDocument.Parse(nodeDef.ToJsonString());
+            Defs[name] = ComfyNodeDef.ParseNodeDef(name, doc.RootElement);
+        }
+
+        trace.TraceEvent("registry.object_info.loaded", $"node_types={Defs.Count}");
+    }
+
     /// <summary>Parse <c>/object_info</c> response into ComfyNodeDef instances.</summary>
     public void LoadFromObjectInfo(IReadOnlyDictionary<string, object?> data)
     {

@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace Oomfi.Platform;
 
 /// <summary>
@@ -8,6 +10,31 @@ public sealed class QueueStatus
 {
     public List<QueueItem> Running { get; set; } = new();
     public List<QueueItem> Pending { get; set; } = new();
+    public JsonObject? Extra { get; set; }
+
+    public static QueueStatus FromJson(JsonNode? node)
+    {
+        var obj = ComfyJson.AsObject(node);
+
+        static List<QueueItem> Parse(JsonObject obj, string key)
+        {
+            if (obj[key] is not JsonArray list) return new();
+            var result = new List<QueueItem>();
+            foreach (var entry in list)
+            {
+                if (entry is JsonArray tuple)
+                    result.Add(QueueItem.FromJson(tuple));
+            }
+            return result;
+        }
+
+        return new QueueStatus
+        {
+            Running = Parse(obj, "queue_running"),
+            Pending = Parse(obj, "queue_pending"),
+            Extra = ComfyJson.ExtraOrNull(obj, "queue_running", "queue_pending"),
+        };
+    }
 
     public static QueueStatus FromRaw(IReadOnlyDictionary<string, object?> data)
     {
