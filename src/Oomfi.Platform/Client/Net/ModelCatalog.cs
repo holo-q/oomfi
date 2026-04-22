@@ -55,7 +55,7 @@ public sealed class ModelCatalog
     /// </summary>
     public ImmutableArray<ModelCatalogSection> GetSections() => _sections;
 
-    public string? GetPinFolderHint(IPinDef pin)
+    public string? GetPinFolderHint(PinDef pin)
         => PinAcceptsModel(pin) ? ModelPinFolderHint(pin) : null;
 
     // ── Pin heuristics ─────────────────────────────────────────────────────
@@ -68,7 +68,7 @@ public sealed class ModelCatalog
             || lo.Contains(".bin") || lo.Contains(".safetensors") || lo.Contains(".gguf");
     }
 
-    static bool PinAcceptsModel(IPinDef pin)
+    static bool PinAcceptsModel(PinDef pin)
     {
         var options = pin.Options;
         var pinName = pin.Name.ToLowerInvariant();
@@ -81,7 +81,7 @@ public sealed class ModelCatalog
         return typeTokens.Any(t => typeName.Contains(t));
     }
 
-    static string? ModelPinFolderHint(IPinDef pin)
+    static string? ModelPinFolderHint(PinDef pin)
     {
         var lo = pin.Name.ToLowerInvariant();
         if (lo.Contains("ckpt") || lo.Contains("checkpoint")) return "checkpoints";
@@ -99,7 +99,7 @@ public sealed class ModelCatalog
     // ── Assignment surface ─────────────────────────────────────────────────
 
     public List<ModelAssignmentTarget> QueryTargets(
-        IWorkflowGraph workflow, string nodeId, Func<IPinDef, bool> editable)
+        WorkflowGraph workflow, string nodeId, Func<PinDef, bool> editable)
     {
         var node = workflow.GetNodes().FirstOrDefault(n => n.Id == nodeId);
         if (node is null) return new();
@@ -123,7 +123,7 @@ public sealed class ModelCatalog
         return targets;
     }
 
-    public void Assign(IWorkflowGraph workflow, string nodeId, string pinName, string modelName)
+    public void Assign(WorkflowGraph workflow, string nodeId, string pinName, string modelName)
     {
         workflow.SetNodeParam(nodeId, pinName, modelName);
         _notifier?.Push($"Assigned {modelName} -> {pinName}", duration: 2.5);

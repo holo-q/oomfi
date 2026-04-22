@@ -17,7 +17,7 @@ namespace Oomfi.Platform;
 ///   <item><see cref="INotifier"/>? notifier -- push notifications.</item>
 ///   <item>workflowProvider -- callable returning (workflow, activeId) when a
 ///         prompt needs to be queued, avoiding a direct workspace reach-through.</item>
-///   <item><see cref="IWorkflowOutputHistory"/> outputHistory -- prompt/run tracking.</item>
+///   <item><see cref="WorkflowOutputHistory"/> outputHistory -- prompt/run tracking.</item>
 ///   <item>workspaceLabel -- callable returning the human label for a workflow id.</item>
 ///   <item>onRefresh -- callback to trigger a server-wide panel refresh.</item>
 /// </list>
@@ -36,7 +36,7 @@ public sealed class QueueController
     readonly ComfyClient _client;
     readonly WSListener _listener;
     readonly INotifier? _notifier;
-    readonly Func<(IWorkflowGraph Graph, string? ActiveId)?> _workflowProvider;
+    readonly Func<(WorkflowGraph Graph, string? ActiveId)?> _workflowProvider;
     readonly IWorkflowOutputHistory _outputHistory;
     readonly Func<string?, string> _workspaceLabel;
     readonly Action _onRefresh;
@@ -49,7 +49,7 @@ public sealed class QueueController
         ComfyClient client,
         WSListener listener,
         INotifier? notifier,
-        Func<(IWorkflowGraph Graph, string? ActiveId)?> workflowProvider,
+        Func<(WorkflowGraph Graph, string? ActiveId)?> workflowProvider,
         IWorkflowOutputHistory outputHistory,
         Func<string?, string> workspaceLabel,
         Action onRefresh)

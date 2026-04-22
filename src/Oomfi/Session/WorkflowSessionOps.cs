@@ -269,7 +269,6 @@ public interface ISessionOpsWorkspace
     WorkflowTab Create(string name, WorkflowGraph workflow, string? savePath = null);
 }
 
-public interface INotifier
-{
-    void Push(string message, double duration);
-}
+// (Previous Oomfi-local INotifier stub lived here. Folded into
+// Vibekit.Core.Chrome.INotifier — see GlobalUsings.cs. The interface now
+// carries Push/Dismiss/Clear; WorkflowSessionOps only needs Push.)

@@ -26,9 +26,24 @@ public sealed class GalleryWindow : BaseWindow
     /// <summary>Per-instance view state — thumbnail size, sort order, filename visibility.</summary>
     public GalleryWindowPrefs Prefs { get; } = new();
 
+    /// <summary>
+    /// Drag-id → gallery entry map. Populated each frame as thumbnails are
+    /// rendered and the dnd source sets a small int payload; AppWindowSet
+    /// resolves the payload back to a filesystem path via <see cref="ResolveDrag"/>.
+    /// </summary>
+    private readonly Dictionary<int, GalleryEntry> _dragMap = new();
+
     public GalleryWindow(object app) : base(app, "Gallery")
     {
     }
+
+    /// <summary>
+    /// Resolve an integer drag payload back to its <see cref="GalleryEntry"/>.
+    /// Port of Python <c>resolve_drag(drag_id)</c>. Consumers (AppWindowSet →
+    /// NodeImageStore) read the entry's <c>Path</c> to stage an assignment.
+    /// </summary>
+    public GalleryEntry? ResolveDrag(int dragId) =>
+        _dragMap.TryGetValue(dragId, out var e) ? e : null;
 
     public override void GuiInside()
     {

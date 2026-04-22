@@ -21,6 +21,11 @@ global using Vibekit.Core;
 // implement on_hot_reload handlers without depending on the dev-host
 // supervisor assembly. The HotReloadBridge already lives here.
 global using Vibekit.Core.Dev;
+// Chrome namespace owns the Notifier + INotifier contract that AppNet,
+// AppDndHandlers, OomfiApp, WorkflowSessionOps etc. inject. Single source
+// of truth — the pair of Oomfi-local INotifier stubs that predated this
+// import have been deleted.
+global using Vibekit.Core.Chrome;
 global using Vibekit.Nodes;
 global using Vibekit.Tracing;
 // Absorbed from the dissolved Oomfi.Prefs GlobalUsings — Prefs tabs use

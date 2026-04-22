@@ -64,9 +64,12 @@ public sealed class NodesWindow : BaseWindow
     private CategoryNode? _catTree;
 
     // --- Render delegate + font source --------------------------------------
-    // `_delegate` is the ComfyUI-aware NodeRenderDelegate wired by OomfiApp.
+    // `_delegate` is the ComfyUI-aware render delegate wired by OomfiApp.
+    // Typed on the INodeRenderDelegate interface (not the abstract base)
+    // because Oomfi.Platform.ComfyNodeRenderDelegate is a lean implementer
+    // (like ComfyParityDelegate) that doesn't inherit NodeRenderDelegate.
     // `_fontSource` is injected so the widget can share the app's font atlas.
-    private NodeRenderDelegate? _delegate;
+    private INodeRenderDelegate? _delegate;
     private object? _fontSource;
 
     // --- Layout-owned overrides ---------------------------------------------
@@ -131,7 +134,7 @@ public sealed class NodesWindow : BaseWindow
     public void ActivateTab(
         string tabId,
         WorkflowGraph model,
-        NodeRenderDelegate? @delegate = null,
+        INodeRenderDelegate? @delegate = null,
         UndoStack? undo = null,
         EditorSessionState? restoreState = null)
     {
@@ -163,9 +166,17 @@ public sealed class NodesWindow : BaseWindow
         var modelReplaced = false;
         if (_widget is null)
         {
-            // TODO[integration]: NodeEditorWidget ctor signature once the
-            // Vibekit port stabilizes on (id, model, delegate, undo, fontSource).
-            _widget = new NodeEditorWidget();
+            // Vibekit's NodeEditorWidget ctor is
+            // (editorId, model, renderDelegate?, settingsFile, undo?, fontSource?).
+            // The editor id scopes per-instance palette window ids etc; we
+            // anchor it to the tab so multi-tab hot-reload diagnostics stay
+            // legible in traces.
+            _widget = new NodeEditorWidget(
+                editorId: $"oomfi.nodes.{tabId}",
+                model: model,
+                renderDelegate: _delegate,
+                undo: undo,
+                fontSource: _fontSource);
             created = true;
         }
         else
@@ -201,7 +212,7 @@ public sealed class NodesWindow : BaseWindow
     /// code keeps this as a compatibility path; host-side callers should
     /// prefer <see cref="ActivateTab"/>.
     /// </summary>
-    public void SetModel(WorkflowGraph model, NodeRenderDelegate? @delegate = null, UndoStack? undo = null)
+    public void SetModel(WorkflowGraph model, INodeRenderDelegate? @delegate = null, UndoStack? undo = null)
     {
         var tabId = string.IsNullOrEmpty(_activeTabId) ? "_default" : _activeTabId;
         ActivateTab(tabId, model, @delegate, undo);
@@ -225,7 +236,7 @@ public sealed class NodesWindow : BaseWindow
     }
 
     /// <summary>Push a refreshed render delegate to the live widget.</summary>
-    public void RebindDelegate(NodeRenderDelegate? @delegate)
+    public void RebindDelegate(INodeRenderDelegate? @delegate)
     {
         _delegate = @delegate;
         // TODO[integration]: _widget.Delegate = @delegate once the setter lands.

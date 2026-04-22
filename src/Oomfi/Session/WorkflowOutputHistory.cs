@@ -22,7 +22,7 @@ namespace Oomfi;
 ///
 /// Direct port of Python <c>oomfi.session.workflow_output_history.WorkflowOutputHistory</c>.
 /// </summary>
-public sealed class WorkflowOutputHistory
+public sealed class WorkflowOutputHistory : IWorkflowOutputHistory
 {
     static readonly TraceLogger _trace = TraceLogger.Get("oomfi.workflow_output_history");
 

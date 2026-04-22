@@ -16,6 +16,11 @@ global using System.Threading.Tasks;
 global using ImGuiNET;
 
 global using Vibekit.Core;
+// Chrome (toast-style notifier + its INotifier seam) is the cross-project
+// contract QueueController / ModelCatalog / WorkflowSessionOps depend on.
+// Previously we kept two placeholder INotifier copies here and in Oomfi/;
+// both folded into Vibekit.Core.Chrome.INotifier now.
+global using Vibekit.Core.Chrome;
 global using Vibekit.Nodes;
 global using Vibekit.Tracing;
 

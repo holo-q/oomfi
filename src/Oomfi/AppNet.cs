@@ -58,7 +58,12 @@ public sealed class AppNet
         Client = new ComfyClient(address);
         Listener = new WSListener();
 
-        (WorkflowGraph, string?)? WorkflowProvider()
+        // QueueController's workflowProvider delegate expects a
+        // (WorkflowGraph, string?) tuple with NAMED tuple fields matching the
+        // declared Func. CS0407 was raised because the nested method's return
+        // type inferred to the unnamed-tuple shape; naming them (Graph, ActiveId)
+        // matches the delegate signature exactly.
+        (WorkflowGraph Graph, string? ActiveId)? WorkflowProvider()
         {
             var wf = _workspace.Workflow;
             if (wf is null) return null;
@@ -96,7 +101,15 @@ public sealed class AppNet
     public bool WorkspaceHasWorkflow() => Queue.WorkspaceHasWorkflow();
     public ServerExecutionView ExecutionView() => Queue.ExecutionView();
 
-    /// <summary>Bind the listener once and wire all server event routes.</summary>
+    /// <summary>
+    /// Bind the listener once and wire all server event routes.
+    ///
+    /// WSListener delivers a single <see cref="ListenerEventArgs"/> kwargs-bag
+    /// per event — the private handlers below destructure it. This mirrors the
+    /// Python port where the callbacks take <c>**kwargs</c>; we kept the
+    /// original per-event argument names (prompt_id, node_id, …) by reading
+    /// them off the args struct.
+    /// </summary>
     public void Bind()
     {
         if (_bound) return;
@@ -116,6 +129,10 @@ public sealed class AppNet
 
     public void BindConsole(ConsoleWindow console)
     {
+        // TODO[integration]: ConsoleWindow's per-event handlers still use the
+        // legacy (promptId, nodeId, …) positional signatures. δ4 owns the
+        // Windows/* fan-out; once ConsoleWindow gets rewired to take
+        // ListenerEventArgs, these Action<ListenerEventArgs> casts drop.
         Listener.On(ListenerEvent.ExecutionStart, console.OnExecutionStart);
         Listener.On(ListenerEvent.NodeStart, console.OnNodeStart);
         Listener.On(ListenerEvent.NodeComplete, console.OnNodeComplete);
@@ -197,40 +214,46 @@ public sealed class AppNet
         _nodeImages.ClearState();
     }
 
-    void OnServerConnected(string? source = null)
+    void OnServerConnected(ListenerEventArgs _)
     {
+        // Task.Run's return-type inference picks the lambda's last expression;
+        // INotifier.Push returns string, so we discard it explicitly to keep
+        // the lambda Func<Task> (not Func<Task<string?>>) which in turn keeps
+        // the resulting Task non-generic — matches the AsyncThread.Run pattern
+        // used elsewhere in this file.
         _ = Task.Run(async () =>
         {
             await Hydrate(reconnected: false);
-            _notifier?.Push("Connected to ComfyUI", 3.0);
+            _ = _notifier?.Push("Connected to ComfyUI", 3.0);
         });
     }
 
-    void OnServerReconnected(string? source = null)
+    void OnServerReconnected(ListenerEventArgs _)
     {
         _ = Task.Run(async () =>
         {
             await Hydrate(reconnected: true);
-            _notifier?.Push("Reconnected to ComfyUI", 3.0);
+            _ = _notifier?.Push("Reconnected to ComfyUI", 3.0);
         });
     }
 
-    void OnServerDisconnected(string? reason = null)
+    void OnServerDisconnected(ListenerEventArgs _)
     {
         ClearState();
         _notifier?.Push("Disconnected from ComfyUI", 4.0);
     }
 
-    void OnServerReconnecting(string? reason = null)
+    void OnServerReconnecting(ListenerEventArgs _)
     {
         ClearState();
         _notifier?.Push("Reconnecting to ComfyUI…", 3.0);
     }
 
-    void OnNodeStart(string promptId, string nodeId)
+    void OnNodeStart(ListenerEventArgs e)
     {
+        var nodeId = e.NodeId ?? "";
         _windowset.SetExecutingNodes([nodeId]);
-        _outputHistory.MarkPromptStarted(promptId, nodeId);
+        _outputHistory.MarkPromptStarted(e.PromptId, nodeId);
     }
 
     public void ClearExecutionVisuals(string? promptId)
@@ -239,32 +262,41 @@ public sealed class AppNet
         _outputHistory.ClearLivePreviewForPrompt(promptId);
     }
 
-    void OnExecutionComplete(string promptId)
+    void OnExecutionComplete(ListenerEventArgs e)
     {
+        var promptId = e.PromptId ?? "";
         ClearExecutionVisuals(promptId);
         _outputHistory.MarkPromptFinished(promptId, status: "success");
     }
 
-    void OnExecutionError(string promptId, ExecutionError error)
+    void OnExecutionError(ListenerEventArgs e)
     {
+        var promptId = e.PromptId ?? "";
         ClearExecutionVisuals(promptId);
         _outputHistory.MarkPromptFinished(promptId,
             status: "error",
-            errorMessage: error.ExceptionMessage);
+            errorMessage: e.Error?.ExceptionMessage);
     }
 
-    void OnExecutionInterrupted(string promptId)
+    void OnExecutionInterrupted(ListenerEventArgs e)
     {
+        var promptId = e.PromptId ?? "";
         ClearExecutionVisuals(promptId);
         _outputHistory.MarkPromptFinished(promptId, status: "interrupted");
     }
 
-    void OnPreview(byte[] data) =>
-        _textures.StageLivePreview(Listener.CurrentPromptId, data);
-
-    void OnNodeComplete(string promptId, string nodeId, IReadOnlyList<ImageRef> images)
+    void OnPreview(ListenerEventArgs e)
     {
-        foreach (var imgRef in images)
+        if (e.Data is not null)
+            _textures.StageLivePreview(Listener.CurrentPromptId, e.Data);
+    }
+
+    void OnNodeComplete(ListenerEventArgs e)
+    {
+        var promptId = e.PromptId ?? "";
+        var nodeId = e.NodeId ?? "";
+        if (e.Images is null) return;
+        foreach (var imgRef in e.Images)
             _ = Task.Run(() => FetchResultImageAsync(promptId, nodeId, imgRef));
     }
 
@@ -444,7 +476,10 @@ public sealed class AppNet
                     "connected=false queue_remaining=0 has_stats=false");
                 return;
             }
-            var queueStatus = QueueStatus.FromRaw(queueRaw ?? new());
+            // CS0144 previously: `new()` inferred IReadOnlyDictionary which
+            // can't be instantiated. Use a concrete Dictionary for the empty
+            // fallback; FromRaw only reads the interface surface.
+            var queueStatus = QueueStatus.FromRaw(queueRaw ?? new Dictionary<string, object?>());
             var systemStats = statsRaw is not null ? SystemStats.FromRaw(statsRaw) : null;
             SetSnapshot(queueStatus, systemStats);
             _windowset.RefreshModelBrowserIfStale();
