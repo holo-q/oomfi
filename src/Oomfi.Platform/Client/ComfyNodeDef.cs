@@ -7,22 +7,22 @@ namespace Oomfi.Platform;
 /// The graph layer converts this into its own NodeTypeDef for the editor.
 /// Port of <c>client/comfy_node_def.py:ComfyNodeDef</c>.
 /// </summary>
-public sealed class ComfyNodeDef
+public sealed record ComfyNodeDef
 {
-    public string Name { get; set; } = "";
-    public string DisplayName { get; set; } = "";
-    public string Description { get; set; } = "";
-    public string Category { get; set; } = "";
-    public string PythonModule { get; set; } = "";
+    public string Name { get; init; } = "";
+    public string DisplayName { get; init; } = "";
+    public string Description { get; init; } = "";
+    public string Category { get; init; } = "";
+    public string PythonModule { get; init; } = "";
     /// <summary>Ordered list preserving input_order from the server.</summary>
-    public List<NodeInputDef> Inputs { get; set; } = new();
+    public IReadOnlyList<NodeInputDef> Inputs { get; init; } = [];
     // Parallel lists (type name, display name, is_list flag).
-    public List<string> Output { get; set; } = new();
-    public List<string> OutputName { get; set; } = new();
-    public List<bool> OutputIsList { get; set; } = new();
-    public bool OutputNode { get; set; }
-    public bool Deprecated { get; set; }
-    public bool Experimental { get; set; }
+    public IReadOnlyList<string> Output { get; init; } = [];
+    public IReadOnlyList<string> OutputName { get; init; } = [];
+    public IReadOnlyList<bool> OutputIsList { get; init; } = [];
+    public bool OutputNode { get; init; }
+    public bool Deprecated { get; init; }
+    public bool Experimental { get; init; }
 
     public IEnumerable<NodeInputDef> RequiredInputs => Inputs.Where(i => i.Required);
     public IEnumerable<NodeInputDef> OptionalInputs => Inputs.Where(i => !i.Required);
@@ -31,52 +31,127 @@ public sealed class ComfyNodeDef
     /// Parse a single node entry from the /object_info response.
     /// Port of <c>client/comfy_node_def.py:parse_node_def</c>.
     /// </summary>
-    public static ComfyNodeDef ParseNodeDef(string name, IReadOnlyDictionary<string, object?> raw)
+    public static ComfyNodeDef ParseNodeDef(string name, JsonElement raw)
     {
-        var inp = raw.TryGetValue("input", out var i) && i is IReadOnlyDictionary<string, object?> id
-            ? id : new Dictionary<string, object?>();
-        var req = inp.TryGetValue("required", out var r) && r is IReadOnlyDictionary<string, object?> rd
-            ? rd : new Dictionary<string, object?>();
-        var opt = inp.TryGetValue("optional", out var o) && o is IReadOnlyDictionary<string, object?> od
-            ? od : new Dictionary<string, object?>();
+        var inp = GetObject(raw, "input");
+        var req = GetObject(inp, "required");
+        var opt = GetObject(inp, "optional");
+        var order = GetObject(raw, "input_order");
 
-        // Respect input_order if provided, else dict order.
-        var order = raw.TryGetValue("input_order", out var ord)
-            && ord is IReadOnlyDictionary<string, object?> orderDict
-                ? orderDict : new Dictionary<string, object?>();
-        var reqOrder = order.TryGetValue("required", out var ro) && ro is IEnumerable<object?> roe
-            ? roe.OfType<string>().ToList() : req.Keys.ToList();
-        var optOrder = order.TryGetValue("optional", out var oo) && oo is IEnumerable<object?> ooe
-            ? ooe.OfType<string>().ToList() : opt.Keys.ToList();
+        // Respect input_order if provided, else JSON object order. ComfyUI uses
+        // this order as part of the wire contract for widget values.
+        var reqOrder = GetStringArray(order, "required");
+        if (reqOrder.Count == 0) reqOrder = GetPropertyNames(req);
+        var optOrder = GetStringArray(order, "optional");
+        if (optOrder.Count == 0) optOrder = GetPropertyNames(opt);
 
         var inputs = new List<NodeInputDef>();
         foreach (var k in reqOrder)
-            if (req.TryGetValue(k, out var specObj) && specObj is IReadOnlyList<object?> spec)
-                inputs.Add(NodeInputParsing.ParseInputSpec(k, spec, required: true));
+            if (TryGetProperty(req, k, out var spec) && spec.ValueKind == JsonValueKind.Array)
+                inputs.Add(NodeInputParsing.ParseInputSpec(k, ToObjectList(spec), required: true));
         foreach (var k in optOrder)
-            if (opt.TryGetValue(k, out var specObj) && specObj is IReadOnlyList<object?> spec)
-                inputs.Add(NodeInputParsing.ParseInputSpec(k, spec, required: false));
-
-        T Get<T>(string key, T fallback)
-            => raw.TryGetValue(key, out var v) && v is T tv ? tv : fallback;
+            if (TryGetProperty(opt, k, out var spec) && spec.ValueKind == JsonValueKind.Array)
+                inputs.Add(NodeInputParsing.ParseInputSpec(k, ToObjectList(spec), required: false));
 
         return new ComfyNodeDef
         {
             Name = name,
-            DisplayName = Get("display_name", name),
-            Description = Get("description", ""),
-            Category = Get("category", ""),
-            PythonModule = Get("python_module", ""),
+            DisplayName = GetString(raw, "display_name", name),
+            Description = GetString(raw, "description", ""),
+            Category = GetString(raw, "category", ""),
+            PythonModule = GetString(raw, "python_module", ""),
             Inputs = inputs,
-            Output = raw.TryGetValue("output", out var op) && op is IEnumerable<object?> ope
-                ? ope.OfType<string>().ToList() : new(),
-            OutputName = raw.TryGetValue("output_name", out var onm) && onm is IEnumerable<object?> one
-                ? one.OfType<string>().ToList() : new(),
-            OutputIsList = raw.TryGetValue("output_is_list", out var oil) && oil is IEnumerable<object?> oile
-                ? oile.OfType<bool>().ToList() : new(),
-            OutputNode = Get("output_node", false),
-            Deprecated = Get("deprecated", false),
-            Experimental = Get("experimental", false),
+            Output = GetStringArray(raw, "output"),
+            OutputName = GetStringArray(raw, "output_name"),
+            OutputIsList = GetBoolArray(raw, "output_is_list"),
+            OutputNode = GetBool(raw, "output_node", false),
+            Deprecated = GetBool(raw, "deprecated", false),
+            Experimental = GetBool(raw, "experimental", false),
         };
     }
+
+    private static JsonElement GetObject(JsonElement raw, string key)
+    {
+        return raw.ValueKind == JsonValueKind.Object
+               && raw.TryGetProperty(key, out var value)
+               && value.ValueKind == JsonValueKind.Object
+            ? value
+            : default;
+    }
+
+    private static bool TryGetProperty(JsonElement raw, string key, out JsonElement value)
+    {
+        if (raw.ValueKind == JsonValueKind.Object && raw.TryGetProperty(key, out value))
+            return true;
+        value = default;
+        return false;
+    }
+
+    private static string GetString(JsonElement raw, string key, string fallback)
+    {
+        return TryGetProperty(raw, key, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString() ?? fallback
+            : fallback;
+    }
+
+    private static bool GetBool(JsonElement raw, string key, bool fallback)
+    {
+        if (!TryGetProperty(raw, key, out var value)) return fallback;
+        return value.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            _ => fallback,
+        };
+    }
+
+    private static List<string> GetStringArray(JsonElement raw, string key)
+    {
+        if (!TryGetProperty(raw, key, out var value) || value.ValueKind != JsonValueKind.Array)
+            return [];
+        var result = new List<string>();
+        foreach (var item in value.EnumerateArray())
+            if (item.ValueKind == JsonValueKind.String && item.GetString() is { } s)
+                result.Add(s);
+        return result;
+    }
+
+    private static List<bool> GetBoolArray(JsonElement raw, string key)
+    {
+        if (!TryGetProperty(raw, key, out var value) || value.ValueKind != JsonValueKind.Array)
+            return [];
+        var result = new List<bool>();
+        foreach (var item in value.EnumerateArray())
+        {
+            if (item.ValueKind == JsonValueKind.True) result.Add(true);
+            else if (item.ValueKind == JsonValueKind.False) result.Add(false);
+        }
+        return result;
+    }
+
+    private static List<string> GetPropertyNames(JsonElement raw)
+    {
+        if (raw.ValueKind != JsonValueKind.Object) return [];
+        return raw.EnumerateObject().Select(prop => prop.Name).ToList();
+    }
+
+    private static List<object?> ToObjectList(JsonElement raw)
+    {
+        var result = new List<object?>();
+        foreach (var item in raw.EnumerateArray())
+            result.Add(JsonElementToObject(item));
+        return result;
+    }
+
+    private static object? JsonElementToObject(JsonElement raw) => raw.ValueKind switch
+    {
+        JsonValueKind.Object => raw.EnumerateObject()
+            .ToDictionary(prop => prop.Name, prop => JsonElementToObject(prop.Value)),
+        JsonValueKind.Array => raw.EnumerateArray().Select(JsonElementToObject).ToList(),
+        JsonValueKind.String => raw.GetString(),
+        JsonValueKind.Number => raw.TryGetInt64(out var i) ? i : raw.GetDouble(),
+        JsonValueKind.True => true,
+        JsonValueKind.False => false,
+        _ => null,
+    };
 }

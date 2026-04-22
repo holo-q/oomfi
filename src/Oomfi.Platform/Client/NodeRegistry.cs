@@ -16,17 +16,41 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class NodeRegistry : INodeTypeProvider
 {
+    private static readonly TraceLogger trace = TraceLogger.Get("oomfi.node_registry");
+
     public Dictionary<string, ComfyNodeDef> Defs { get; } = new();
 
     /// <summary>Parse <c>/object_info</c> response into ComfyNodeDef instances.</summary>
     public void LoadFromObjectInfo(IReadOnlyDictionary<string, object?> data)
     {
+        // Compatibility seam: ComfyClient still decodes HTTP JSON into the
+        // legacy object tree for queue/history callers. The registry boundary
+        // immediately re-enters System.Text.Json so /object_info itself is
+        // parsed through a typed schema instead of ad hoc object matching.
+        LoadFromObjectInfo(JsonSerializer.SerializeToElement(data));
+    }
+
+    /// <summary>Parse <c>/object_info</c> JSON into ComfyNodeDef instances.</summary>
+    public void LoadFromObjectInfo(JsonElement data)
+    {
         Defs.Clear();
-        foreach (var (name, raw) in data)
+        if (data.ValueKind != JsonValueKind.Object)
         {
-            if (raw is IReadOnlyDictionary<string, object?> rd)
-                Defs[name] = ComfyNodeDef.ParseNodeDef(name, rd);
+            trace.TraceWarn("registry.object_info.skipped", $"kind={data.ValueKind}");
+            return;
         }
+
+        foreach (var prop in data.EnumerateObject())
+        {
+            if (prop.Value.ValueKind != JsonValueKind.Object)
+            {
+                trace.TraceWarn("registry.node_def.skipped", $"name={prop.Name} kind={prop.Value.ValueKind}");
+                continue;
+            }
+            Defs[prop.Name] = ComfyNodeDef.ParseNodeDef(prop.Name, prop.Value);
+        }
+
+        trace.TraceEvent("registry.object_info.loaded", $"node_types={Defs.Count}");
     }
 
     public ComfyNodeDef? Get(string typeName)
