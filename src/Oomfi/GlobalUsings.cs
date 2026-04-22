@@ -16,11 +16,10 @@ global using System.Threading.Tasks;
 global using ImGuiNET;
 
 global using Vibekit.Core;
-// Hot-reload callback contract (ReloadResult, ReloadMode) promoted from
-// Vibekit.DevHost.Dev into Vibekit.Core.Dev so the oomfi app shell can
-// implement on_hot_reload handlers without depending on the dev-host
-// supervisor assembly. The HotReloadBridge already lives here.
-global using Vibekit.Core.Dev;
+// Hot-reload callback contract (ReloadResult, ReloadMode) lives in the
+// pure Vibekit.DevHost library. Core still owns the AppKit-coupled
+// HotReloadBridge, but oomfi only names the app-facing reload contract.
+global using Vibekit.DevHost;
 // Chrome namespace owns the Notifier + INotifier contract that AppNet,
 // AppDndHandlers, OomfiApp, WorkflowSessionOps etc. inject. Single source
 // of truth — the pair of Oomfi-local INotifier stubs that predated this

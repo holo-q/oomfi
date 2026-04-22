@@ -10,6 +10,7 @@
       compiles.
     -->
     <NoWarn>$(NoWarn);CS0169;CS0414;CS0649</NoWarn>
+    <BuildInParallel>false</BuildInParallel>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Core\Vibekit.Core.csproj" />
