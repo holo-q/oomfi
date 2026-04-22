@@ -1,11 +1,3 @@
-// TODO[integration]: IAppWorkspace lives in this file alongside
-// WorkspaceSession. The notifier interface is a small contract for push
-// notifications; the real GUI implementation will live in Oomfi.Gui.
-// Native file-dialog plumbing (open_file / save_file) will arrive from
-// a Vibekit filesystem widget sibling port — for now this class exposes
-// the public API surface and leaves dialog invocation behind
-// NotImplementedException.
-using Oomfi.Platform;
 using Oomfi.Platform;
 
 namespace Oomfi;
@@ -26,11 +18,13 @@ namespace Oomfi;
 /// </summary>
 public sealed class WorkflowSessionOps
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.workflow_session_ops");
+    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.session.ops");
 
     private readonly AppWorkspace _workspace;
     private readonly NodeRegistry _registry;
     private readonly INotifier    _notifier;
+    private readonly Action<Action<string>>? _openFileDialog;
+    private readonly Action<Action<string>>? _saveFileDialog;
 
     private string? _startupLoadPath;
     private string? _pendingOpenPath;
@@ -40,12 +34,16 @@ public sealed class WorkflowSessionOps
         AppWorkspace workspace,
         NodeRegistry registry,
         INotifier notifier,
-        string? loadPath = null)
+        string? loadPath = null,
+        Action<Action<string>>? openFileDialog = null,
+        Action<Action<string>>? saveFileDialog = null)
     {
         _workspace       = workspace;
         _registry        = registry;
         _notifier        = notifier;
         _startupLoadPath = loadPath;
+        _openFileDialog  = openFileDialog;
+        _saveFileDialog  = saveFileDialog;
     }
 
     // ════════════════════════════════════════════════════════════════════
@@ -96,8 +94,21 @@ public sealed class WorkflowSessionOps
     public void OpenPicker()
     {
         _trace.TraceEvent("workflow.dialog.requested", "open");
-        // TODO[integration]: Vibekit.Platform filesystem dialog wrapper.
-        throw new NotImplementedException("cross-worker: native file dialog not yet ported.");
+        if (_openFileDialog is null)
+        {
+            _trace.TraceWarn("workflow.dialog.not_connected", "open");
+            _notifier.Push("Open dialog is not connected", 3.0);
+            return;
+        }
+        try
+        {
+            _openFileDialog(AcceptOpenPath);
+        }
+        catch (Exception exc)
+        {
+            _trace.TraceErr("workflow.dialog.open.failed", exc.GetType().Name);
+            _notifier.Push($"Open dialog failed: {exc.Message}", 5.0);
+        }
     }
 
     /// <summary>Save to current path, or fall through to save_as if no path set.</summary>
@@ -119,8 +130,22 @@ public sealed class WorkflowSessionOps
     public void SaveAs()
     {
         _trace.TraceEvent("workflow.dialog.requested", "save_as");
-        // TODO[integration]: Vibekit.Platform filesystem dialog wrapper.
-        throw new NotImplementedException("cross-worker: native file dialog not yet ported.");
+        if (_workspace.Workflow is null) return;
+        if (_saveFileDialog is null)
+        {
+            _trace.TraceWarn("workflow.dialog.not_connected", "save_as");
+            _notifier.Push("Save dialog is not connected", 3.0);
+            return;
+        }
+        try
+        {
+            _saveFileDialog(AcceptSavePath);
+        }
+        catch (Exception exc)
+        {
+            _trace.TraceErr("workflow.dialog.save_as.failed", exc.GetType().Name);
+            _notifier.Push($"Save dialog failed: {exc.Message}", 5.0);
+        }
     }
 
     /// <summary>Open a JSON workflow file into a new workspace tab.</summary>
