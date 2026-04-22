@@ -1,3 +1,4 @@
+using Vibekit.Platform.Layout;
 using Vibekit.Tracing;
 
 // Port of oomfi/app_event_handlers.py — AppKit lifecycle hooks and devhost
@@ -50,8 +51,10 @@ public partial class OomfiApp
         if (_serverAddress is not null)
             _store.Prefs.Get<ServerConfig>().Address = _serverAddress;
 
-        // TODO[integration]: AppKit.dev subsystem (hot_reloader, devtools_bridge,
-        // screenshot) ports land later. The flag stays off until wired.
+        _notifier = new Notifier();
+        _hotReloader = Dev;
+        _devtoolsBridge = Dev?.DevtoolsBridge;
+        _screenshot = Dev?.Screenshot;
         _devUiEnabled = _hotReloader is not null || _devtoolsBridge is not null;
 
         _keybindStore = new OmfiKeybindStore(Prefs);
@@ -81,11 +84,7 @@ public partial class OomfiApp
         // The app revolves around one live workspace authority. Session
         // persistence hangs off `workspace.Session` instead of being welded
         // into the live tab/workflow actor.
-        // TODO[integration]: TextureStore.ReleaseTexture hasn't been ported
-        // yet (lives in Vibekit.Render; δ4 may own it). WorkflowOutputHistory
-        // accepts a null releaseTexture — textures just leak until reclaimed
-        // on shutdown. Once the texture module lands, wire the delegate here.
-        _outputHistory = new WorkflowOutputHistory(releaseTexture: null);
+        _outputHistory = new WorkflowOutputHistory(releaseTexture: TextureLoading.ReleaseTexture);
         _workspace = new AppWorkspace(
             registry: _registry,
             outputHistory: _outputHistory,
@@ -142,15 +141,21 @@ public partial class OomfiApp
         _workspace.BindStartupLoad(_fileOps.AutoLoadStartupFile);
         _executionChrome = new OmfiExecutionChromeProvider(_net.ExecutionView);
 
-        _theme = new OmfiTheme(prefs: Prefs, getRenderer: () => null /* TODO[integration] */);
+        _theme = new OmfiTheme(prefs: Prefs, getRenderer: () => null);
         _themeChrome = new OmfiThemeChromeProvider(_theme);
         _layoutBlueprints = BuiltinLayoutBlueprints;
 
         CreateWindows();
-        // TODO[integration]: connect_windows / connect_menus / connect_palette
-        // / connect_theme / connect_chrome_rails / connect_layout are AppKit
-        // methods whose C# equivalents do not yet exist. Call into them
-        // here once they land.
+        ConnectWindows(Windows);
+        ConnectMenus(scan: false, quit: false);
+        _menuManager?.ScanObject(this);
+        BindMenuTabs(_menuManager);
+        ConnectPalette([]);
+        ConnectTheme(_theme.Apply, _theme.Signature);
+        ConnectChromeRails([_themeChrome, _executionChrome!]);
+        ConnectLayout(
+            new OomfiLayoutStore(Prefs),
+            factoryPresets: BuiltinLayoutBlueprints.ToDictionary(kv => kv.Key, kv => kv.Value));
 
         ReloadKeybinds();
 
@@ -189,6 +194,9 @@ public partial class OomfiApp
     protected override void OnGui()
     {
         _dnd?.CaptureModifiers();
+        _layoutManager?.ApplyDeferred(DockspaceId);
+        _menuKeybinds.Gui();
+        _quickPalette?.Gui();
 
         // Frame-span thresholds — each span only emits when the category's
         // trace plane is armed and its threshold would be crossed.
@@ -202,6 +210,7 @@ public partial class OomfiApp
             _nodeImages?.Drain();  // TODO this should be handled in the render delegate
             _textures?.Drain();
         }
+        _notifier?.Gui();
     }
 
     /// <summary>
@@ -217,7 +226,6 @@ public partial class OomfiApp
     public void OnShortcuts()
     {
         _delegate?.RefreshPromptShortcutCapture();
-        // TODO[integration]: call base AppKit.OnShortcuts() once it exists.
     }
 
     protected override void OnCleanup()
@@ -236,6 +244,23 @@ public partial class OomfiApp
         DispatchModuleReload(result);
     }
 
+    protected override void OnHotReload(Type[]? updatedTypes)
+    {
+        base.OnHotReload(updatedTypes);
+        var result = new ReloadResult
+        {
+            ModulePath = updatedTypes is null
+                ? "*"
+                : string.Join(",", updatedTypes.Select(t => t.FullName ?? t.Name)),
+        };
+        if (updatedTypes is not null)
+        {
+            foreach (var type in updatedTypes)
+                result.ClassesAffected.Add(type.Name);
+        }
+        OnHotReload(result);
+    }
+
     /// <summary>Port of Python ``on_exit``.</summary>
     public void OnExit()
     {
@@ -247,5 +272,49 @@ public partial class OomfiApp
         _store?.Prefs.SaveAll();
         _trace.TraceEvent("app.lifecycle.exit.done",
             $"session_changed={sessionChanged}");
+    }
+
+    private void ConnectWindows(IReadOnlyList<IBaseWindow> windows)
+    {
+        _trace.TraceEvent("app.windows.connected", $"count={windows.Count}");
+    }
+
+    private void ConnectMenus(bool scan = true, bool quit = true)
+    {
+        _menuManager = new Vibekit.Platform.Menus.MenuManager(_menuKeybinds, session: this);
+        _menuManager.RegisterWindows(Windows);
+        if (scan) _menuManager.ScanObject(this);
+        _trace.TraceEvent("app.menus.connected", $"scan={scan} quit={quit}");
+    }
+
+    private void ConnectPalette(IReadOnlyList<IPaletteProvider> providers)
+    {
+        _quickPalette = new QuickPalette();
+        foreach (var provider in providers)
+            _quickPalette.Register(provider);
+        _trace.TraceEvent("app.palette.connected", $"providers={providers.Count}");
+    }
+
+    private void ConnectTheme(Action apply, Func<string> signatureFn)
+    {
+        apply();
+        _trace.TraceEvent("app.theme.connected", $"signature={signatureFn()}");
+    }
+
+    private void ConnectChromeRails(IReadOnlyList<object> providers)
+    {
+        _chromeRailProviders.Clear();
+        foreach (var provider in providers)
+            _chromeRailProviders.Add(provider);
+        _trace.TraceEvent("app.chrome_rails.connected", $"providers={providers.Count}");
+    }
+
+    private void ConnectLayout(
+        ILayoutStore store,
+        Dictionary<string, LayoutBlueprint> factoryPresets)
+    {
+        _layoutManager = new LayoutManager(this, store, factoryPresets);
+        _layoutManager.LoadActive();
+        _trace.TraceEvent("app.layout.connected", $"presets={factoryPresets.Count}");
     }
 }

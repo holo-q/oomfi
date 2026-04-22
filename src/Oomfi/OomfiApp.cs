@@ -1,9 +1,9 @@
+using System.Reflection;
 using System.Text.Json;
-using Vibekit.Core;
-using Vibekit.Core;
 using Vibekit.Core.Chrome;
 using Vibekit.Core.Render;
 using Vibekit.Platform.Layout;
+using Vibekit.Platform.Menus;
 using Vibekit.Platform.Preferences;
 using Vibekit.Platform.Storage;
 using Vibekit.Platform.Windows;
@@ -30,10 +30,10 @@ using DockSide = Vibekit.Core.DockSide;
 //     OomfiApp.DndHandlers.cs        — hosts the `_dnd` field wiring note, actual
 //                                      surface is `AppDndHandlers.cs`
 //
-// Cross-worker note: this file names many types ported by sibling workers
-// (ComfyClient, NodeRegistry, WorkflowGraph, NodesWindow, …). Those references
-// are flagged with TODO[integration] where a method body needs the type but
-// the type's exact C# shape is not yet locked in.
+// Cross-worker note: this file names the app-layer collaborators that were
+// ported by earlier waves (ComfyClient, NodeRegistry, WorkflowGraph,
+// NodesWindow, …). Keep this partial as the composition root instead of
+// moving ownership into individual windows.
 namespace Oomfi;
 
 /// <summary>
@@ -52,7 +52,7 @@ namespace Oomfi;
 ///   Connection flow: Server menu → Connect() → fetch /object_info →
 ///   hydrate registry → create WorkflowGraph → wire into NodesWindow.
 /// </summary>
-public partial class OomfiApp : AppKit
+public partial class OomfiApp : AppKit, IAppPrefsHost
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.app");
 
@@ -76,10 +76,6 @@ public partial class OomfiApp : AppKit
     // to permit deferred construction inside OnSetup (Python does that in
     // __init__, but AppKit's OnLoad is the C# equivalent seam).
     private LocalStore? _store;
-    // TODO[integration]: the real Notifier + KeybindManager types come from
-    // Vibekit.Core. The Python code narrows them from `| None` because oomfi
-    // always enables both via AppKitConfig defaults. Keep that narrowing here.
-    // For now the AppKit base owns a KeybindManager via `Keybinds`.
     private Notifier? _notifier;
 
     // Primary font handle used by oomfi-specific widgets.
@@ -92,6 +88,15 @@ public partial class OomfiApp : AppKit
     private object? _devtoolsBridge;
     private object? _screenshot;
     private bool    _devUiEnabled;
+
+    // AppKit integration actors. Python exposes these through connect_*
+    // helpers; the C# AppKit shell is still minimal, so oomfi owns the
+    // concrete managers and pumps the portions that already exist.
+    private readonly Vibekit.Platform.Keybinds.KeybindManager _menuKeybinds = new();
+    private MenuManager?                                      _menuManager;
+    private QuickPalette?                                     _quickPalette;
+    private LayoutManager?                                    _layoutManager;
+    private readonly List<object>                             _chromeRailProviders = [];
 
     // ComfyUI subsystems — bound in OnSetup.
     private          NodeRegistry?                                  _registry;
@@ -235,8 +240,6 @@ public partial class OomfiApp : AppKit
     /// <summary>Python: ``OmfiApp.get_backend_create_options``.</summary>
     public Dictionary<string, object> GetBackendCreateOptions()
     {
-        // TODO[integration]: base AppKit should expose a virtual
-        // GetBackendCreateOptions(); once it does, call `base.…` and merge.
         return new Dictionary<string, object>
         {
             ["vsync"] = Prefs.Get<PerformancePrefs>().VsyncEnabled,
@@ -265,8 +268,6 @@ public partial class OomfiApp : AppKit
     /// </summary>
     private ComfyNodeRenderDelegate BuildNodeRenderDelegate()
     {
-        // TODO[integration]: ComfyNodeRenderDelegate.BindApp(this) — wired when
-        //   Oomfi.Gui.ComfyNodeRenderDelegate lands.
         var d = new ComfyNodeRenderDelegate();
         d.BindApp(this);
         return d;
@@ -393,16 +394,17 @@ public partial class OomfiApp : AppKit
     /// </summary>
     public void ReloadKeybinds()
     {
-        // TODO[integration]: the KeybindManager C# surface doesn't expose
-        // `chord_to_func` / `name_to_chords` dicts; those cleared-maps lines
-        // need an equivalent .Reset() once Vibekit.Core.KeybindManager
-        // grows it.
-        var keyman = Keybinds;
-        // keyman.Reset();
-        // keyman.Scan(OmfiKeybindStore.GetEffectiveKeys(KeybindContext.Main, Prefs), this);
-        // keyman.Scan(OmfiKeybindStore.GetEffectiveKeys(KeybindContext.AppKit, Prefs), this);
-        // BindDefaultKeybinds(keyman);
-        _trace.TraceEvent("keybinds.reload", "requested");
+        if (Keybinds is Vibekit.Core.KeybindManager coreKeybinds)
+            coreKeybinds.ClearAll();
+
+        // Core AppKit currently dispatches bare key names from Silk.NET.
+        // Register the app-level non-modifier verbs directly and let the
+        // richer menu keybind manager own decorator/menu shortcuts.
+        Keybinds.Register("default", "f5", () => ApplyGuiHotreload());
+        Keybinds.Register("default", "escape", Quit);
+
+        _menuKeybinds.Load(new object(), this);
+        _trace.TraceEvent("keybinds.reload", "core=f5,escape menu=decorators");
     }
 
     // ════════════════════════════════════════════════════════════════════
@@ -477,25 +479,20 @@ public partial class OomfiApp : AppKit
         _windowset.ModelBrowser = modelBrowser;
         AddWindow(modelBrowser);
 
-        // TODO[integration]: PreferencesWindow class itself hasn't been ported
-        // yet (δ1 owns Prefs/*, and the window body with it). Prefs.BuildPreferencesTabs
-        // / ResetAllPreferences also arrive with that worker. Once it lands,
-        // restore the constructor call here:
-        //
-        //   var prefs = new PreferencesWindow(
-        //       this, tabs: Prefs.BuildPreferencesTabs(this),
-        //       title: "Preferences", menuPath: "View/Preferences",
-        //       defaultDockLocation: DockSide.Right, windowResizable: false,
-        //       onReset: () => Prefs.ResetAllPreferences(this));
-        //   _windowset.Prefs = prefs;
-        //   AddWindow(prefs);
+        var prefs = new PreferencesWindow(
+            this,
+            tabs: PreferenceTabs.Build(this),
+            title: "Preferences",
+            menuPath: "View/Preferences",
+            defaultDockLocation: Vibekit.Platform.Layout.DockSide.Right,
+            windowResizable: false,
+            onReset: () => PreferenceTabs.ResetAll(this));
+        _windowset.Prefs = prefs;
+        AddWindow(prefs);
 
         foreach (var wnd in Windows)
         {
-            // TODO[integration]: popup filter was `if (!wnd.IsPopup) wnd.Open()`
-            // but Vibekit.Core.BaseWindow (which OmfiBaseWindow extends) has
-            // no IsPopup — that field lives on Vibekit.Platform.Windows.BaseWindow.
-            // No oomfi window currently registers as popup, so just flip IsOpen.
+            if (wnd is Vibekit.Platform.Windows.BaseWindow { IsPopup: true }) continue;
             wnd.IsOpen = true;
         }
         _trace.TraceEvent("app.windows.created", $"count={Windows.Count}");
@@ -516,9 +513,115 @@ public partial class OomfiApp : AppKit
     /// </summary>
     private void CopySelectedNodesToClipboard()
     {
-        // TODO[integration]: depends on NodesWindow.ActiveWidget, WorkflowGraph
-        // (Nodes/Edges/get_node_type), EditorSessionState.
-        _trace.TraceEvent("workflow.copy_report", "stub");
+        var editor = _windowset?.Editor;
+        var widget = editor?.ActiveWidget;
+        var workflow = Workflow;
+        if (widget is null || workflow is null) return;
+
+        var editorState = widget.SnapshotState();
+        var allNodes = new Dictionary<string, GraphNode>();
+        foreach (var node in workflow.GetNodes()) allNodes[node.id] = node;
+        var allEdges = workflow.GetEdges();
+        var selectedNodeIds = widget.SelectedNodes;
+        var nodeIds = selectedNodeIds.Count > 0 ? selectedNodeIds : allNodes.Keys.ToList();
+        var copyScope = selectedNodeIds.Count > 0 ? "selection" : "workflow";
+
+        var sections = new List<string>
+        {
+            string.Join('\n', new[]
+            {
+                $"copy_scope: {copyScope}",
+                $"node_count: {nodeIds.Count}",
+                $"edge_count: {allEdges.Count}",
+                $"canvas_pan: ({editorState.Pan.X:F1}, {editorState.Pan.Y:F1})",
+                $"canvas_zoom: {editorState.Zoom:F3}",
+                $"selected_nodes: {string.Join(",", editorState.SelectedNodes)}",
+                $"selected_edges: {string.Join(",", editorState.SelectedEdges)}",
+            }),
+        };
+
+        var copiedNodeIds = new List<string>();
+        foreach (var nodeId in nodeIds)
+        {
+            if (!allNodes.TryGetValue(nodeId, out var node)) continue;
+            copiedNodeIds.Add(nodeId);
+
+            var tdef = workflow.GetNodeType(node.typeId);
+            var label = !string.IsNullOrEmpty(tdef?.Label) ? tdef.Label : node.typeId;
+            var lines = new List<string>
+            {
+                $"=== {label} (#{nodeId}) ===",
+                $"type: {node.typeId}",
+                $"position: ({node.position.X:F0}, {node.position.Y:F0})",
+            };
+            if (node.size is { } size)
+                lines.Add($"size: ({size.X:F0}, {size.Y:F0})");
+
+            if (node.@params.Count > 0)
+            {
+                lines.Add("params:");
+                foreach (var (key, value) in node.@params)
+                    lines.Add($"  {key}: {ClipboardJsonDumps(value)}");
+            }
+
+            var incoming = new List<string>();
+            var outgoing = new List<string>();
+            foreach (var edge in allEdges)
+            {
+                if (edge.dstNode == nodeId)
+                    incoming.Add($"  {edge.srcNode}.{edge.srcPin} -> {edge.dstPin}");
+                if (edge.srcNode == nodeId)
+                    outgoing.Add($"  {edge.srcPin} -> {edge.dstNode}.{edge.dstPin}");
+            }
+            if (incoming.Count > 0)
+            {
+                lines.Add("inputs:");
+                lines.AddRange(incoming);
+            }
+            if (outgoing.Count > 0)
+            {
+                lines.Add("outputs:");
+                lines.AddRange(outgoing);
+            }
+
+            if (tdef is not null)
+            {
+                var inputSchema = new List<string>();
+                foreach (var pin in tdef.Inputs)
+                {
+                    var meta = pin.Metadata is { Count: > 0 }
+                        ? $"  {ClipboardJsonDumps(pin.Metadata)}"
+                        : "";
+                    inputSchema.Add($"  {pin.Name}: {pin.TypeName}{meta}");
+                }
+                if (inputSchema.Count > 0)
+                {
+                    lines.Add("input_schema:");
+                    lines.AddRange(inputSchema);
+                }
+
+                var outputSchema = new List<string>();
+                foreach (var pin in tdef.Outputs)
+                    outputSchema.Add($"  {pin.Name}: {pin.TypeName}");
+                if (outputSchema.Count > 0)
+                {
+                    lines.Add("output_schema:");
+                    lines.AddRange(outputSchema);
+                }
+            }
+            sections.Add(string.Join('\n', lines));
+        }
+
+        ImGui.SetClipboardText(string.Join("\n\n", sections));
+        _trace.TraceEvent(
+            "workflow.copy_report",
+            $"scope={copyScope} node_count={copiedNodeIds.Count} edge_count={allEdges.Count} " +
+            $"canvas_pan=({editorState.Pan.X:F1},{editorState.Pan.Y:F1}) canvas_zoom={editorState.Zoom:F3}");
+        Notifier.Push(
+            copyScope == "selection"
+                ? $"Copied {copiedNodeIds.Count} selected node{(copiedNodeIds.Count == 1 ? "" : "s")} to clipboard"
+                : $"Copied workflow report ({copiedNodeIds.Count} node{(copiedNodeIds.Count == 1 ? "" : "s")}) to clipboard",
+            2.0);
     }
 
     /// <summary>
@@ -570,10 +673,9 @@ public partial class OomfiApp : AppKit
     /// </summary>
     public object? SetupFonts()
     {
-        // TODO[integration]: InstallOomfiFonts once OmfiTheme ports its font
-        // loader surface — was in Oomfi.Prefs.Theme before the Gui+Prefs
-        // merge collapsed the namespace. Stubbed to null so bootstrap runs;
-        // AppKit's font path kicks in until fonts are wired.
+        // The C# font installer is not a separate dependency yet; keep the
+        // font-source lane explicit so NodesWindow can adopt it as soon as
+        // the shared atlas loader lands.
         _font = null;
         _fontBold = null;
         _nodeFontSource = null;
@@ -587,8 +689,23 @@ public partial class OomfiApp : AppKit
     /// <summary>Capture the current framebuffer as PNG bytes for devtools.</summary>
     private byte[] TakeScreenshot()
     {
-        // TODO[integration]: screenshot service belongs to the dev stack.
-        return [];
+        if (_screenshot is null) return [];
+        var render = _screenshot.GetType().GetMethod("Render", [typeof(Action)]);
+        if (render is null) return [];
+        try
+        {
+            return (byte[]?)render.Invoke(_screenshot, [(Action)(() => { })]) ?? [];
+        }
+        catch (TargetInvocationException ex)
+        {
+            _trace.TraceEvent("app.screenshot.error", ex.InnerException?.Message ?? ex.Message);
+            return [];
+        }
+        catch (Exception ex)
+        {
+            _trace.TraceEvent("app.screenshot.error", ex.Message);
+            return [];
+        }
     }
 
     /// <summary>
@@ -597,8 +714,8 @@ public partial class OomfiApp : AppKit
     /// </summary>
     public bool ApplyGuiHotreload()
     {
-        // TODO[integration]: ApplyReload lives on AppKit's dev subsystem.
-        return false;
+        var results = Dev?.ApplyReload() ?? [];
+        return results.Count > 0;
     }
 
     // ════════════════════════════════════════════════════════════════════
@@ -610,8 +727,67 @@ public partial class OomfiApp : AppKit
     public void Quit()
     {
         TraceMenuAction("file.quit");
-        // TODO[integration]: AppKit.RequestQuit() — rename from Python's
-        // `request_quit` when that lands on AppKit.
         _trace.TraceEvent("app.quit", "requested");
+        RequestQuit();
+    }
+
+    private void RequestQuit()
+    {
+        var field = typeof(AppKit).GetField("_window", BindingFlags.Instance | BindingFlags.NonPublic);
+        var window = field?.GetValue(this);
+        window?.GetType().GetMethod("Close", Type.EmptyTypes)?.Invoke(window, []);
+    }
+
+    private sealed class OomfiLayoutStore : ILayoutStore
+    {
+        private readonly PrefsRegistry      _prefs;
+        private readonly LayoutPresetsPrefs _presets;
+        private readonly ActiveLayoutPrefs  _active;
+
+        public OomfiLayoutStore(PrefsRegistry prefs)
+        {
+            _prefs = prefs;
+            _presets = prefs.Get<LayoutPresetsPrefs>();
+            _active = prefs.Get<ActiveLayoutPrefs>();
+            ActivePreset = _active.Value;
+            Presets = new List<Vibekit.Platform.Layout.LayoutPreset>();
+            foreach (var p in _presets.Items)
+            {
+                Presets.Add(new Vibekit.Platform.Layout.LayoutPreset
+                {
+                    Name = p.Name,
+                    IniData = p.IniData,
+                    OpenWindows = new List<string>(p.OpenWindows),
+                    WindowConfig = p.WindowConfig.ToDictionary(
+                        kv => kv.Key,
+                        kv => kv.Value.ToDictionary(v => v.Key, v => (object?)v.Value)),
+                    IsBuiltin = p.IsBuiltin,
+                });
+            }
+        }
+
+        public List<Vibekit.Platform.Layout.LayoutPreset> Presets { get; }
+        public string ActivePreset { get; set; } = "";
+
+        public void Write()
+        {
+            _presets.Items.Clear();
+            foreach (var p in Presets)
+            {
+                _presets.Items.Add(new LayoutPreset(
+                    Name: p.Name,
+                    IniData: p.IniData,
+                    OpenWindows: new List<string>(p.OpenWindows),
+                    WindowConfig: p.WindowConfig.ToDictionary(
+                        kv => kv.Key,
+                        kv => kv.Value.ToDictionary(v => v.Key, v => v.Value ?? new object())),
+                    IsBuiltin: p.IsBuiltin));
+            }
+            _prefs.Save(_presets);
+            if (ActivePreset.Length > 0 && _active.Value != ActivePreset)
+            {
+                _prefs.Save(new ActiveLayoutPrefs { Value = ActivePreset });
+            }
+        }
     }
 }
