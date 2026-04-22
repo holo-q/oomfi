@@ -24,11 +24,11 @@ namespace Oomfi;
 /// </summary>
 public sealed class PropertiesWindow : BaseWindow
 {
-    private readonly Widgets.Nodes.ParamSurface _params;
+    private readonly ParamSurface _params;
 
     public PropertiesWindow(object app) : base(app, "Properties")
     {
-        _params = new Widgets.Nodes.ParamSurface("Properties",
+        _params = new ParamSurface("Properties",
             workflowScopeFn: () => null /* TODO[integration]: OomfiApp.ActiveWorkflowId */);
     }
 

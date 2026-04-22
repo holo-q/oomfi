@@ -16,6 +16,11 @@ global using System.Threading.Tasks;
 global using ImGuiNET;
 
 global using Vibekit.Core;
+// Hot-reload callback contract (ReloadResult, ReloadMode) promoted from
+// Vibekit.DevHost.Dev into Vibekit.Core.Dev so the oomfi app shell can
+// implement on_hot_reload handlers without depending on the dev-host
+// supervisor assembly. The HotReloadBridge already lives here.
+global using Vibekit.Core.Dev;
 global using Vibekit.Nodes;
 global using Vibekit.Tracing;
 // Absorbed from the dissolved Oomfi.Prefs GlobalUsings — Prefs tabs use

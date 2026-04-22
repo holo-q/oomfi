@@ -17,13 +17,13 @@ public sealed class DrawerWindow : BaseWindow
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.drawer");
 
-    private readonly Widgets.Nodes.ParamSurface _params;
+    private readonly ParamSurface _params;
     private string? _lastWorkflowTrace;
     private bool? _lastShowMetaTrace;
 
     public DrawerWindow(object app) : base(app, "Drawer")
     {
-        _params = new Widgets.Nodes.ParamSurface("Drawer",
+        _params = new ParamSurface("Drawer",
             // TODO[integration]: workflow_scope_fn closure over OomfiApp.ActiveWorkflowId
             workflowScopeFn: () => null);
     }
