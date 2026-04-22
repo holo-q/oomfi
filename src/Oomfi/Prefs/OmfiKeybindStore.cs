@@ -1,3 +1,7 @@
+using System.Reflection;
+using System.Text;
+using Vibekit.Platform.Keybinds;
+
 namespace Oomfi;
 
 /// <summary>
@@ -7,31 +11,121 @@ namespace Oomfi;
 /// this store.
 ///
 /// Port of Python <c>oomfi.prefs.omfi_keybind_store.OmfiKeybindStore</c>.
-/// Much of the real surface (default chord tables, contexts, display-style
-/// formatters) is shared with vibekit; this shell captures the constructor
-/// + namespace shape so other code can reference the type.
 /// </summary>
-public sealed class OmfiKeybindStore
+public sealed class OmfiKeybindStore : IKeybindStore
 {
-    private readonly PrefsRegistry _prefs;
+    private static readonly TraceLogger trace = TraceLogger.Get("oomfi.keybinds");
+    private static readonly char[] chordListSeparators = ['\n'];
+    private static readonly IReadOnlyDictionary<KeybindContext, Type> contexts =
+        new Dictionary<KeybindContext, Type>
+        {
+            [KeybindContext.Main] = typeof(OmfiKeys),
+            [KeybindContext.AppKit] = typeof(AppKitKeys),
+            [KeybindContext.Node] = typeof(NodeKeys),
+        };
+    private static readonly IReadOnlyDictionary<KeybindContext, string> contextLabels =
+        new Dictionary<KeybindContext, string>
+        {
+            [KeybindContext.Main] = "Global",
+            [KeybindContext.AppKit] = "Framework",
+            [KeybindContext.Node] = "Node Selection",
+        };
+    private static IReadOnlyDictionary<KeybindContext, IReadOnlyDictionary<string, ActionSpec>>? actionSpecs;
 
-    public string DisplayStyle { get; set; } = "human";
+    private readonly PrefsRegistry prefs;
 
     public OmfiKeybindStore(PrefsRegistry prefs)
     {
-        _prefs = prefs;
+        this.prefs = prefs;
     }
 
-    public IReadOnlyDictionary<string, object?> GetOverrides()
+    public ChordDisplayStyle DisplayStyle
     {
-        // TODO[integration]: real shape reads from KeybindPrefs.overrides.
-        return new Dictionary<string, object?>();
+        get => ParseDisplayStyle(KeyPrefs().DisplayStyle);
+        set
+        {
+            var kp = KeyPrefs();
+            var prev = kp.DisplayStyle;
+            var next = SerializeDisplayStyle(value);
+            if (prev == next) return;
+            kp.DisplayStyle = next;
+            Persist(kp);
+            trace.TraceTransition("keybind.display_style", prev, next);
+        }
     }
 
-    public object? GetDefaultChord(string context, string action)
+    public IReadOnlyDictionary<string, string> GetContextLabels()
     {
-        // TODO[integration]: pull from omfi_keys / node_keys default tables.
-        return null;
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (ctx, label) in contextLabels)
+            result[SerializeContext(ctx)] = label;
+        return result;
+    }
+
+    public IReadOnlyDictionary<string, ActionSpec> GetActionSpecs(string context)
+    {
+        var ctx = CoerceContext(context);
+        return new Dictionary<string, ActionSpec>(ActionSpecs().GetValueOrDefault(ctx)
+            ?? new Dictionary<string, ActionSpec>(), StringComparer.Ordinal);
+    }
+
+    public IReadOnlyDictionary<string, ChordBinding> GetDefaults(string context)
+    {
+        var target = CreateDefaults(CoerceContext(context));
+        return BindingFields(target);
+    }
+
+    public IReadOnlyDictionary<string, ChordBinding?> GetOverrides()
+    {
+        var result = new Dictionary<string, ChordBinding?>(StringComparer.Ordinal);
+        foreach (var (key, value) in KeyPrefs().Overrides)
+            result[key] = DeserializeStoredBinding(value);
+        return result;
+    }
+
+    public ChordBinding? GetDefaultChord(string context, string action)
+    {
+        var defaults = GetDefaults(context);
+        return defaults.TryGetValue(action, out var binding) ? binding : null;
+    }
+
+    public bool IsOverridden(string context, string action) =>
+        KeyPrefs().Overrides.ContainsKey(Qualify(context, action));
+
+    public void SaveOverride(string context, string action, ChordBinding? chord)
+    {
+        var qualified = Qualify(context, action);
+        var kp = KeyPrefs();
+        kp.Overrides.TryGetValue(qualified, out var prev);
+        var stored = chord is null ? null : SerializeStoredBinding(CanonicalizeBinding(chord.Value));
+        kp.Overrides[qualified] = stored;
+        Persist(kp);
+        if (prev != stored)
+        {
+            trace.TraceTransition(
+                "keybind.override",
+                prev is null ? "(default)" : prev,
+                stored is null ? "(default)" : stored);
+        }
+    }
+
+    public void RemoveOverride(string context, string action)
+    {
+        var qualified = Qualify(context, action);
+        var kp = KeyPrefs();
+        if (!kp.Overrides.Remove(qualified, out var prev)) return;
+        Persist(kp);
+        trace.TraceTransition("keybind.override", prev ?? "(default)", "(default)");
+    }
+
+    public void ResetAll()
+    {
+        var kp = KeyPrefs();
+        if (kp.Overrides.Count == 0) return;
+        var prev = kp.Overrides.Count;
+        kp.Overrides.Clear();
+        Persist(kp);
+        trace.TraceTransition("keybind.overrides", $"{prev} overrides", "0 overrides");
     }
 
     /// <summary>
@@ -40,9 +134,240 @@ public sealed class OmfiKeybindStore
     /// </summary>
     public static object GetEffectiveKeys(KeybindContext context, PrefsRegistry prefs)
     {
-        // TODO[integration]: real implementation delegates to the vibekit
-        // KeybindStore merge logic.
-        return new object();
+        var target = CreateDefaults(context);
+        var overrides = prefs.Get<KeybindPrefs>().Overrides;
+        foreach (var field in KeyFields(target.GetType()))
+        {
+            var qualified = $"{SerializeContext(context)}.{field.Name}";
+            if (overrides.TryGetValue(qualified, out var raw))
+            {
+                var binding = DeserializeStoredBinding(raw);
+                field.SetValue(target, binding is null
+                    ? string.Empty
+                    : string.Join('\n', NormalizeBinding(binding.Value).Chords));
+                continue;
+            }
+
+            if (field.GetValue(target) is string value && value.Length > 0)
+                field.SetValue(target, NormalizeChord(value));
+        }
+        return target;
+    }
+
+    public static string FormatEffectiveKeybind(
+        string context,
+        string action,
+        PrefsRegistry prefs,
+        ChordDisplayStyle? style = null)
+    {
+        var store = new OmfiKeybindStore(prefs);
+        var overrides = store.GetOverrides();
+        var qualified = Qualify(context, action);
+        var binding = overrides.TryGetValue(qualified, out var overrideBinding)
+            ? overrideBinding
+            : store.GetDefaultChord(context, action);
+        return binding is null ? string.Empty : KeybindFormatting.FormatKeybindBinding(binding.Value, style ?? store.DisplayStyle);
+    }
+
+    private KeybindPrefs KeyPrefs() => prefs.Get<KeybindPrefs>();
+
+    private void Persist(KeybindPrefs keyPrefs) => prefs.Save(keyPrefs);
+
+    private static IReadOnlyDictionary<KeybindContext, IReadOnlyDictionary<string, ActionSpec>> ActionSpecs()
+    {
+        if (actionSpecs is not null) return actionSpecs;
+        actionSpecs = new Dictionary<KeybindContext, IReadOnlyDictionary<string, ActionSpec>>
+        {
+            [KeybindContext.Main] = ScanMenuActionSpecs(typeof(OomfiApp), SerializeContext(KeybindContext.Main)),
+            [KeybindContext.AppKit] = AppKitActionSpecs(),
+            [KeybindContext.Node] = NodeActionSpecs(),
+        };
+        return actionSpecs;
+    }
+
+    private static IReadOnlyDictionary<string, ActionSpec> ScanMenuActionSpecs(Type targetType, string context)
+    {
+        var result = new Dictionary<string, ActionSpec>(StringComparer.Ordinal);
+        var methods = targetType.GetMethods(BindingFlags.Public | BindingFlags.Instance);
+        for (var i = 0; i < methods.Length; i++)
+        {
+            var method = methods[i];
+            var attr = method.GetCustomAttribute<MenuCommandAttribute>();
+            if (attr is null || string.IsNullOrEmpty(attr.Path) || string.IsNullOrEmpty(attr.Icon)) continue;
+            var action = ToSnakeCase(method.Name);
+            result[action] = new ActionSpec(
+                Action: action,
+                Label: attr.Path.Split('/')[^1],
+                Icon: attr.Icon ?? string.Empty,
+                Context: context,
+                Path: attr.Path);
+        }
+        return result;
+    }
+
+    private static IReadOnlyDictionary<string, ActionSpec> AppKitActionSpecs()
+    {
+        return new Dictionary<string, ActionSpec>(StringComparer.Ordinal)
+        {
+            ["reloadGui"] = new("reloadGui", "Reload GUI", "rotate-right", "appkit", "Dev/Reload GUI"),
+            ["openCommandPalette"] = new("openCommandPalette", "Command Palette", "terminal", "appkit", "View/Command Palette"),
+            ["copyWindowScreenshot"] = new("copyWindowScreenshot", "Copy Window Screenshot", "camera", "appkit", "Dev/Copy Window Screenshot"),
+            ["togglePerfSample"] = new("togglePerfSample", "Toggle Perf Sample", "gauge", "appkit", "Dev/Toggle Perf Sample"),
+            ["toggleLogRecording"] = new("toggleLogRecording", "Toggle Log Recording", "circle-dot", "appkit", "Dev/Toggle Log Recording"),
+            ["copyRecentLogs"] = new("copyRecentLogs", "Copy Recent Logs", "clipboard", "appkit", "Dev/Copy Recent Logs"),
+            ["saveLayout"] = new("saveLayout", "Save Layout", "floppy-disk", "appkit", "Layout/Save"),
+            ["loadLayout"] = new("loadLayout", "Load Layout", "folder-open", "appkit", "Layout/Load"),
+            ["layoutPrev"] = new("layoutPrev", "Previous Layout", "arrow-left", "appkit", "Layout/Previous"),
+            ["layoutNext"] = new("layoutNext", "Next Layout", "arrow-right", "appkit", "Layout/Next"),
+            ["layout1"] = new("layout1", "Layout 1", "1", "appkit", "Layout/1"),
+            ["layout2"] = new("layout2", "Layout 2", "2", "appkit", "Layout/2"),
+            ["layout3"] = new("layout3", "Layout 3", "3", "appkit", "Layout/3"),
+            ["layout4"] = new("layout4", "Layout 4", "4", "appkit", "Layout/4"),
+            ["layout5"] = new("layout5", "Layout 5", "5", "appkit", "Layout/5"),
+            ["layout6"] = new("layout6", "Layout 6", "6", "appkit", "Layout/6"),
+            ["layout7"] = new("layout7", "Layout 7", "7", "appkit", "Layout/7"),
+            ["layout8"] = new("layout8", "Layout 8", "8", "appkit", "Layout/8"),
+            ["layout9"] = new("layout9", "Layout 9", "9", "appkit", "Layout/9"),
+        };
+    }
+
+    private static IReadOnlyDictionary<string, ActionSpec> NodeActionSpecs()
+    {
+        return new Dictionary<string, ActionSpec>(StringComparer.Ordinal)
+        {
+            ["rename_node"] = new("rename_node", "Rename Node", "pen", "node", "Node/Rename"),
+            ["copy_nodes"] = new("copy_nodes", "Copy Nodes", "copy", "node", "Node/Copy"),
+            ["duplicate_nodes"] = new("duplicate_nodes", "Duplicate Nodes", "clone", "node", "Node/Duplicate"),
+            ["toggle_node_pin"] = new("toggle_node_pin", "Toggle Pin", "thumbtack", "node", "Node/Pin"),
+            ["toggle_node_collapse"] = new("toggle_node_collapse", "Toggle Collapse", "compress", "node", "Node/Collapse"),
+            ["resize_nodes_to_fit"] = new("resize_nodes_to_fit", "Resize to Fit", "arrows-to-circle", "node", "Node/Resize to Fit"),
+            ["clone_nodes"] = new("clone_nodes", "Clone Nodes", "clone", "node", "Node/Clone"),
+            ["open_node_info"] = new("open_node_info", "Node Info", "circle-info", "node", "Node/Info"),
+            ["remove_nodes"] = new("remove_nodes", "Remove Nodes", "trash", "node", "Node/Remove"),
+        };
+    }
+
+    private static object CreateDefaults(KeybindContext context) =>
+        Activator.CreateInstance(contexts[context])
+        ?? throw new InvalidOperationException($"No keybind defaults for {context}");
+
+    private static Dictionary<string, ChordBinding> BindingFields(object target)
+    {
+        var result = new Dictionary<string, ChordBinding>(StringComparer.Ordinal);
+        foreach (var field in KeyFields(target.GetType()))
+        {
+            if (field.GetValue(target) is not string value || value.Length == 0) continue;
+            result[field.Name] = NormalizeBinding(ChordBinding.Single(value));
+        }
+        return result;
+    }
+
+    private static IReadOnlyList<FieldInfo> KeyFields(Type type) =>
+        type.GetFields(BindingFlags.Instance | BindingFlags.Public);
+
+    private static KeybindContext CoerceContext(string context)
+    {
+        var key = context.Trim().ToLowerInvariant();
+        return key switch
+        {
+            "main" => KeybindContext.Main,
+            "appkit" => KeybindContext.AppKit,
+            "node" => KeybindContext.Node,
+            _ => throw new ArgumentException($"Unknown keybind context: {context}", nameof(context)),
+        };
+    }
+
+    private static string SerializeContext(KeybindContext context) => context switch
+    {
+        KeybindContext.Main => "main",
+        KeybindContext.AppKit => "appkit",
+        KeybindContext.Node => "node",
+        _ => throw new ArgumentOutOfRangeException(nameof(context), context, null),
+    };
+
+    private static string Qualify(string context, string action) => $"{SerializeContext(CoerceContext(context))}.{action}";
+
+    private static ChordBinding CanonicalizeBinding(ChordBinding binding) =>
+        ChordBinding.Many(Dedupe(binding.Chords.Select(CanonicalizeChord)));
+
+    private static ChordBinding NormalizeBinding(ChordBinding binding) =>
+        ChordBinding.Many(Dedupe(binding.Chords.Select(NormalizeChord)));
+
+    private static string CanonicalizeChord(string chord) => RewriteKeyToken(chord, new Dictionary<string, string>
+    {
+        ["enter"] = "cr",
+        ["return"] = "cr",
+    });
+
+    private static string NormalizeChord(string chord) => RewriteKeyToken(chord, new Dictionary<string, string>
+    {
+        ["cr"] = "enter",
+        ["return"] = "enter",
+    });
+
+    private static string RewriteKeyToken(string chordString, IReadOnlyDictionary<string, string> aliases)
+    {
+        var parts = chordString.Split('-', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return chordString;
+        var last = parts[^1].ToLowerInvariant();
+        if (aliases.TryGetValue(last, out var mapped)) parts[^1] = mapped;
+        return string.Join('-', parts);
+    }
+
+    private static List<string> Dedupe(IEnumerable<string> chords)
+    {
+        var result = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var chord in chords)
+        {
+            if (string.IsNullOrEmpty(chord) || !seen.Add(chord)) continue;
+            result.Add(chord);
+        }
+        return result;
+    }
+
+    private static ChordBinding? DeserializeStoredBinding(string? raw)
+    {
+        if (raw is null) return null;
+        var chords = raw.Split(chordListSeparators, StringSplitOptions.RemoveEmptyEntries);
+        return chords.Length == 0 ? null : ChordBinding.Many(chords);
+    }
+
+    private static string? SerializeStoredBinding(ChordBinding? binding)
+    {
+        if (binding is null) return null;
+        return string.Join('\n', binding.Value.Chords);
+    }
+
+    private static ChordDisplayStyle ParseDisplayStyle(string value) => value.ToLowerInvariant() switch
+    {
+        "vim" => ChordDisplayStyle.Vim,
+        "lower" => ChordDisplayStyle.Lower,
+        "short" => ChordDisplayStyle.Short,
+        "long" => ChordDisplayStyle.Long,
+        "human" => ChordDisplayStyle.Long,
+        _ => ChordDisplayStyle.Short,
+    };
+
+    private static string SerializeDisplayStyle(ChordDisplayStyle style) => style switch
+    {
+        ChordDisplayStyle.Vim => "vim",
+        ChordDisplayStyle.Lower => "lower",
+        ChordDisplayStyle.Short => "short",
+        ChordDisplayStyle.Long => "long",
+        _ => "short",
+    };
+
+    private static string ToSnakeCase(string name)
+    {
+        var sb = new StringBuilder(name.Length + 4);
+        for (var i = 0; i < name.Length; i++)
+        {
+            var ch = name[i];
+            if (char.IsUpper(ch) && i > 0) sb.Append('_');
+            sb.Append(char.ToLowerInvariant(ch));
+        }
+        return sb.ToString();
     }
 }
 
@@ -54,6 +379,7 @@ public enum KeybindContext
 {
     Main,
     AppKit,
+    Node,
 }
 
 /// <summary>
@@ -62,9 +388,47 @@ public enum KeybindContext
 /// </summary>
 public static class KeybindFormatting
 {
-    public static string FormatKeybindBinding(object binding, string displayStyle)
+    public static string FormatKeybindBinding(ChordBinding binding, ChordDisplayStyle displayStyle)
     {
-        // TODO[integration]: shared with vibekit keybinds widget.
-        return binding.ToString() ?? "";
+        var formatted = new List<string>(binding.Chords.Count);
+        foreach (var chord in binding.Chords)
+        {
+            var canonical = chord.Replace("-enter", "-cr", StringComparison.Ordinal);
+            if (displayStyle == ChordDisplayStyle.Vim)
+            {
+                formatted.Add(canonical);
+                continue;
+            }
+            var normalized = canonical.Replace("-cr", "-enter", StringComparison.Ordinal);
+            formatted.Add(Vibekit.Platform.Keybinds.KeybindManager.FormatChordString(normalized, displayStyle));
+        }
+        return string.Join(" / ", formatted);
     }
+}
+
+internal sealed class OmfiKeys
+{
+    public string new_workflow = "";
+    public string open_file = "c-o";
+    public string save_file = "c-s";
+    public string save_as = "c-s-s";
+    public string connect_server = "c-s-c";
+    public string queue_prompt = "c-cr";
+    public string open_preferences = "c-a-s";
+    public string copy_node_info = "c-c";
+    public string undo = "c-z";
+    public string redo = "c-s-z";
+}
+
+internal sealed class NodeKeys
+{
+    public string rename_node = "";
+    public string copy_nodes = "";
+    public string duplicate_nodes = "";
+    public string toggle_node_pin = "";
+    public string toggle_node_collapse = "";
+    public string resize_nodes_to_fit = "";
+    public string clone_nodes = "";
+    public string open_node_info = "";
+    public string remove_nodes = "";
 }
