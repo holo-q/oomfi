@@ -6,9 +6,8 @@ namespace Oomfi;
 /// </summary>
 public sealed class ModelBrowserWindow : BaseWindow
 {
-    // TODO[integration]: ModelCatalog (W14), WorkflowGraph (W13), ModelAssignmentTarget (W12)
-    private readonly object _catalog;
-    private readonly Func<object?> _activeWorkflow;
+    private readonly ModelCatalog _catalog;
+    private readonly Func<WorkflowGraph?> _activeWorkflow;
     private readonly Func<string?> _selectedNodeId;
 
     public Dictionary<string, List<string>> Models { get; private set; } = new();
@@ -22,22 +21,24 @@ public sealed class ModelBrowserWindow : BaseWindow
 
     public ModelBrowserWindow(
         object app,
-        object catalog,
-        Func<object?> activeWorkflow,
+        ModelCatalog catalog,
+        Func<WorkflowGraph?> activeWorkflow,
         Func<string?> selectedNodeId)
         : base(app, "Model Browser")
     {
         _catalog = catalog;
         _activeWorkflow = activeWorkflow;
         _selectedNodeId = selectedNodeId;
-        _selectedFolder = ""; // TODO[integration]: catalog.get_sections()[0].name
+        var sections = _catalog.GetSections();
+        _selectedFolder = sections.Length > 0 ? sections[0].Name : "";
         RequestRefresh();
     }
 
     public override void GuiInside()
     {
         DrainFetch();
-        // TODO[integration]: if catalog.is_connected && Models empty && !loading → RequestRefresh.
+        if (_catalog.IsConnected && Models.Count == 0 && !_loading)
+            RequestRefresh();
         GuiToolbar();
         ImGui.Separator();
 
@@ -78,7 +79,15 @@ public sealed class ModelBrowserWindow : BaseWindow
 
     private void GuiFolders()
     {
-        // TODO[integration]: iterate catalog sections, show label/count, select.
+        foreach (var section in _catalog.GetSections())
+        {
+            var folderName = section.Name;
+            var label = section.Label;
+            var count = Models.TryGetValue(folderName, out var items) ? items.Count : 0;
+            var selected = folderName == _selectedFolder;
+            if (ImGui.Selectable($"{label} ({count})", selected))
+                _selectedFolder = folderName;
+        }
     }
 
     private void GuiModels()
@@ -98,35 +107,92 @@ public sealed class ModelBrowserWindow : BaseWindow
 
     private void GuiTargets()
     {
-        // TODO[integration]: ModelAssignmentTarget iteration + Assign buttons.
-        ImGui.TextDisabled("Select a node with model-like inputs to assign directly");
+        var targets = AssignableTargets();
+        if (targets.Count == 0)
+        {
+            ImGui.TextDisabled("Select a node with model-like inputs to assign directly");
+            return;
+        }
+
+        ImGui.TextDisabled("Assign to selected node");
+        var model = _selectedModel;
+        if (string.IsNullOrEmpty(model))
+            ImGui.TextDisabled("Pick a model above");
+
+        foreach (var target in targets)
+        {
+            ImGui.Separator();
+            ImGui.Text($"{target.NodeLabel}  {target.PinName}");
+            ImGui.TextDisabled(string.IsNullOrEmpty(target.CurrentValue) ? "(empty)" : target.CurrentValue);
+            if (!string.IsNullOrEmpty(target.FolderHint))
+            {
+                ImGui.SameLine();
+                ImGui.TextDisabled($"[{target.FolderHint}]");
+            }
+
+            var canAssign = !string.IsNullOrEmpty(model);
+            if (!canAssign) ImGui.BeginDisabled();
+            if (ImGui.Button($"Assign##{target.NodeId}:{target.PinName}") && model is not null)
+                AssignModel(target, model);
+            if (!canAssign) ImGui.EndDisabled();
+        }
     }
 
     private List<string> MatchingModels(string folderName)
     {
-        if (!Models.TryGetValue(folderName, out var items)) return [];
+        if (!Models.TryGetValue(folderName, out var items)) return new List<string>();
         var needle = FilterText.Trim().ToLowerInvariant();
         if (needle.Length == 0) return items;
-        return items.Where(it => it.ToLowerInvariant().Contains(needle)).ToList();
+        var filtered = new List<string>();
+        foreach (var item in items)
+        {
+            if (item.ToLowerInvariant().Contains(needle))
+                filtered.Add(item);
+        }
+        return filtered;
+    }
+
+    private List<ModelAssignmentTarget> AssignableTargets()
+    {
+        var workflow = _activeWorkflow();
+        var nodeId = _selectedNodeId();
+        if (workflow is null || nodeId is null) return new List<ModelAssignmentTarget>();
+        return _catalog.QueryTargets(
+            workflow,
+            nodeId,
+            editable: ComfyParamSurfaceHelpers.IsEditable);
+    }
+
+    private void AssignModel(ModelAssignmentTarget target, string modelName)
+    {
+        var workflow = _activeWorkflow();
+        if (workflow is null) return;
+        _catalog.Assign(
+            workflow,
+            nodeId: target.NodeId,
+            pinName: target.PinName,
+            modelName: modelName);
     }
 
     public void RequestRefresh()
     {
-        // TODO[integration]: catalog.request_catalog(AcceptModelCatalog)
+        if (_loading || !_catalog.IsConnected) return;
         _loading = true;
         _lastRefreshAt = Environment.TickCount64 / 1000.0;
+        _catalog.RequestCatalog(AcceptModelCatalog);
     }
 
     public void Refresh() => RequestRefresh();
 
     public void RequestRefreshIfStale(double staleAfterSeconds = 3.0)
     {
-        if (_loading) return;
+        if (_loading || !_catalog.IsConnected) return;
         if (Environment.TickCount64 / 1000.0 - _lastRefreshAt < staleAfterSeconds) return;
         RequestRefresh();
     }
 
-    private void AcceptModelCatalog(Dictionary<string, List<string>> models) => _pendingModels = models;
+    private void AcceptModelCatalog(IReadOnlyDictionary<string, List<string>> models) =>
+        _pendingModels = new Dictionary<string, List<string>>(models);
 
     private void DrainFetch()
     {
@@ -135,8 +201,18 @@ public sealed class ModelBrowserWindow : BaseWindow
         _pendingModels = null;
         _loading = false;
         if (!Models.ContainsKey(_selectedFolder))
-            _selectedFolder = Models.Keys.FirstOrDefault() ?? _selectedFolder;
+        {
+            var sections = _catalog.GetSections();
+            _selectedFolder = FirstModelKey() ?? (sections.Length > 0 ? sections[0].Name : _selectedFolder);
+        }
         if (_selectedModel is not null && (!Models.TryGetValue(_selectedFolder, out var list) || !list.Contains(_selectedModel)))
             _selectedModel = null;
+    }
+
+    private string? FirstModelKey()
+    {
+        foreach (var key in Models.Keys)
+            return key;
+        return null;
     }
 }
