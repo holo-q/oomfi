@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace Oomfi;
 
 /// <summary>
@@ -21,14 +23,14 @@ public sealed class LayoutPreset
     public string Name { get; set; }
     public string IniData { get; set; }
     public List<string> OpenWindows { get; set; }
-    public Dictionary<string, Dictionary<string, object>> WindowConfig { get; set; }
+    public Dictionary<string, JsonObject> WindowConfig { get; set; }
     public bool IsBuiltin { get; set; }
 
     public LayoutPreset(
         string Name,
         string IniData,
         List<string> OpenWindows,
-        Dictionary<string, Dictionary<string, object>> WindowConfig,
+        Dictionary<string, JsonObject> WindowConfig,
         bool IsBuiltin)
     {
         this.Name = Name;

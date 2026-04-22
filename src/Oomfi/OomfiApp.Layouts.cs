@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Vibekit.Platform.Layout;
 using Vibekit.Tracing;
 // LayoutPanelBlueprint/LayoutSplitBlueprint expect Vibekit.Platform.Layout.DockSide
@@ -55,30 +56,36 @@ public partial class OomfiApp
         return @ref.ToString() ?? "";
     }
 
-    // LayoutBlueprint.WindowConfig is Dictionary<string, Dictionary<string, object?>>
-    // — object? values, string keys. Two overloads:
-    // (1) projects the oomfi authoring form (Type-keyed, non-null values) into
-    //     the vibekit shape, used when declaring built-in blueprints;
-    // (2) clones an already-string-keyed config with non-null-to-nullable widen,
-    //     used by MigrateLayoutPrefs when rehydrating a saved preset.
-    private static Dictionary<string, Dictionary<string, object?>> GetLayoutWindowConfig(
+    // LayoutBlueprint.WindowConfig is a JsonObject carrier keyed by window name.
+    // Built-in presets still author defaults with small dictionaries because the
+    // values are literal knobs, then normalize once at the layout boundary.
+    private static Dictionary<string, JsonObject> GetLayoutWindowConfig(
         Dictionary<object, Dictionary<string, object>> config)
     {
-        var result = new Dictionary<string, Dictionary<string, object?>>();
+        var result = new Dictionary<string, JsonObject>();
         foreach (var (@ref, value) in config)
-            result[GetLayoutWindowName(@ref)] = value.ToDictionary(kv => kv.Key, kv => (object?)kv.Value);
+            result[GetLayoutWindowName(@ref)] = JsonObjectFromConfig(value);
         return result;
     }
 
-    private static Dictionary<string, Dictionary<string, object>> GetLayoutWindowConfig(
-        Dictionary<string, Dictionary<string, object?>> config)
+    private static Dictionary<string, JsonObject> GetLayoutWindowConfig(
+        Dictionary<string, JsonObject> config)
     {
-        var result = new Dictionary<string, Dictionary<string, object>>();
+        var result = new Dictionary<string, JsonObject>();
         foreach (var (name, value) in config)
-            result[name] = value.Where(kv => kv.Value is not null)
-                                .ToDictionary(kv => kv.Key, kv => kv.Value!);
+            result[name] = CloneJsonObject(value);
         return result;
     }
+
+    private static JsonObject JsonObjectFromConfig(IReadOnlyDictionary<string, object> config)
+    {
+        var result = new JsonObject();
+        foreach (var (key, value) in config)
+            result[key] = JsonValue.Create(value);
+        return result;
+    }
+
+    private static JsonObject CloneJsonObject(JsonObject obj) => (JsonObject)obj.DeepClone();
 
     // ════════════════════════════════════════════════════════════════════
     // Config factory helpers
@@ -319,13 +326,13 @@ public partial class OomfiApp
             {
                 if (!preset.WindowConfig.TryGetValue(windowName, out var current))
                 {
-                    preset.WindowConfig[windowName] = new Dictionary<string, object>(config);
+                    preset.WindowConfig[windowName] = CloneJsonObject(config);
                     continue;
                 }
                 foreach (var (key, value) in config)
                 {
                     if (!current.ContainsKey(key))
-                        current[key] = value;
+                        current[key] = value?.DeepClone();
                 }
             }
         }

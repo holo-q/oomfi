@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Vibekit.Core.Chrome;
 using Vibekit.Core.Render;
 using Vibekit.Platform.Layout;
@@ -815,7 +816,7 @@ public partial class OomfiApp : AppKit, IAppPrefsHost, IComfyRenderHost
                     OpenWindows = new List<string>(p.OpenWindows),
                     WindowConfig = p.WindowConfig.ToDictionary(
                         kv => kv.Key,
-                        kv => kv.Value.ToDictionary(v => v.Key, v => (object?)v.Value)),
+                        kv => CloneJsonObject(kv.Value)),
                     IsBuiltin = p.IsBuiltin,
                 });
             }
@@ -835,7 +836,7 @@ public partial class OomfiApp : AppKit, IAppPrefsHost, IComfyRenderHost
                     OpenWindows: new List<string>(p.OpenWindows),
                     WindowConfig: p.WindowConfig.ToDictionary(
                         kv => kv.Key,
-                        kv => kv.Value.ToDictionary(v => v.Key, v => v.Value ?? new object())),
+                        kv => CloneJsonObject(kv.Value)),
                     IsBuiltin: p.IsBuiltin));
             }
             _prefs.Save(_presets);
@@ -844,5 +845,7 @@ public partial class OomfiApp : AppKit, IAppPrefsHost, IComfyRenderHost
                 _prefs.Save(new ActiveLayoutPrefs { Value = ActivePreset });
             }
         }
+
+        private static JsonObject CloneJsonObject(JsonObject obj) => (JsonObject)obj.DeepClone();
     }
 }
