@@ -28,7 +28,7 @@ public sealed class WorkflowSessionOps
 {
     static readonly TraceLogger _trace = TraceLogger.Get("oomfi.workflow_session_ops");
 
-    readonly ISessionOpsWorkspace _workspace;
+    readonly AppWorkspace _workspace;
     readonly NodeRegistry _registry;
     readonly INotifier _notifier;
 
@@ -37,7 +37,7 @@ public sealed class WorkflowSessionOps
     string? _pendingSavePath;
 
     public WorkflowSessionOps(
-        ISessionOpsWorkspace workspace,
+        AppWorkspace workspace,
         NodeRegistry registry,
         INotifier notifier,
         string? loadPath = null)
@@ -254,20 +254,10 @@ public sealed class WorkflowSessionOps
 // needs the active workflow, the last save path, and tab creation.
 // ─────────────────────────────────────────────────────────────────────────
 
-/// <summary>
-/// Narrower workspace surface for <see cref="WorkflowSessionOps"/>. This
-/// actor only needs the active workflow, the last save path, and tab
-/// creation — much smaller than <see cref="IAppWorkspace"/>, so we keep
-/// it separate to match the dependency inversion pattern in the Python
-/// original where <c>workspace</c> is injected as a duck-typed object.
-/// </summary>
-public interface ISessionOpsWorkspace
-{
-    WorkflowGraph? Workflow { get; }
-    string? LastSavePath { get; set; }
-    string? ActiveId { get; }
-    WorkflowTab Create(string name, WorkflowGraph workflow, string? savePath = null);
-}
+// (Narrower ISessionOpsWorkspace interface deleted — WorkflowSessionOps now
+// takes the concrete AppWorkspace directly. Same rationale as the
+// IAppWorkspace collapse: both live in the same assembly, so the
+// placeholder buys no real decoupling.)
 
 // (Previous Oomfi-local INotifier stub lived here. Folded into
 // Vibekit.Core.Chrome.INotifier — see GlobalUsings.cs. The interface now

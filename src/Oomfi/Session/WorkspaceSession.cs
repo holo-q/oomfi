@@ -28,16 +28,16 @@ public sealed class WorkspaceSession
 {
     static readonly TraceLogger _trace = TraceLogger.Get("oomfi.workspace_session");
 
-    readonly IAppWorkspace _workspace;
+    readonly AppWorkspace _workspace;
     readonly NodeRegistry _registry;
-    readonly IPrefsRegistry _prefs;
-    readonly IAppWindowSet _windowset;
+    readonly PrefsRegistry _prefs;
+    readonly AppWindowSet _windowset;
 
     public WorkspaceSession(
-        IAppWorkspace workspace,
+        AppWorkspace workspace,
         NodeRegistry registry,
-        IPrefsRegistry prefs,
-        IAppWindowSet windowset)
+        PrefsRegistry prefs,
+        AppWindowSet windowset)
     {
         _workspace = workspace;
         _registry  = registry;
@@ -203,37 +203,7 @@ public sealed class WorkspaceSession
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────
-// Integration seams — shaped to match Python contract, defined as
-// interfaces / placeholder types so WorkspaceSession compiles ahead of
-// its sibling workers.
-// ─────────────────────────────────────────────────────────────────────────
-
-/// <summary>Minimum surface WorkspaceSession needs from AppWorkspace.</summary>
-public interface IAppWorkspace
-{
-    IReadOnlyList<WorkflowTab> Tabs { get; }
-    string? ActiveId { get; }
-    int TabCounter { get; }
-    bool Bootstrapped { get; }
-    WorkflowTab? Active { get; }
-
-    WorkflowTab Create(
-        string name,
-        WorkflowGraph workflow,
-        string? savePath = null,
-        string? tabId = null,
-        EditorSessionState? editorSession = null,
-        string? birthName = null,
-        WorkflowNameOrigin? nameOrigin = null);
-    WorkflowTab? GetTab(string tabId);
-    void Activate(string tabId);
-    void RestoreCounter(int counter);
-    string GenerateNextName();
-}
-
-/// <summary>Minimum surface WorkspaceSession needs from AppWindowSet.</summary>
-public interface IAppWindowSet
-{
-    IReadOnlyDictionary<string, EditorSessionState?> SnapshotEditorTabs();
-}
+// (IAppWorkspace / IAppWindowSet placeholder interfaces deleted — their
+// concrete peers exist in the same assembly now, so WorkspaceSession takes
+// the real types directly. Per the project's no-habitat-thinking rule:
+// interfaces exist for decoupling, not heritage.)

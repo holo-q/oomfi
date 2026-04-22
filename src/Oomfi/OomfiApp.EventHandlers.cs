@@ -81,7 +81,11 @@ public partial class OomfiApp
         // The app revolves around one live workspace authority. Session
         // persistence hangs off `workspace.Session` instead of being welded
         // into the live tab/workflow actor.
-        _outputHistory = new WorkflowOutputHistory(releaseTexture: TextureStore.ReleaseTexture);
+        // TODO[integration]: TextureStore.ReleaseTexture hasn't been ported
+        // yet (lives in Vibekit.Render; δ4 may own it). WorkflowOutputHistory
+        // accepts a null releaseTexture — textures just leak until reclaimed
+        // on shutdown. Once the texture module lands, wire the delegate here.
+        _outputHistory = new WorkflowOutputHistory(releaseTexture: null);
         _workspace = new AppWorkspace(
             registry: _registry,
             outputHistory: _outputHistory,

@@ -20,7 +20,7 @@ public sealed class AppWorkspace
     readonly NodeRegistry _registry;
     readonly WorkflowOutputHistory _outputHistory;
     readonly PrefsRegistry _prefs;
-    NodeRenderDelegate? _delegate;
+    INodeRenderDelegate? _delegate;
     readonly AppWindowSet _windowset;
     readonly Notifier? _notifier;
     Action? _startupLoad;
@@ -46,7 +46,7 @@ public sealed class AppWorkspace
         PrefsRegistry prefs,
         AppWindowSet windowset,
         Notifier? notifier,
-        NodeRenderDelegate? @delegate,
+        INodeRenderDelegate? @delegate,
         Action? startupLoad = null)
     {
         _registry = registry;
@@ -59,8 +59,13 @@ public sealed class AppWorkspace
         Session = new WorkspaceSession(this, registry, prefs, windowset);
     }
 
-    /// <summary>Keep workspace tab activation on the current delegate.</summary>
-    public void BindDelegate(NodeRenderDelegate @delegate) => _delegate = @delegate;
+    /// <summary>
+    /// Keep workspace tab activation on the current delegate. Accepts the
+    /// interface (not the abstract base) because oomfi's concrete
+    /// ComfyNodeRenderDelegate implements INodeRenderDelegate directly
+    /// without inheriting the NodeRenderDelegate base.
+    /// </summary>
+    public void BindDelegate(INodeRenderDelegate @delegate) => _delegate = @delegate;
 
     /// <summary>Attach the startup-load operator after media construction.</summary>
     public void BindStartupLoad(Action startupLoad) => _startupLoad = startupLoad;

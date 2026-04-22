@@ -63,7 +63,7 @@ public sealed class AppWindowSet
     public void ActivateEditorTab(
         string tabId,
         WorkflowGraph model,
-        NodeRenderDelegate? @delegate,
+        INodeRenderDelegate? @delegate,
         UndoStack? undo,
         EditorSessionState? restoreState)
     {
