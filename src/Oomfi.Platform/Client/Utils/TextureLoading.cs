@@ -1,12 +1,8 @@
-namespace Oomfi.Platform;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
+using Vibekit.Core.Render;
 
-// TODO[integration]: TexturePool is ported by W6 under
-// Vibekit.Core/Render/TexturePool.cs (Python
-// imgui_vibekit.core.render.texture_pool). Referenced by the expected
-// name below; this file lights up cleanly once the sibling worker lands it.
-// Likewise, JPEG decoding needs an image library. SixLabors.ImageSharp is
-// the cross-platform choice that matches .NET 10's trim-friendly posture;
-// the decode stub below documents the required shape.
+namespace Oomfi.Platform;
 
 /// <summary>
 /// Texture bridge — decode image bytes to GL textures via
@@ -22,7 +18,8 @@ namespace Oomfi.Platform;
 /// </summary>
 public static class TextureLoading
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.texture_loading");
+    private static readonly TraceLogger trace = TraceLogger.Get("oomfi.texture_loading");
+    private static TexturePool? texturePool;
 
     /// <summary>
     /// Static thresholds (milliseconds) used by the Python tracing planes
@@ -32,6 +29,16 @@ public static class TextureLoading
     /// </summary>
     public const double DecodeThresholdMs = 6.0;
     public const double UploadThresholdMs = 6.0;
+
+    /// <summary>
+    /// Install the GUI-thread texture pool used by module-level helpers.
+    /// Mirrors Python's imported <c>texture_pool</c> singleton while keeping
+    /// the C# GL handle explicit at composition time.
+    /// </summary>
+    public static void ConfigureTexturePool(TexturePool pool)
+    {
+        texturePool = pool;
+    }
 
     /// <summary>
     /// Decode JPEG -&gt; raw RGB -&gt; GL texture.
@@ -51,20 +58,53 @@ public static class TextureLoading
     public static (int TextureId, int Width, int Height) ConvertJpegToTexture(
         ReadOnlySpan<byte> jpegBytes)
     {
-        _trace.TraceEvent("textures.jpeg", $"bytes={jpegBytes.Length}");
-        throw new NotImplementedException(
-            "cross-worker: needs Vibekit.Core.Render.TexturePool (W6) "
-            + "+ JPEG decoder (ImageSharp/SkiaSharp). Python reference: "
-            + "oomfi/utils/texture_loading.py:convert_jpeg_to_texture.");
+        if (texturePool is null)
+        {
+            throw new InvalidOperationException(
+                "TODO[integration]: call TextureLoading.ConfigureTexturePool(new TexturePool(gl)) "
+                + "on the GUI thread before decoding textures, see "
+                + "/home/nuck/holoq/repositories/oomfi/src/oomfi/utils/texture_loading.py:23.");
+        }
+
+        Image<Rgb24> image;
+        using (trace.TraceSpan("textures.jpeg"))
+        {
+            using var stream = new MemoryStream(jpegBytes.ToArray());
+            image = Image.Load<Rgb24>(stream);
+        }
+
+        try
+        {
+            var bytes = new byte[checked(image.Width * image.Height * 3)];
+            image.CopyPixelDataTo(bytes);
+
+            uint tex;
+            using (trace.TraceSpan("textures.upload"))
+            {
+                tex = texturePool.Rent();
+                texturePool.UpdateTexture(tex, image.Width, image.Height, bytes);
+            }
+
+            return (checked((int)tex), image.Width, image.Height);
+        }
+        finally
+        {
+            image.Dispose();
+        }
     }
 
     /// <summary>Return texture to pool.</summary>
     public static void ReleaseTexture(int texId)
     {
-        _trace.TraceEvent("textures.release", $"id={texId}");
-        throw new NotImplementedException(
-            "cross-worker: needs Vibekit.Core.Render.TexturePool (W6). "
-            + "Python reference: oomfi/utils/texture_loading.py:release_texture.");
+        if (texturePool is null)
+        {
+            throw new InvalidOperationException(
+                "TODO[integration]: call TextureLoading.ConfigureTexturePool(new TexturePool(gl)) "
+                + "before releasing textures, see "
+                + "/home/nuck/holoq/repositories/oomfi/src/oomfi/utils/texture_loading.py:52.");
+        }
+
+        texturePool.Release(checked((uint)texId));
     }
 
 }

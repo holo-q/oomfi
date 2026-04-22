@@ -32,5 +32,6 @@
     <!-- Comfy HTTP+WS client needed Microsoft.Extensions.Logging.Abstractions.
          System.Net.Http.Json + WebSockets are in-box on the net10.0 TFM. -->
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="SixLabors.ImageSharp" />
   </ItemGroup>
 </Project>
