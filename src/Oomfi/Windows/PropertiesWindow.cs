@@ -15,8 +15,8 @@ namespace Oomfi;
 /// filtered to exclude connection-only types (IMAGE, MODEL, etc.) that have
 /// no sensible inline editor — those are wired via edges in the graph.
 ///
-/// TODO move to vibekit and make into a proper Unity3D style inspector for an
-/// app-wide selection model.
+/// Future extraction target: move to vibekit as a proper inspector for an
+/// app-wide selection model once selection is no longer node-editor local.
 ///
 /// Composes a <see cref="ParamSurface"/> for the actual widget
 /// rendering — the surface owns multiline editor state and the typed widget
@@ -24,12 +24,16 @@ namespace Oomfi;
 /// </summary>
 public sealed class PropertiesWindow : BaseWindow
 {
+    private static readonly TraceLogger trace = TraceLogger.Get("oomfi.properties");
+
+    private readonly OomfiApp _app;
     private readonly ParamSurface _params;
 
-    public PropertiesWindow(object app) : base(app, "Properties")
+    public PropertiesWindow(OomfiApp app) : base(app, "Properties")
     {
+        _app = app;
         _params = new ParamSurface("Properties",
-            workflowScopeFn: () => null /* TODO[integration]: OomfiApp.ActiveWorkflowId */);
+            workflowScopeFn: () => app.ActiveWorkflowId);
     }
 
     public override void GuiInside()
@@ -37,9 +41,72 @@ public sealed class PropertiesWindow : BaseWindow
         _params.BeginFrame();
         try
         {
-            // TODO[integration]: read editor_wnd.active_widget.selected_nodes, workflow,
-            //                    pins from WorkflowGraph (W13), render header + params.
-            ImGui.TextDisabled("Select a node to edit properties");
+            var editor = _app.WindowSet.Editor;
+            var widget = editor?.ActiveWidget;
+            if (widget is null)
+            {
+                ImGui.TextDisabled("No editor active");
+                return;
+            }
+
+            var workflow = _app.Workflow;
+            if (workflow is null)
+            {
+                ImGui.TextDisabled("No workflow loaded");
+                return;
+            }
+
+            var selectedNodes = widget.SelectedNodes;
+            if (selectedNodes.Count == 0)
+            {
+                ImGui.TextDisabled("Select a node to edit properties");
+                return;
+            }
+
+            var nodeId = selectedNodes[0];
+            var node = workflow.GetNode(nodeId);
+            if (node is null)
+            {
+                ImGui.TextDisabled($"Node {nodeId} not found");
+                trace.TraceWarn("properties.node_missing", $"node={nodeId}");
+                return;
+            }
+
+            var typeDef = workflow.GetNodeType(node.typeId);
+            var label = typeDef is null || string.IsNullOrEmpty(typeDef.Label)
+                ? node.typeId
+                : typeDef.Label;
+
+            ImGui.TextUnformatted(label);
+            ImGui.TextDisabled($"ID: {nodeId}  Type: {node.typeId}");
+            if (typeDef is not null && !string.IsNullOrWhiteSpace(typeDef.Description))
+            {
+                var description = typeDef.Description
+                    .Replace("[missing-node] ", "", StringComparison.Ordinal)
+                    .Trim();
+                if (description.Length > 0)
+                    ImGui.TextWrapped(description);
+            }
+            ImGui.Separator();
+
+            if (typeDef is null)
+            {
+                ImGui.TextDisabled("No type definition available");
+                return;
+            }
+
+            var rendered = 0;
+            var inputs = typeDef.Inputs;
+            for (var i = 0; i < inputs.Count; i++)
+            {
+                var pin = inputs[i];
+                if (!ComfyParamSurfaceHelpers.IsEditable(pin)) continue;
+                GuiParam(workflow, nodeId, pin, node.@params);
+                rendered++;
+            }
+
+            if (rendered == 0)
+                ImGui.TextDisabled("No editable parameters");
         }
         finally
         {
@@ -48,13 +115,32 @@ public sealed class PropertiesWindow : BaseWindow
     }
 
     /// <summary>Render a single parameter: label + full-width widget.</summary>
-    private void GuiParam(object workflow, string nodeId, object pin, Dictionary<string, object?> parameters)
+    private void GuiParam(WorkflowGraph workflow, string nodeId, PinDef pin, Dictionary<string, object?> parameters)
     {
-        // TODO[integration]: push_id, gui_param_label, gui_browse_button, gui_param_control
+        ImGui.PushID(pin.Name);
+        try
+        {
+            _params.GuiParamLabel(pin);
+            GuiBrowseButton(pin);
+            _params.GuiParamControl(workflow, nodeId, pin, parameters);
+            ImGui.Spacing();
+        }
+        finally
+        {
+            ImGui.PopID();
+        }
     }
 
-    private void GuiBrowseButton(object pin)
+    private void GuiBrowseButton(PinDef pin)
     {
-        // TODO[integration]: ModelBrowser window lookup via OomfiApp.WindowSet
+        var browser = _app.WindowSet.ModelBrowser;
+        if (browser is null || !ComfyParamSurfaceHelpers.LooksLikeModelParam(pin))
+            return;
+
+        ImGui.SameLine();
+        if (!ImGui.SmallButton("Browse")) return;
+        browser.RequestRefreshIfStale();
+        _app.OpenWindow(browser);
+        trace.TraceEffect("properties.model_browser", $"pin={pin.Name}");
     }
 }
