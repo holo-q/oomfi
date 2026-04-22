@@ -1,5 +1,8 @@
 using System.Reflection;
+using System.Runtime.InteropServices;
+using Vibekit.Canvas;
 using Vibekit.Core.Util;
+using Vibekit.Core.Widgets;
 
 namespace Oomfi.Platform;
 
@@ -7,11 +10,9 @@ namespace Oomfi.Platform;
 /// ComfyUI's visual node-render delegate used by Vibekit.Nodes.
 /// Port of <c>comfy_node_render_delegate.py</c>.
 ///
-/// The C# render stack is mid-port: the generic overlay manager and widget
-/// row owner still contain TODO[integration] shells. This delegate therefore
-/// preserves the Python public contract, decision ordering, missing-node
-/// telegraphy, connection compatibility, drag policy, and direct ImGui widget
-/// fallback while marking the blocked screen-space overlay path precisely.
+/// The delegate keeps ComfyUI's node-local chrome in the platform layer:
+/// missing-node telegraphy, connection compatibility, drag policy, gallery
+/// image drops, and screen-space widget/text overlays.
 /// </summary>
 public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
 {
@@ -128,10 +129,12 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         if (!ImGui.BeginDragDropTarget()) return false;
         try
         {
-            // TODO[integration]: ImGuiNET payload plumbing for GALLERY_PNG,
-            // app.NodeImages.AssignGalleryEntry; see comfy_node_render_delegate.py:253.
-            _ = (nodeId, pinName);
-            return false;
+            var dragId = AcceptIntPayload("GALLERY_PNG");
+            if (dragId is null || app is null) return false;
+            InvokePath(app, "NodeImages.AssignGalleryEntry", nodeId, pinName, dragId.Value);
+            InvokePath(app, "node_images.assign_gallery_entry", nodeId, pinName, dragId.Value);
+            _trace.TraceEvent("comfy.delegate.gallery_drop", $"node={nodeId} pin={pinName} drag_id={dragId.Value}");
+            return true;
         }
         finally
         {
@@ -321,80 +324,48 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
 
         if (HasDynamicComboOptions(pin))
         {
-            // TODO[integration]: waiting on Vibekit.Nodes.EditorWidgets.DrawInputRow
-            // and CanvasOverlayManager.RenderNodeOverlay to restore Python's
-            // _reserve_dynamic_combo_overlay path; see
-            // comfy_node_render_delegate.py:173.
-            return ComfyDynamicComboRender.GuiDynamicCombo(
+            return ReserveDynamicComboOverlay(
                 node,
-                node.id,
                 pin,
-                node.@params,
-                setParam: setParam);
+                val,
+                setParam);
         }
 
         if (pin.Options is { Count: > 0 })
         {
-            var preview = (val ?? pin.Options[0])?.ToString() ?? string.Empty;
-            if (ImGui.BeginCombo(wid, preview))
-            {
-                try
-                {
-                    for (var i = 0; i < pin.Options.Count; i++)
-                    {
-                        var item     = pin.Options[i];
-                        var selected = item == preview;
-                        if (ImGui.Selectable(item, selected)) setParam(pin.Name, item);
-                        if (selected) ImGui.SetItemDefaultFocus();
-                    }
-                }
-                finally
-                {
-                    ImGui.EndCombo();
-                }
-            }
-            return true;
+            return ReserveWidgetOverlay(node, pin, val, setParam);
         }
 
         switch (pin.TypeName)
         {
             case "FLOAT":
-            {
-                var f = ComfyWidgets.CoerceFloat(val);
-                if (ImGui.DragFloat(wid, ref f, 0.05f, pin.MinValue ?? 0.0f, pin.MaxValue ?? 0.0f))
-                    setParam(pin.Name, f);
-                return true;
-            }
+                return ReserveWidgetOverlay(node, pin, val, setParam, ImGuiMouseCursor.TextInput);
             case "INT":
-            {
-                var f = (float)ComfyWidgets.CoerceInt(val);
-                if (ImGui.DragFloat(wid, ref f, 1.0f, pin.MinValue ?? 0.0f, pin.MaxValue ?? 0.0f, "%.0f"))
-                    setParam(pin.Name, (int)MathF.Round(f));
-                return true;
-            }
+                return ReserveWidgetOverlay(node, pin, val, setParam, ImGuiMouseCursor.TextInput);
             case "STRING":
             {
                 var text = val?.ToString() ?? string.Empty;
                 if (pin.Multiline)
                 {
-                    // TODO[integration]: waiting on Vibekit.Nodes.CanvasOverlayManager
-                    // text-editor reservation; see comfy_node_render_delegate.py:645.
-                    var h = pin.MultilineHeight is > 0.0f ? pin.MultilineHeight.Value : MultilineH;
-                    if (ImGui.InputTextMultiline(wid, ref text, 4096, new Vec2(0.0f, h)))
-                        setParam(pin.Name, text);
+                    var widget = GetActiveEditorWidget();
+                    if (widget is null) return false;
+                    var chrome = pin.WidgetEmbedsLabel ? new TextEditorChrome(pin.Name) : null;
+                    widget.Overlays.ReserveTextEditor(
+                        GetMultilineEditorKey(node, pin),
+                        node.id,
+                        pin.Name,
+                        text,
+                        setParam,
+                        height: pin.MultilineHeight is > 0.0f ? pin.MultilineHeight.Value : MultilineH,
+                        chrome: chrome,
+                        shortcutHook: GetPromptEditorShortcut);
                 }
-                else if (ImGui.InputText(wid, ref text, 4096))
-                {
-                    setParam(pin.Name, text);
-                }
+                else
+                    return ReserveWidgetOverlay(node, pin, val, setParam, ImGuiMouseCursor.TextInput);
                 return true;
             }
             case "BOOLEAN":
-            {
-                var b = val is bool bb && bb;
-                if (ImGui.Checkbox(wid, ref b)) setParam(pin.Name, b);
-                return true;
-            }
+                return ReserveWidgetOverlay(node, pin, val, setParam);
             default:
                 return false;
         }
@@ -459,19 +430,26 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         var state = overlayHost.Scene.Node(nodeId);
         if (state is null || state.bodyBounds.w <= 0.0f || state.bodyBounds.h <= 0.0f)
             return;
+        var canvasClip = overlayHost.Canvas.View.GetScreenViewportRect();
+        var (bodyMin, bodyMax) = overlayHost.Canvas.View.WorldRectToScreenSnapped(
+            state.bodyBounds.xmin,
+            state.bodyBounds.ymin,
+            state.bodyBounds.xmax,
+            state.bodyBounds.ymax);
+        var bodyClip = Rect.MinMax(bodyMin, bodyMax);
 
         if (hasMissing && overlayHost.IsNodeHovered())
         {
             var node = overlayHost.Widget.Model.GetNode(nodeId);
             var tdef = node is null ? null : overlayHost.Widget.Model.GetNodeType(node.typeId);
             if (tdef is not null && IsMissing(tdef))
-                DrawBalloonFallback("Missing node type", MissingNodeOverlayDetail(tdef), state.bodyBounds);
+                DrawAnchoredBalloon(overlayHost, "Missing node type", MissingNodeOverlayDetail(tdef), BalloonVariant.Danger, bodyClip, canvasClip, $"##balloon_missing:{nodeId}");
         }
 
         if (hasBodyBalloon)
         {
             var balloon = hoveredBodyBalloons[nodeId];
-            DrawBalloonFallback(balloon.Title, balloon.Detail, state.bodyBounds);
+            DrawAnchoredBalloon(overlayHost, balloon.Title, balloon.Detail, BalloonVariant.Info, bodyClip, canvasClip, $"##balloon_body:{nodeId}");
         }
     }
 
@@ -484,13 +462,197 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
                raw is not null;
     }
 
-    private static void DrawBalloonFallback(string title, string detail, Rect bodyBounds)
+    private bool ReserveWidgetOverlay(
+        GraphNode node,
+        PinDef pin,
+        object? value,
+        Action<string, object?> setParam,
+        ImGuiMouseCursor? hoveredCursor = null,
+        float? reservedH = null)
     {
-        // TODO[integration]: use Vibekit.Canvas.Balloon.draw_anchored_balloon
-        // equivalent once the C# anchored-balloon helper lands; see
-        // comfy_node_render_delegate.py:710.
-        ImGui.SetTooltip($"{title}\n{detail}");
-        _ = bodyBounds;
+        var widget = GetActiveEditorWidget();
+        if (widget is null) return false;
+        widget.Overlays.ReserveControl(
+            GetWidgetOverlayKey(node, pin),
+            node.id,
+            value,
+            setParam,
+            GuiWidgetOverlayControl,
+            node.@params,
+            height: reservedH,
+            hoveredCursor: hoveredCursor);
+        return true;
+    }
+
+    private bool ReserveDynamicComboOverlay(
+        GraphNode node,
+        PinDef pin,
+        object? value,
+        Action<string, object?> setParam)
+    {
+        var widget = GetActiveEditorWidget();
+        if (widget is null) return false;
+        var zoom = GetActiveCanvasZoom();
+        var (_pinColW, _labelW, _inlineGap, rowGap) = ComfyDynamicComboRender.GetDynamicComboLaneMetrics(node.id, widget);
+        var layout = ComfyDynamicComboRender.CalcDynamicComboBranchLayout(pin, value, rowGap: rowGap, zoom: zoom);
+        widget.Overlays.ReserveControl(
+            GetWidgetOverlayKey(node, pin),
+            node.id,
+            value,
+            setParam,
+            GuiWidgetOverlayControl,
+            node.@params,
+            height: layout.ReservedHWorld);
+        ComfyDynamicComboRender.DrawDynamicComboBodyLabels(
+            node,
+            pin,
+            value,
+            ImGui.GetItemRectMin(),
+            layout,
+            widget);
+        return true;
+    }
+
+    private void GuiWidgetOverlayControl(
+        CanvasOverlayManager.ControlOverlayState state,
+        NodeEditorOverlayHost overlayHost,
+        OverlayChildFrame frame)
+    {
+        var pin = ResolvePinFromOverlayKey(state.Key);
+        if (pin is null) return;
+        var wid = $"##widget_overlay_{state.Key}";
+        ImGui.PushItemWidth(-1.0f);
+        try
+        {
+            if (HasDynamicComboOptions(pin))
+            {
+                state.CaptureActive = ComfyDynamicComboRender.GuiDynamicCombo(
+                    null,
+                    state.NodeId,
+                    pin,
+                    state.Params,
+                    overlayHost,
+                    state.SetParam);
+                return;
+            }
+            state.CaptureActive = GuiOverlayPinValue(pin, state.Value, wid, state.SetParam);
+        }
+        finally
+        {
+            ImGui.PopItemWidth();
+        }
+    }
+
+    private static bool GuiOverlayPinValue(
+        PinDef pin,
+        object? value,
+        string wid,
+        Action<string, object?>? setParam)
+    {
+        switch (pin.TypeName)
+        {
+            case "FLOAT":
+            {
+                var f = ComfyWidgets.CoerceFloat(value);
+                if (ImGui.DragFloat(wid, ref f, 0.05f, pin.MinValue ?? 0.0f, pin.MaxValue ?? 0.0f))
+                    setParam?.Invoke(pin.Name, f);
+                return ImGui.IsItemActive();
+            }
+            case "INT":
+            {
+                var f = (float)ComfyWidgets.CoerceInt(value);
+                if (ImGui.DragFloat(wid, ref f, 1.0f, pin.MinValue ?? 0.0f, pin.MaxValue ?? 0.0f, "%.0f"))
+                    setParam?.Invoke(pin.Name, (int)MathF.Round(f));
+                return ImGui.IsItemActive();
+            }
+            case "STRING":
+            {
+                var text = value?.ToString() ?? string.Empty;
+                if (ImGui.InputText(wid, ref text, 4096))
+                    setParam?.Invoke(pin.Name, text);
+                return ImGui.IsItemActive();
+            }
+            case "BOOLEAN":
+            {
+                var b = value is bool bb && bb;
+                if (ImGui.Checkbox(wid, ref b))
+                    setParam?.Invoke(pin.Name, b);
+                return ImGui.IsItemActive();
+            }
+            default:
+            {
+                if (pin.Options is not { Count: > 0 }) return false;
+                var preview = (value ?? pin.Options[0])?.ToString() ?? string.Empty;
+                var capture = false;
+                if (ImGui.BeginCombo(wid, preview))
+                {
+                    capture = true;
+                    try
+                    {
+                        for (var i = 0; i < pin.Options.Count; i++)
+                        {
+                            var item = pin.Options[i];
+                            var selected = item == preview;
+                            if (ImGui.Selectable(item, selected))
+                                setParam?.Invoke(pin.Name, item);
+                            if (selected) ImGui.SetItemDefaultFocus();
+                        }
+                    }
+                    finally
+                    {
+                        ImGui.EndCombo();
+                    }
+                }
+                return capture || ImGui.IsItemActive();
+            }
+        }
+    }
+
+    private PinDef? ResolvePinFromOverlayKey(string key)
+    {
+        var parts = key.Split(':');
+        if (parts.Length < 3) return null;
+        var nodeId = parts[0];
+        var pinName = parts[1];
+        var widget = GetActiveEditorWidget();
+        var node = widget?.Model.GetNode(nodeId);
+        if (node is null || widget is null) return null;
+        var tdef = widget.Model.GetNodeType(node.typeId);
+        if (tdef is null) return null;
+        for (var i = 0; i < tdef.Inputs.Count; i++)
+            if (tdef.Inputs[i].Name == pinName)
+                return tdef.Inputs[i];
+        return null;
+    }
+
+    private bool GetPromptEditorShortcut(TextEditorState editor) => ComfyWidgets.ApplyPromptEditorShortcut(editor);
+
+    private static void DrawAnchoredBalloon(
+        NodeEditorOverlayHost overlayHost,
+        string title,
+        string detail,
+        BalloonVariant variant,
+        Rect bodyClip,
+        Rect canvasClip,
+        string childId)
+    {
+        Balloon.DrawAnchored(
+            overlayHost.Canvas,
+            title,
+            detail,
+            variant,
+            bodyClip,
+            canvasClip,
+            childId: childId);
+    }
+
+    private static int? AcceptIntPayload(string type)
+    {
+        var payload = ImGui.AcceptDragDropPayload(type, ImGuiDragDropFlags.None);
+        if (payload.DataSize < sizeof(int) || payload.Data == IntPtr.Zero) return null;
+        var buffer = new byte[Math.Min(payload.DataSize, sizeof(int))];
+        Marshal.Copy(payload.Data, buffer, 0, buffer.Length);
+        return BitConverter.ToInt32(buffer, 0);
     }
 
     private PreviewRecord? PreviewInfo(string imagePath, string folderType)
@@ -552,7 +714,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         return current;
     }
 
-    private static object? InvokePath(object? root, string dottedPath, params object?[] args) // TODO this is terrible stuff, eradicate this
+    private static object? InvokePath(object? root, string dottedPath, params object?[] args)
     {
         var lastDot    = dottedPath.LastIndexOf('.');
         var target     = lastDot < 0 ? root : GetPath(root, dottedPath[..lastDot]);
@@ -569,7 +731,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         return null;
     }
 
-    private static int ReadInt(object source, params string[] names) // TODO this is terrible stuff, eradicate this
+    private static int ReadInt(object source, params string[] names)
     {
         var value = ReadMember(source, names);
         return value switch
@@ -582,7 +744,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         };
     }
 
-    private static string ReadString(object source, params string[] names) // TODO this is terrible stuff, eradicate this
+    private static string ReadString(object source, params string[] names)
         => ReadMember(source, names)?.ToString() ?? string.Empty;
 
     private static IntPtr ReadTextureId(object source, params string[] names)
@@ -603,7 +765,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         };
     }
 
-    private static object? ReadMember(object source, params string[] names) // TODO this is terrible stuff, eradicate this
+    private static object? ReadMember(object source, params string[] names)
     {
         for (var i = 0; i < names.Length; i++)
         {
