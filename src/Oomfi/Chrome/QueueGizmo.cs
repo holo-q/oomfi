@@ -1,3 +1,5 @@
+using Vibekit.Canvas;
+
 namespace Oomfi;
 
 /// <summary>
@@ -16,29 +18,63 @@ namespace Oomfi;
 /// The floating card carries a visible title row so the host has a stable
 /// label/icon contract and the measured height includes the chrome.
 ///
-/// TODO[integration]: Gizmo base (vibekit/canvas W1-W11), FloatingGizmoWindowSpec.
 /// </summary>
 public sealed class QueueGizmo
 {
     public const string GizmoId = "queue";
     public const string GizmoLabel = "Queue";
+    public const string GizmoIcon = "";
+    public static readonly GizmoAnchor GizmoAnchor = Vibekit.Canvas.GizmoAnchor.BottomRight;
+    public const bool IsSystem = false;
+    public const bool DefaultVisible = true;
+
+    private static readonly TraceLogger trace = TraceLogger.Get("oomfi.queue.gizmo");
 
     // Natural footprint used for corner-anchor stacking.
     private const float CardWidthPx = 260.0f;
     private const float CardHeightPx = 140.0f;
     private const int PendingMin = 1;
     private const int PendingMax = 24;
+    private const float RowPx = 18.0f;
+    private const float SectionGapPx = 8.0f;
+    private const float PaddingPx = 20.0f;
 
-    private object? _server;                 // TODO[integration]: AppNet (W14)
-    private object? _outputHistory;          // TODO[integration]: WorkflowOutputHistory (W14)
-    private Func<string?, string> _workflowLabel = _ => "";
-    private int _maxPending = 5;
+    private AppNet? server;
+    private WorkflowOutputHistory? outputHistory;
+    private WorkflowLabelFn workflowLabel = _ => "";
+    private int maxPending = 5;
 
-    public void Bind(object server, object outputHistory, Func<string?, string> workflowLabel)
+    public void Bind(AppNet server, WorkflowOutputHistory outputHistory, WorkflowLabelFn workflowLabel)
     {
-        _server = server;
-        _outputHistory = outputHistory;
-        _workflowLabel = workflowLabel;
+        this.server = server;
+        this.outputHistory = outputHistory;
+        this.workflowLabel = workflowLabel;
+        trace.TraceEvent("queue.gizmo.bound", $"address={server.Address}");
+    }
+
+    private QueuePeekState? PeekState()
+    {
+        var liveServer = server;
+        if (liveServer is null) return null;
+        return QueuePeek.BuildState(liveServer.ExecutionView(), liveServer.QueueStatus);
+    }
+
+    private float MeasureHeightPx(QueuePeekState? state)
+    {
+        if (state is null) return CardHeightPx;
+        var rows = QueuePeek.CalcRowCount(state, maxPending);
+        return Math.Max(CardHeightPx, PaddingPx + rows * RowPx + SectionGapPx);
+    }
+
+    public GizmoSize? Measure(GizmoContext ctx)
+    {
+        var state = PeekState();
+        if (state is null || !state.Visible) return null;
+
+        var width = CardWidthPx / Math.Max(ctx.ScaleX, 1e-6f);
+        var height = (FloatingGizmoWindow.GetFloatingPanelWindowChromeHeight() + MeasureHeightPx(state))
+                     / Math.Max(ctx.ScaleY, 1e-6f);
+        return new GizmoSize(width, height);
     }
 
     public bool GuiConfig()
@@ -46,26 +82,73 @@ public sealed class QueueGizmo
         var changed = false;
         ImGui.TextDisabled("Peek density");
         ImGui.SetNextItemWidth(120);
-        var v = _maxPending;
+        var v = maxPending;
         if (ImGui.DragInt("Max pending", ref v, 0.2f, PendingMin, PendingMax, "%d"))
         {
-            _maxPending = Math.Clamp(v, PendingMin, PendingMax);
+            maxPending = Math.Clamp(v, PendingMin, PendingMax);
             changed = true;
         }
         return changed;
     }
 
     public IReadOnlyDictionary<string, object> GetConfig() =>
-        new Dictionary<string, object> { ["max_pending"] = _maxPending };
+        new() { ["max_pending"] = maxPending };
 
     public void SetConfig(IReadOnlyDictionary<string, object> data)
     {
         if (data.TryGetValue("max_pending", out var v) && v is int i)
-            _maxPending = Math.Clamp(i, PendingMin, PendingMax);
+        {
+            maxPending = Math.Clamp(i, PendingMin, PendingMax);
+        }
     }
 
-    public void Draw(object ctx)
+    public void Draw(GizmoContext ctx)
     {
-        // TODO[integration]: floating_panel_window + gui_queue_peek
+        var liveServer = server;
+        var history = outputHistory;
+        var state = PeekState();
+        if (liveServer is null || history is null || state is null || !state.Visible) return;
+
+        var widthPx = Math.Max(120.0f, (ctx.Right - ctx.Left) * ctx.ScaleX);
+
+        // Interactive gizmo surfaces need a real ImGui window so widgets
+        // participate in hover/click routing while the queue body remains
+        // host-agnostic and reusable by toolbar/card surfaces.
+        var spec = new FloatingGizmoWindowSpec(
+            WindowId: $"##queue_gizmo_{GetHashCode()}",
+            WindowTitle: GizmoLabel,
+            Pos: ctx.ToScreen(ctx.Left, ctx.Top),
+            WidthPx: widthPx,
+            MinWidthPx: 120.0f,
+            WindowIcon: GizmoIcon);
+
+        using var opened = FloatingGizmoWindow.OpenPanelWindow(spec);
+        if (!opened.Opened) return;
+
+        QueuePeek.GuiQueuePeek(
+            state,
+            workflowLabel,
+            promptId => RunLabelFor(history, promptId),
+            maxPending: maxPending);
+    }
+
+    private static IRunLabel? RunLabelFor(WorkflowOutputHistory history, string? promptId)
+    {
+        var run = history.RunForPrompt(promptId);
+        return run is null ? null : new PromptRunLabel(run);
+    }
+
+    private sealed class PromptRunLabel : IRunLabel
+    {
+        private readonly PromptRun run;
+
+        public PromptRunLabel(PromptRun run)
+        {
+            this.run = run;
+        }
+
+        public string WorkflowLabel => run.WorkflowLabel;
+        public string? WorkflowId => run.WorkflowId;
+        public string Status => run.Status;
     }
 }
