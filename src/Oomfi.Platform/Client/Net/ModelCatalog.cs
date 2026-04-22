@@ -20,10 +20,10 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class ModelCatalog
 {
-    static readonly TraceLogger _trace = TraceLogger.Get("comfy.model_catalog");
+    private static readonly TraceLogger _trace = TraceLogger.Get("comfy.model_catalog");
 
     // ── Section policy ────────────────────────────────────────────────────
-    static readonly ImmutableArray<ModelCatalogSection> _sections = ImmutableArray.Create(
+    private static readonly ImmutableArray<ModelCatalogSection> _sections = ImmutableArray.Create(
         new ModelCatalogSection("checkpoints", "Checkpoints"),
         new ModelCatalogSection("loras", "LoRAs"),
         new ModelCatalogSection("vae", "VAEs"),
@@ -35,8 +35,8 @@ public sealed class ModelCatalog
         new ModelCatalogSection("embeddings", "Embeddings")
     );
 
-    readonly ComfyClient _client;
-    readonly INotifier? _notifier;
+    private readonly ComfyClient _client;
+    private readonly INotifier?  _notifier;
 
     public ModelCatalog(ComfyClient client, INotifier? notifier)
     {
@@ -60,7 +60,7 @@ public sealed class ModelCatalog
 
     // ── Pin heuristics ─────────────────────────────────────────────────────
 
-    static bool HasModelExtension(object? value)
+    private static bool HasModelExtension(object? value)
     {
         if (value is not string s) return false;
         var lo = s.ToLowerInvariant();
@@ -68,7 +68,7 @@ public sealed class ModelCatalog
             || lo.Contains(".bin") || lo.Contains(".safetensors") || lo.Contains(".gguf");
     }
 
-    static bool PinAcceptsModel(PinDef pin)
+    private static bool PinAcceptsModel(PinDef pin)
     {
         var options = pin.Options;
         var pinName = pin.Name.ToLowerInvariant();
@@ -81,7 +81,7 @@ public sealed class ModelCatalog
         return typeTokens.Any(t => typeName.Contains(t));
     }
 
-    static string? ModelPinFolderHint(PinDef pin)
+    private static string? ModelPinFolderHint(PinDef pin)
     {
         var lo = pin.Name.ToLowerInvariant();
         if (lo.Contains("ckpt") || lo.Contains("checkpoint")) return "checkpoints";
@@ -101,9 +101,9 @@ public sealed class ModelCatalog
     public List<ModelAssignmentTarget> QueryTargets(
         WorkflowGraph workflow, string nodeId, Func<PinDef, bool> editable)
     {
-        var node = workflow.GetNodes().FirstOrDefault(n => n.Id == nodeId);
+        var node = workflow.GetNodes().FirstOrDefault(n => n.id == nodeId);
         if (node is null) return new();
-        var tdef = workflow.GetNodeType(node.TypeId);
+        var tdef = workflow.GetNodeType(node.typeId);
         if (tdef is null) return new();
         var label = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
         var targets = new List<ModelAssignmentTarget>();
@@ -112,9 +112,9 @@ public sealed class ModelCatalog
             if (!editable(pin)) continue;
             var hint = GetPinFolderHint(pin);
             if (hint is null) continue;
-            var val = (node.Params.TryGetValue(pin.Name, out var pv) ? pv : pin.Default)?.ToString() ?? "";
+            var val = (node.@params.TryGetValue(pin.Name, out var pv) ? pv : pin.Default)?.ToString() ?? "";
             targets.Add(new ModelAssignmentTarget(
-                NodeId: node.Id,
+                NodeId: node.id,
                 NodeLabel: label,
                 PinName: pin.Name,
                 CurrentValue: val,

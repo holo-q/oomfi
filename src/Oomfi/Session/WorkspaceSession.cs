@@ -26,12 +26,12 @@ namespace Oomfi;
 /// </summary>
 public sealed class WorkspaceSession
 {
-    static readonly TraceLogger _trace = TraceLogger.Get("oomfi.workspace_session");
+    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.workspace_session");
 
-    readonly AppWorkspace _workspace;
-    readonly NodeRegistry _registry;
-    readonly PrefsRegistry _prefs;
-    readonly AppWindowSet _windowset;
+    private readonly AppWorkspace  _workspace;
+    private readonly NodeRegistry  _registry;
+    private readonly PrefsRegistry _prefs;
+    private readonly AppWindowSet  _windowset;
 
     public WorkspaceSession(
         AppWorkspace workspace,
@@ -45,7 +45,7 @@ public sealed class WorkspaceSession
         _windowset = windowset;
     }
 
-    string ActivePreset => _prefs.Get<ActiveLayoutPrefs>().Value;
+    private string ActivePreset => _prefs.Get<ActiveLayoutPrefs>().Value;
 
     /// <summary>Project the live multi-workflow session into prefs before writing.</summary>
     public bool Capture()
@@ -189,7 +189,7 @@ public sealed class WorkspaceSession
     }
 
     /// <summary>Pull live node-editor camera/selection state back onto workspace tabs.</summary>
-    void CaptureEditorTabs()
+    private void CaptureEditorTabs()
     {
         var snapshots = _windowset.SnapshotEditorTabs();
         foreach (var tab in _workspace.Tabs)

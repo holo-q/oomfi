@@ -22,5 +22,5 @@ public sealed class PromptRun
     public string?          ErrorMessage   { get; set; }
     public List<string>     OutputIds      { get; set; } = new();
 
-    static double UnixNow() => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;
+    private static double UnixNow() => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;
 }

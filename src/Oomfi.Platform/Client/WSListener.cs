@@ -75,7 +75,7 @@ public sealed class ListenerEventArgs
 /// </summary>
 public sealed class WSListener
 {
-    static readonly TraceLogger _trace = TraceLogger.Get("comfy.ws_listener");
+    private static readonly TraceLogger _trace = TraceLogger.Get("comfy.ws_listener");
 
     // ── Execution state ────────────────────────────────────────────────
     // These are the "model" that GUI windows poll each frame.
@@ -95,26 +95,26 @@ public sealed class WSListener
     public bool ServerReconnecting;
 
     // event -> list[callback]. Callbacks receive a ListenerEventArgs bag.
-    readonly Dictionary<ListenerEvent, List<Action<ListenerEventArgs>>> _cbs = new();
+    private readonly Dictionary<ListenerEvent, List<Action<ListenerEventArgs>>> _cbs = new();
 
     // Bound client reference (for unbind).
-    ComfyClient? _client;
+    private ComfyClient? _client;
 
     // Held delegate refs so Off() removes the exact instances added in Bind().
-    Action<string, IReadOnlyDictionary<string, object?>>? _hStatus;
-    Action<string, IReadOnlyDictionary<string, object?>>? _hServerConn;
-    Action<string, IReadOnlyDictionary<string, object?>>? _hServerRecon;
-    Action<string, IReadOnlyDictionary<string, object?>>? _hServerDisc;
-    Action<string, IReadOnlyDictionary<string, object?>>? _hServerReconing;
-    Action<string, IReadOnlyDictionary<string, object?>>? _hExecStart;
-    Action<string, IReadOnlyDictionary<string, object?>>? _hExecCached;
-    Action<string, IReadOnlyDictionary<string, object?>>? _hExecuting;
-    Action<string, IReadOnlyDictionary<string, object?>>? _hExecuted;
-    Action<string, IReadOnlyDictionary<string, object?>>? _hProgress;
-    Action<string, IReadOnlyDictionary<string, object?>>? _hExecSuccess;
-    Action<string, IReadOnlyDictionary<string, object?>>? _hExecError;
-    Action<string, IReadOnlyDictionary<string, object?>>? _hExecInterrupted;
-    Action<byte[]>? _hPreview;
+    private Action<string, IReadOnlyDictionary<string, object?>>? _hStatus;
+    private Action<string, IReadOnlyDictionary<string, object?>>? _hServerConn;
+    private Action<string, IReadOnlyDictionary<string, object?>>? _hServerRecon;
+    private Action<string, IReadOnlyDictionary<string, object?>>? _hServerDisc;
+    private Action<string, IReadOnlyDictionary<string, object?>>? _hServerReconing;
+    private Action<string, IReadOnlyDictionary<string, object?>>? _hExecStart;
+    private Action<string, IReadOnlyDictionary<string, object?>>? _hExecCached;
+    private Action<string, IReadOnlyDictionary<string, object?>>? _hExecuting;
+    private Action<string, IReadOnlyDictionary<string, object?>>? _hExecuted;
+    private Action<string, IReadOnlyDictionary<string, object?>>? _hProgress;
+    private Action<string, IReadOnlyDictionary<string, object?>>? _hExecSuccess;
+    private Action<string, IReadOnlyDictionary<string, object?>>? _hExecError;
+    private Action<string, IReadOnlyDictionary<string, object?>>? _hExecInterrupted;
+    private Action<byte[]>?                                       _hPreview;
 
     // ════════════════════════════════════════════════════════════════════════
     // Public API -- subscribe / unsubscribe
@@ -213,9 +213,9 @@ public sealed class WSListener
         QueueRemaining = 0;
     }
 
-    static string Tag(object? v) => v is null ? "none" : v.ToString() ?? "none";
+    private static string Tag(object? v) => v is null ? "none" : v.ToString() ?? "none";
 
-    void TraceStateTransition(string evt, object? from, object? to)
+    private void TraceStateTransition(string evt, object? from, object? to)
     {
         if (Equals(from, to)) return;
         _trace.TraceTransition(evt, Tag(from), Tag(to));
@@ -225,10 +225,10 @@ public sealed class WSListener
     // Raw -> semantic handlers
     // ════════════════════════════════════════════════════════════════════════
 
-    static T GetOr<T>(IReadOnlyDictionary<string, object?> d, string key, T fallback)
+    private static T GetOr<T>(IReadOnlyDictionary<string, object?> d, string key, T fallback)
         => d.TryGetValue(key, out var v) && v is T t ? t : fallback;
 
-    void OnStatus(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnStatus(string _etype, IReadOnlyDictionary<string, object?> data)
     {
         var status = GetOr(data, "status", (IReadOnlyDictionary<string, object?>?)null);
         var execInfo = status is null ? null
@@ -241,7 +241,7 @@ public sealed class WSListener
         Emit(ListenerEvent.QueueUpdate, new ListenerEventArgs { Remaining = remaining });
     }
 
-    void OnServerConnected(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnServerConnected(string _etype, IReadOnlyDictionary<string, object?> data)
     {
         var prev = ServerReconnecting ? "reconnecting" : "disconnected";
         ServerConnected = true;
@@ -250,7 +250,7 @@ public sealed class WSListener
         Emit(ListenerEvent.Connected, new ListenerEventArgs { Source = data["source"] as string });
     }
 
-    void OnServerReconnected(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnServerReconnected(string _etype, IReadOnlyDictionary<string, object?> data)
     {
         var prev = ServerReconnecting ? "reconnecting" : "disconnected";
         ServerConnected = true;
@@ -259,7 +259,7 @@ public sealed class WSListener
         Emit(ListenerEvent.Reconnected, new ListenerEventArgs { Source = data.GetValueOrDefault("source") as string });
     }
 
-    void OnServerDisconnected(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnServerDisconnected(string _etype, IReadOnlyDictionary<string, object?> data)
     {
         var prev = ServerReconnecting ? "reconnecting" : (ServerConnected ? "connected" : "disconnected");
         Reset();
@@ -269,7 +269,7 @@ public sealed class WSListener
         Emit(ListenerEvent.Disconnected, new ListenerEventArgs { Reason = data.GetValueOrDefault("reason") as string });
     }
 
-    void OnServerReconnecting(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnServerReconnecting(string _etype, IReadOnlyDictionary<string, object?> data)
     {
         // Reconnecting is a distinct semantic state from a deliberate/manual
         // disconnect. UI surfaces should be able to communicate "backend is
@@ -283,7 +283,7 @@ public sealed class WSListener
         Emit(ListenerEvent.Reconnecting, new ListenerEventArgs { Reason = data.GetValueOrDefault("reason") as string });
     }
 
-    void OnExecutionStart(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnExecutionStart(string _etype, IReadOnlyDictionary<string, object?> data)
     {
         var pid = GetOr(data, "prompt_id", "");
         var prevPrompt = CurrentPromptId;
@@ -303,7 +303,7 @@ public sealed class WSListener
         Emit(ListenerEvent.ExecutionStart, new ListenerEventArgs { PromptId = pid });
     }
 
-    void OnExecutionCached(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnExecutionCached(string _etype, IReadOnlyDictionary<string, object?> data)
     {
         var pid = GetOr(data, "prompt_id", "");
         var nodes = data.TryGetValue("nodes", out var n) && n is IEnumerable<object?> ns
@@ -312,7 +312,7 @@ public sealed class WSListener
         Emit(ListenerEvent.NodeCached, new ListenerEventArgs { PromptId = pid, Nodes = nodes });
     }
 
-    void OnExecuting(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnExecuting(string _etype, IReadOnlyDictionary<string, object?> data)
     {
         // ComfyUI protocol quirk: when data['node'] is null, the entire prompt
         // has finished executing. We don't emit ExecutionComplete here -- that
@@ -339,7 +339,7 @@ public sealed class WSListener
         }
     }
 
-    void OnExecuted(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnExecuted(string _etype, IReadOnlyDictionary<string, object?> data)
     {
         var pid = GetOr(data, "prompt_id", "");
         var node = GetOr(data, "node", "");
@@ -367,7 +367,7 @@ public sealed class WSListener
         });
     }
 
-    void OnProgress(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnProgress(string _etype, IReadOnlyDictionary<string, object?> data)
     {
         var pid = GetOr(data, "prompt_id", "");
         var node = GetOr(data, "node", "");
@@ -383,7 +383,7 @@ public sealed class WSListener
         });
     }
 
-    void OnExecutionSuccess(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnExecutionSuccess(string _etype, IReadOnlyDictionary<string, object?> data)
     {
         var pid = GetOr(data, "prompt_id", "");
         IsExecuting = false;
@@ -393,7 +393,7 @@ public sealed class WSListener
         Emit(ListenerEvent.ExecutionComplete, new ListenerEventArgs { PromptId = pid });
     }
 
-    void OnExecutionError(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnExecutionError(string _etype, IReadOnlyDictionary<string, object?> data)
     {
         var pid = GetOr(data, "prompt_id", "");
         var err = new ExecutionError
@@ -414,7 +414,7 @@ public sealed class WSListener
         Emit(ListenerEvent.ExecutionError, new ListenerEventArgs { PromptId = pid, Error = err });
     }
 
-    void OnExecutionInterrupted(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnExecutionInterrupted(string _etype, IReadOnlyDictionary<string, object?> data)
     {
         var pid = GetOr(data, "prompt_id", "");
         IsExecuting = false;
@@ -423,7 +423,7 @@ public sealed class WSListener
         Emit(ListenerEvent.ExecutionInterrupted, new ListenerEventArgs { PromptId = pid });
     }
 
-    void OnPreview(byte[] jpegBytes)
+    private void OnPreview(byte[] jpegBytes)
     {
         PreviewImage = jpegBytes;
         Emit(ListenerEvent.Preview, new ListenerEventArgs { Data = jpegBytes });
@@ -433,7 +433,7 @@ public sealed class WSListener
     // Internal -- event emission
     // ════════════════════════════════════════════════════════════════════════
 
-    void Emit(ListenerEvent evt, ListenerEventArgs args)
+    private void Emit(ListenerEvent evt, ListenerEventArgs args)
     {
         _trace.TraceEvent($"ws.{evt}");
         if (!_cbs.TryGetValue(evt, out var list)) return;

@@ -16,17 +16,17 @@ namespace Oomfi;
 /// </summary>
 public sealed class AppNet
 {
-    static readonly TraceLogger _trace = TraceLogger.Get("oomfi.app_net");
+    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.app_net");
 
-    readonly NodeRegistry _registry;
-    readonly AppWorkspace _workspace;
-    readonly AppWindowSet _windowset;
-    readonly TextureStore _textures;
-    readonly NodeImageStore _nodeImages;
-    readonly WorkflowOutputHistory _outputHistory;
-    readonly Notifier? _notifier;
-    bool _bound;
-    SystemStats? _systemStats;
+    private readonly NodeRegistry          _registry;
+    private readonly AppWorkspace          _workspace;
+    private readonly AppWindowSet          _windowset;
+    private readonly TextureStore          _textures;
+    private readonly NodeImageStore        _nodeImages;
+    private readonly WorkflowOutputHistory _outputHistory;
+    private readonly Notifier?             _notifier;
+    private          bool                  _bound;
+    private          SystemStats?          _systemStats;
 
     public ComfyClient Client { get; }
     public WSListener Listener { get; }
@@ -210,7 +210,7 @@ public sealed class AppNet
         _nodeImages.ClearState();
     }
 
-    void OnServerConnected(ListenerEventArgs args)
+    private void OnServerConnected(ListenerEventArgs args)
     {
         // Task.Run's return-type inference picks the lambda's last expression;
         // INotifier.Push returns string, so we discard it explicitly to keep
@@ -224,7 +224,7 @@ public sealed class AppNet
         });
     }
 
-    void OnServerReconnected(ListenerEventArgs args)
+    private void OnServerReconnected(ListenerEventArgs args)
     {
         _ = Task.Run(async () =>
         {
@@ -233,19 +233,19 @@ public sealed class AppNet
         });
     }
 
-    void OnServerDisconnected(ListenerEventArgs args)
+    private void OnServerDisconnected(ListenerEventArgs args)
     {
         ClearState();
         _notifier?.Push("Disconnected from ComfyUI", 4.0);
     }
 
-    void OnServerReconnecting(ListenerEventArgs args)
+    private void OnServerReconnecting(ListenerEventArgs args)
     {
         ClearState();
         _notifier?.Push("Reconnecting to ComfyUI…", 3.0);
     }
 
-    void OnNodeStart(ListenerEventArgs e)
+    private void OnNodeStart(ListenerEventArgs e)
     {
         var nodeId = e.NodeId ?? "";
         _windowset.SetExecutingNodes([nodeId]);
@@ -258,14 +258,14 @@ public sealed class AppNet
         _outputHistory.ClearLivePreviewForPrompt(promptId);
     }
 
-    void OnExecutionComplete(ListenerEventArgs e)
+    private void OnExecutionComplete(ListenerEventArgs e)
     {
         var promptId = e.PromptId ?? "";
         ClearExecutionVisuals(promptId);
         _outputHistory.MarkPromptFinished(promptId, status: "success");
     }
 
-    void OnExecutionError(ListenerEventArgs e)
+    private void OnExecutionError(ListenerEventArgs e)
     {
         var promptId = e.PromptId ?? "";
         ClearExecutionVisuals(promptId);
@@ -274,20 +274,20 @@ public sealed class AppNet
             errorMessage: e.Error?.ExceptionMessage);
     }
 
-    void OnExecutionInterrupted(ListenerEventArgs e)
+    private void OnExecutionInterrupted(ListenerEventArgs e)
     {
         var promptId = e.PromptId ?? "";
         ClearExecutionVisuals(promptId);
         _outputHistory.MarkPromptFinished(promptId, status: "interrupted");
     }
 
-    void OnPreview(ListenerEventArgs e)
+    private void OnPreview(ListenerEventArgs e)
     {
         if (e.Data is not null)
             _textures.StageLivePreview(Listener.CurrentPromptId, e.Data);
     }
 
-    void OnNodeComplete(ListenerEventArgs e)
+    private void OnNodeComplete(ListenerEventArgs e)
     {
         var promptId = e.PromptId ?? "";
         var nodeId = e.NodeId ?? "";
@@ -296,7 +296,7 @@ public sealed class AppNet
             _ = Task.Run(() => FetchResultImageAsync(promptId, nodeId, imgRef));
     }
 
-    async Task FetchResultImageAsync(string promptId, string nodeId, ImageRef imgRef)
+    private async Task FetchResultImageAsync(string promptId, string nodeId, ImageRef imgRef)
     {
         var data = await Client.GetImageAsync(
             imgRef.Filename,
@@ -312,7 +312,7 @@ public sealed class AppNet
         }
     }
 
-    static (string, string) SplitServerImagePath(string imagePath)
+    private static (string, string) SplitServerImagePath(string imagePath)
     {
         imagePath = (imagePath ?? "").Trim().Replace('\\', '/');
         if (!imagePath.Contains('/')) return ("", imagePath);

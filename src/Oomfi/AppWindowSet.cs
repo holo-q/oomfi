@@ -19,7 +19,7 @@ namespace Oomfi;
 /// </summary>
 public sealed class AppWindowSet
 {
-    readonly Action<IBaseWindow> _openWindow;
+    private readonly Action<IBaseWindow> _openWindow;
 
     public NodesWindow? Editor;
     public QueueWindow? Queue;

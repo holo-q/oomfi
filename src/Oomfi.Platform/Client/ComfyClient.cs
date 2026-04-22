@@ -38,33 +38,33 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class ComfyClient : IAsyncDisposable
 {
-    static readonly TraceLogger _trace = TraceLogger.Get("comfy.client");
+    private static readonly TraceLogger _trace = TraceLogger.Get("comfy.client");
 
     // Binary frame type indicators (big-endian uint32 prefix).
-    const uint BinPreviewImage = 1;
-    const uint BinPreviewWithMeta = 4;
+    private const uint BinPreviewImage    = 1;
+    private const uint BinPreviewWithMeta = 4;
 
     public string Address { get; }
     public string ClientId { get; } = Guid.NewGuid().ToString();
 
-    HttpClient? _http;
-    ClientWebSocket? _ws;
-    Task? _wsTask;
-    Task? _statusTask;
-    CancellationTokenSource? _cts;
-    bool _wsShouldRun;
-    bool _wsConnected;
-    bool _serverAvailable;
-    bool _everServerAvailable;
-    ServerConnectionState _state = ServerConnectionState.Disconnected;
+    private HttpClient?              _http;
+    private ClientWebSocket?         _ws;
+    private Task?                    _wsTask;
+    private Task?                    _statusTask;
+    private CancellationTokenSource? _cts;
+    private bool                     _wsShouldRun;
+    private bool                     _wsConnected;
+    private bool                     _serverAvailable;
+    private bool                     _everServerAvailable;
+    private ServerConnectionState    _state = ServerConnectionState.Disconnected;
 
     // Event dispatch tables.
     // event_type -> list of callbacks(event_type, data).
-    readonly Dictionary<string, List<Action<string, IReadOnlyDictionary<string, object?>>>> _eventCbs = new();
+    private readonly Dictionary<string, List<Action<string, IReadOnlyDictionary<string, object?>>>> _eventCbs = new();
     // Wildcard listeners that receive ALL events.
-    readonly List<Action<string, IReadOnlyDictionary<string, object?>>> _eventCbsAll = new();
+    private readonly List<Action<string, IReadOnlyDictionary<string, object?>>> _eventCbsAll = new();
     // Binary preview callbacks.
-    readonly List<Action<byte[]>> _previewCbs = new();
+    private readonly List<Action<byte[]>> _previewCbs = new();
 
     public ComfyClient(string address = "127.0.0.1:8188")
     {
@@ -367,7 +367,7 @@ public sealed class ComfyClient : IAsyncDisposable
     // WebSocket loop
     // ════════════════════════════════════════════════════════════════════════
 
-    async Task WsLoopAsync(CancellationToken ct)
+    private async Task WsLoopAsync(CancellationToken ct)
     {
         var backoff = TimeSpan.FromMilliseconds(300);
         var maxBackoff = TimeSpan.FromSeconds(5);
@@ -436,7 +436,7 @@ public sealed class ComfyClient : IAsyncDisposable
     /// This loop mirrors that strategy for oomfi: keep server liveness honest,
     /// and synthesize <c>status</c> updates while the realtime transport is down.
     /// </summary>
-    async Task StatusLoopAsync(CancellationToken ct)
+    private async Task StatusLoopAsync(CancellationToken ct)
     {
         while (_wsShouldRun && !ct.IsCancellationRequested)
         {
@@ -473,7 +473,7 @@ public sealed class ComfyClient : IAsyncDisposable
     /// Mirrors the Python <c>async for msg in ws:</c> idiom so the caller can
     /// interleave event-driven handling with teardown checks.
     /// </summary>
-    static async IAsyncEnumerable<WsFrame> ReadWsFramesAsync(
+    private static async IAsyncEnumerable<WsFrame> ReadWsFramesAsync(
         ClientWebSocket ws,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {
@@ -496,13 +496,13 @@ public sealed class ComfyClient : IAsyncDisposable
         }
     }
 
-    readonly record struct WsFrame(bool IsText, string Text, byte[] Binary)
+    private readonly record struct WsFrame(bool IsText, string Text, byte[] Binary)
     {
         public static WsFrame OfText(string s) => new(true, s, Array.Empty<byte>());
         public static WsFrame OfBinary(byte[] b) => new(false, "", b);
     }
 
-    void HandleTextFrame(string raw)
+    private void HandleTextFrame(string raw)
     {
         try
         {
@@ -529,7 +529,7 @@ public sealed class ComfyClient : IAsyncDisposable
     ///   <item>[8:]   raw image bytes</item>
     /// </list>
     /// </summary>
-    void HandleBinaryFrame(byte[] raw)
+    private void HandleBinaryFrame(byte[] raw)
     {
         if (raw.Length < 8) return;
         var btype = BinaryPrimitives.ReadUInt32BigEndian(raw.AsSpan(0, 4));
@@ -551,7 +551,7 @@ public sealed class ComfyClient : IAsyncDisposable
     /// Invokes type-specific callbacks first, then wildcard listeners.
     /// Exceptions in individual callbacks are logged but don't break the chain.
     /// </summary>
-    void Dispatch(string eventType, IReadOnlyDictionary<string, object?> data)
+    private void Dispatch(string eventType, IReadOnlyDictionary<string, object?> data)
     {
         if (_eventCbs.TryGetValue(eventType, out var list))
         {
@@ -572,7 +572,7 @@ public sealed class ComfyClient : IAsyncDisposable
     // HTTP helpers
     // ════════════════════════════════════════════════════════════════════════
 
-    async Task<object?> GetJsonAsync(
+    private async Task<object?> GetJsonAsync(
         string path,
         IReadOnlyDictionary<string, string>? queryParams = null,
         bool trace = true, bool missingOk = false,
@@ -602,7 +602,7 @@ public sealed class ComfyClient : IAsyncDisposable
         finally { span?.Dispose(); }
     }
 
-    async Task<byte[]?> GetBytesAsync(
+    private async Task<byte[]?> GetBytesAsync(
         string path, IReadOnlyDictionary<string, string>? queryParams = null, CancellationToken ct = default)
     {
         if (!HasSession) return null;
@@ -623,7 +623,7 @@ public sealed class ComfyClient : IAsyncDisposable
         }
     }
 
-    async Task<object?> PostJsonAsync(string path, IReadOnlyDictionary<string, object?> body, CancellationToken ct = default)
+    private async Task<object?> PostJsonAsync(string path, IReadOnlyDictionary<string, object?> body, CancellationToken ct = default)
     {
         if (!HasSession) return null;
 
@@ -649,7 +649,7 @@ public sealed class ComfyClient : IAsyncDisposable
         }
     }
 
-    string BuildUrl(string path, IReadOnlyDictionary<string, string>? queryParams)
+    private string BuildUrl(string path, IReadOnlyDictionary<string, string>? queryParams)
     {
         if (queryParams is null || queryParams.Count == 0) return $"{BaseUrl}{path}";
         var qs = string.Join("&", queryParams.Select(kv =>
@@ -664,7 +664,7 @@ public sealed class ComfyClient : IAsyncDisposable
     // (QueueStatus.FromRaw, ComfyNodeDef.ParseNodeDef, etc.) can pattern-match
     // on IReadOnlyDictionary<string, object?> and IEnumerable<object?>.
     // ────────────────────────────────────────────────────────────────────────
-    static object? JsonElementToObject(JsonElement e) => e.ValueKind switch
+    private static object? JsonElementToObject(JsonElement e) => e.ValueKind switch
     {
         JsonValueKind.Object => JsonElementToDict(e),
         JsonValueKind.Array => e.EnumerateArray().Select(JsonElementToObject).ToList(),
@@ -675,7 +675,7 @@ public sealed class ComfyClient : IAsyncDisposable
         _ => null,
     };
 
-    static IReadOnlyDictionary<string, object?> JsonElementToDict(JsonElement e)
+    private static IReadOnlyDictionary<string, object?> JsonElementToDict(JsonElement e)
     {
         var d = new Dictionary<string, object?>();
         foreach (var prop in e.EnumerateObject()) d[prop.Name] = JsonElementToObject(prop.Value);
@@ -686,7 +686,7 @@ public sealed class ComfyClient : IAsyncDisposable
     // Server-availability state machine
     // ════════════════════════════════════════════════════════════════════════
 
-    void SetState(ServerConnectionState state)
+    private void SetState(ServerConnectionState state)
     {
         if (_state == state) return;
         var prev = _state;
@@ -694,7 +694,7 @@ public sealed class ComfyClient : IAsyncDisposable
         _trace.TraceTransition("comfy.server", prev.AsTag(), state.AsTag());
     }
 
-    void MarkServerAvailable(string source)
+    private void MarkServerAvailable(string source)
     {
         if (_serverAvailable)
         {
@@ -715,7 +715,7 @@ public sealed class ComfyClient : IAsyncDisposable
         });
     }
 
-    void MarkServerUnavailable(bool retrying, string reason)
+    private void MarkServerUnavailable(bool retrying, string reason)
     {
         var targetState = retrying ? ServerConnectionState.Reconnecting : ServerConnectionState.Disconnected;
         if (!_serverAvailable && _state == targetState) return;

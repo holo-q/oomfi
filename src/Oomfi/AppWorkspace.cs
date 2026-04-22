@@ -15,22 +15,22 @@ namespace Oomfi;
 /// </summary>
 public sealed class AppWorkspace
 {
-    static readonly TraceLogger _trace = TraceLogger.Get("oomfi.app_workspace");
+    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.app_workspace");
 
-    readonly NodeRegistry _registry;
-    readonly WorkflowOutputHistory _outputHistory;
-    readonly PrefsRegistry _prefs;
-    INodeRenderDelegate? _delegate;
-    readonly AppWindowSet _windowset;
-    readonly Notifier? _notifier;
-    Action? _startupLoad;
-    bool _bootstrapped;
-    readonly List<WorkflowTab> _tabs = [];
-    string _activeId = "";
-    int _counter;
+    private readonly NodeRegistry          _registry;
+    private readonly WorkflowOutputHistory _outputHistory;
+    private readonly PrefsRegistry         _prefs;
+    private          INodeRenderDelegate?  _delegate;
+    private readonly AppWindowSet          _windowset;
+    private readonly Notifier?             _notifier;
+    private          Action?               _startupLoad;
+    private          bool                  _bootstrapped;
+    private readonly List<WorkflowTab>     _tabs     = [];
+    private          string                _activeId = "";
+    private          int                   _counter;
     // Version-based polling: tracks last-seen workflow.version per tab to
     // detect topology changes and trigger auto-name refresh.
-    readonly Dictionary<string, int> _tabVersions = [];
+    private readonly Dictionary<string, int> _tabVersions = [];
 
     /// <summary>Persisted session capture/restore actor.</summary>
     //

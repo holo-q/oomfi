@@ -13,7 +13,7 @@ namespace Oomfi;
 /// </summary>
 public sealed class OmfiKeybindStore
 {
-    readonly PrefsRegistry _prefs;
+    private readonly PrefsRegistry _prefs;
 
     public string DisplayStyle { get; set; } = "human";
 

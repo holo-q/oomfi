@@ -16,8 +16,8 @@ public sealed class PerformanceTab : IPrefTab
     public string TabIcon => "gauge-high";
     public string TabLabel => "Performance";
 
-    readonly PerformancePrefs _performance;
-    readonly StartupPrefs _startup;
+    private readonly PerformancePrefs _performance;
+    private readonly StartupPrefs     _startup;
 
     public PerformanceTab(PerformancePrefs performance, StartupPrefs startup)
     {

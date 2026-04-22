@@ -25,7 +25,7 @@ public sealed class OmfiExecutionChromeProvider
     public const string ProviderId = "oomfi-execution-status";
     public const int Priority = 5;
 
-    readonly Func<ServerExecutionView> _getView;
+    private readonly Func<ServerExecutionView> _getView;
 
     public OmfiExecutionChromeProvider(Func<ServerExecutionView> getView) =>
         _getView = getView;

@@ -10,7 +10,7 @@ namespace Oomfi;
 public partial class OomfiApp
 {
     // Frame-trace thresholds — port of _FRAME_APP_TRACE_THRESHOLDS.
-    static readonly Dictionary<string, double> _frameAppTraceThresholds = new()
+    private static readonly Dictionary<string, double> _frameAppTraceThresholds = new()
     {
         ["render.frame.app"] = 4.0,
         ["render.frame.app.dialogs"] = 2.0,
@@ -229,7 +229,7 @@ public partial class OomfiApp
     /// <summary>File-drop entry point. Port of Python ``on_file_drop``.</summary>
     public void OnFileDrop(IReadOnlyList<string> paths) => _dnd?.Route(paths);
 
-    void OnHotReload(ReloadResult result)
+    private void OnHotReload(ReloadResult result)
     {
         _trace.TraceEvent("app.hot_reload",
             $"module={result.ModulePath} classes={string.Join(",", result.ClassesAffected)}");

@@ -30,6 +30,6 @@ public sealed class KeybindPrefs : Prefs
     /// </summary>
     public string DisplayStyle { get; set; } = DefaultDisplayStyle();
 
-    static string DefaultDisplayStyle() =>
+    private static string DefaultDisplayStyle() =>
         RuntimeInformation.IsOSPlatform(OSPlatform.Linux) ? "vim" : "short";
 }

@@ -24,21 +24,21 @@ namespace Oomfi;
 /// </summary>
 public sealed class WorkflowOutputHistory : IWorkflowOutputHistory
 {
-    static readonly TraceLogger _trace = TraceLogger.Get("oomfi.workflow_output_history");
+    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.workflow_output_history");
 
-    readonly Dictionary<string, WorkflowOutputState> _states = new();
-    readonly Dictionary<string, string> _promptToWorkflow = new();
-    readonly Dictionary<string, PromptRun> _runsByPrompt = new();
-    readonly Dictionary<string, OutputEntry> _entriesById = new();
-    readonly List<string> _globalOutputIds = new();
-    string? _selectedGlobalOutputId;
-    readonly int _maxOutputs;
-    readonly Action<int>? _releaseTexture;
-    int _ordinal;
-    readonly Dictionary<string, string?> _lastSelectedOutputByWorkflow = new();
-    readonly Dictionary<string, string?> _lastDisplaySignatureByWorkflow = new();
-    readonly Dictionary<string, string> _lastPromptStatusByPrompt = new();
-    readonly Dictionary<string, string?> _lastPromptNodeByPrompt = new();
+    private readonly Dictionary<string, WorkflowOutputState> _states           = new();
+    private readonly Dictionary<string, string>              _promptToWorkflow = new();
+    private readonly Dictionary<string, PromptRun>           _runsByPrompt     = new();
+    private readonly Dictionary<string, OutputEntry>         _entriesById      = new();
+    private readonly List<string>                            _globalOutputIds  = new();
+    private          string?                                 _selectedGlobalOutputId;
+    private readonly int                                     _maxOutputs;
+    private readonly Action<int>?                            _releaseTexture;
+    private          int                                     _ordinal;
+    private readonly Dictionary<string, string?>             _lastSelectedOutputByWorkflow   = new();
+    private readonly Dictionary<string, string?>             _lastDisplaySignatureByWorkflow = new();
+    private readonly Dictionary<string, string>              _lastPromptStatusByPrompt       = new();
+    private readonly Dictionary<string, string?>             _lastPromptNodeByPrompt         = new();
 
     public WorkflowOutputHistory(int maxOutputs = 100, Action<int>? releaseTexture = null)
     {
@@ -46,9 +46,9 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory
         _releaseTexture = releaseTexture;
     }
 
-    int NextOrdinal() => ++_ordinal;
+    private int NextOrdinal() => ++_ordinal;
 
-    string? DisplaySignature(string workflowId)
+    private string? DisplaySignature(string workflowId)
     {
         var state = GetWorkflowState(workflowId);
         if (state is null) return null;
@@ -58,7 +58,7 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory
         return $"output:{selected.Id}";
     }
 
-    void TraceSelectionChange(string workflowId, string reason)
+    private void TraceSelectionChange(string workflowId, string reason)
     {
         var state = GetWorkflowState(workflowId);
         if (state is null) return;
@@ -72,7 +72,7 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory
         _lastSelectedOutputByWorkflow[workflowId] = selected;
     }
 
-    void TraceDisplayChange(string workflowId, string reason)
+    private void TraceDisplayChange(string workflowId, string reason)
     {
         var state = GetWorkflowState(workflowId);
         if (state is null) return;
@@ -86,7 +86,7 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory
         _lastDisplaySignatureByWorkflow[workflowId] = signature;
     }
 
-    void TracePromptRun(string? promptId, string reason)
+    private void TracePromptRun(string? promptId, string reason)
     {
         if (string.IsNullOrEmpty(promptId)) return;
         var run = RunForPrompt(promptId);
@@ -501,25 +501,25 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory
         return SelectedOutput(workflowId);
     }
 
-    void Release(int textureId)
+    private void Release(int textureId)
     {
         if (_releaseTexture is null || textureId == 0) return;
         _releaseTexture(textureId);
     }
 
-    void DropOutputEntry(OutputEntry entry)
+    private void DropOutputEntry(OutputEntry entry)
     {
         _entriesById.Remove(entry.Id);
         _globalOutputIds.Remove(entry.Id);
         Release(entry.TextureId);
     }
 
-    void SyncGlobalSelection()
+    private void SyncGlobalSelection()
     {
         if (_selectedGlobalOutputId is not null && _entriesById.ContainsKey(_selectedGlobalOutputId))
             return;
         _selectedGlobalOutputId = _globalOutputIds.Count > 0 ? _globalOutputIds[^1] : null;
     }
 
-    static double UnixNow() => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;
+    private static double UnixNow() => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;
 }

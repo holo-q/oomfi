@@ -16,19 +16,19 @@ namespace Oomfi;
 /// </summary>
 public sealed class AppearanceTab : IPrefTab
 {
-    static readonly TraceLogger _trace = TraceLogger.Get("oomfi.prefs.appearance");
+    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.prefs.appearance");
 
-    const int DarkMode = 0;
-    const int LightMode = 1;
+    private const int DarkMode  = 0;
+    private const int LightMode = 1;
 
     public string TabId => "appearance";
     public string TabIcon => "palette";
     public string TabLabel => "Appearance";
 
-    readonly OmfiThemePrefs _theme;
-    readonly Action _onThemeChanged;
-    readonly Action<string> _notify;
-    string _lastThemeState;
+    private readonly OmfiThemePrefs _theme;
+    private readonly Action         _onThemeChanged;
+    private readonly Action<string> _notify;
+    private          string         _lastThemeState;
 
     public AppearanceTab(
         OmfiThemePrefs theme,
@@ -46,19 +46,19 @@ public sealed class AppearanceTab : IPrefTab
     /// quick switch and Preferences > Appearance must stay on one truth
     /// path so theme changes remain reversible and predictable.
     /// </summary>
-    void PersistTheme()
+    private void PersistTheme()
     {
         TraceThemeChange();
         _onThemeChanged();
     }
 
-    void CopyThemeSource()
+    private void CopyThemeSource()
     {
         ImGui.SetClipboardText(OmfiThemePrefs.FormatAsCSharp(_theme));
         _notify("Copied appearance source literal");
     }
 
-    string ThemeState()
+    private string ThemeState()
     {
         var t = _theme;
         var accent = string.Join(",", t.Accent.Select(v => v.ToString("F3")));
@@ -68,7 +68,7 @@ public sealed class AppearanceTab : IPrefTab
             $"selection={t.NodeSelectionHighlightMode} context={t.NodeContextHighlightMode}";
     }
 
-    void TraceThemeChange()
+    private void TraceThemeChange()
     {
         var state = ThemeState();
         if (state == _lastThemeState) return;
@@ -86,7 +86,7 @@ public sealed class AppearanceTab : IPrefTab
         foreach (var group in PrefGroups()) group.Render();
     }
 
-    void GuiModePref()
+    private void GuiModePref()
     {
         var prefs = _theme;
         var defaults = OmfiThemePrefs.CreateDefault();
@@ -123,7 +123,7 @@ public sealed class AppearanceTab : IPrefTab
     /// accent) with small bars that hint at text rows, matching the
     /// Python version visually.
     /// </summary>
-    bool ModeSwatchButton(string label, int mode, string uid)
+    private bool ModeSwatchButton(string label, int mode, string uid)
     {
         // TODO[integration]: palette resolution (resolve_theme_palette)
         // lives on vibekit. The draw list primitives below just need a
@@ -138,7 +138,7 @@ public sealed class AppearanceTab : IPrefTab
         return true;
     }
 
-    void GuiStandard()
+    private void GuiStandard()
     {
         var prefs = _theme;
         var defaults = OmfiThemePrefs.CreateDefault();
@@ -175,7 +175,7 @@ public sealed class AppearanceTab : IPrefTab
         }
     }
 
-    void GuiExtensions()
+    private void GuiExtensions()
     {
         var prefs = _theme;
         var defaults = OmfiThemePrefs.CreateDefault();
@@ -219,7 +219,7 @@ public sealed class AppearanceTab : IPrefTab
         }
     }
 
-    void GuiRoutedColorPref(
+    private void GuiRoutedColorPref(
         string label,
         string modeAttr,
         string colorAttr,

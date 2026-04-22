@@ -24,16 +24,16 @@ public partial class OomfiApp
     // Constants
     // ════════════════════════════════════════════════════════════════════
 
-    public const string NodesLayoutName = "Nodes";
-    public const string BenchLayoutName = "Bench";
-    const string NodesWindowName = "Nodes";
+    public const  string NodesLayoutName = "Nodes";
+    public const  string BenchLayoutName = "Bench";
+    private const string NodesWindowName = "Nodes";
 
     /// <summary>
     /// Window-type → persisted layout name mapping. The Python source keys
     /// this by `type` objects; in C# we key by `Type` with the same name
     /// value.
     /// </summary>
-    static readonly Dictionary<Type, string> _layoutWindowNames = new()
+    private static readonly Dictionary<Type, string> _layoutWindowNames = new()
     {
         [typeof(BenchWindow)] = "Bench",
         [typeof(ConsoleWindow)] = "Console",
@@ -47,7 +47,7 @@ public partial class OomfiApp
         [typeof(QueueWindow)] = "Queue",
     };
 
-    static string GetLayoutWindowName(object @ref)
+    private static string GetLayoutWindowName(object @ref)
     {
         if (@ref is string s) return s;
         if (@ref is Type t)
@@ -61,7 +61,7 @@ public partial class OomfiApp
     //     the vibekit shape, used when declaring built-in blueprints;
     // (2) clones an already-string-keyed config with non-null-to-nullable widen,
     //     used by MigrateLayoutPrefs when rehydrating a saved preset.
-    static Dictionary<string, Dictionary<string, object?>> GetLayoutWindowConfig(
+    private static Dictionary<string, Dictionary<string, object?>> GetLayoutWindowConfig(
         Dictionary<object, Dictionary<string, object>> config)
     {
         var result = new Dictionary<string, Dictionary<string, object?>>();
@@ -70,7 +70,7 @@ public partial class OomfiApp
         return result;
     }
 
-    static Dictionary<string, Dictionary<string, object>> GetLayoutWindowConfig(
+    private static Dictionary<string, Dictionary<string, object>> GetLayoutWindowConfig(
         Dictionary<string, Dictionary<string, object?>> config)
     {
         var result = new Dictionary<string, Dictionary<string, object>>();
@@ -93,7 +93,7 @@ public partial class OomfiApp
     /// not global prefs, so switching workspace changes the Gallery's intent
     /// too.
     /// </summary>
-    static Dictionary<string, object> MkGalleryLayoutConfig(
+    private static Dictionary<string, object> MkGalleryLayoutConfig(
         string mode,
         string presentation,
         string primaryAction,
@@ -116,7 +116,7 @@ public partial class OomfiApp
     /// here so the Drawer gear menu persists through the existing layout
     /// config system instead of becoming another one-off prefs channel.
     /// </summary>
-    static Dictionary<string, object> MkDrawerLayoutConfig(bool showNodeMeta) => new()
+    private static Dictionary<string, object> MkDrawerLayoutConfig(bool showNodeMeta) => new()
     {
         ["show_node_meta"] = showNodeMeta,
     };
@@ -127,7 +127,7 @@ public partial class OomfiApp
     /// workspace. Nodes benefits from a denser table, while Bench wants
     /// a more visual strip/grid surface nearby.
     /// </summary>
-    static Dictionary<string, object> MkHistoryLayoutConfig(
+    private static Dictionary<string, object> MkHistoryLayoutConfig(
         string scope,
         string presentation,
         string primaryAction = "select_output",
@@ -146,14 +146,14 @@ public partial class OomfiApp
     // Helper: project Type[] to the short window-name strings the
     // LayoutPanelBlueprint.Windows list expects. Mirrors Python where the
     // blueprints stored type references but the layout system keyed by name.
-    static List<string> WindowsByType(params Type[] types) =>
+    private static List<string> WindowsByType(params Type[] types) =>
         types.Select(t => GetLayoutWindowName(t)).ToList();
 
     // All vibekit Layout blueprint types use init-only property classes (no
     // positional ctors). We rebuild the blueprints using C# object-initializer
     // syntax and project Type[] → string[] through WindowsByType/WindowConfig
     // so the Python-flavored Type-keyed authoring stays readable.
-    static readonly LayoutBlueprint _nodesLayoutBlueprint = new()
+    private static readonly LayoutBlueprint _nodesLayoutBlueprint = new()
     {
         OpenWindows = WindowsByType(typeof(NodesWindow)),
         Panels =
@@ -192,7 +192,7 @@ public partial class OomfiApp
         }),
     };
 
-    static readonly LayoutBlueprint _benchLayoutBlueprint = new()
+    private static readonly LayoutBlueprint _benchLayoutBlueprint = new()
     {
         OpenWindows = WindowsByType(
             typeof(DrawerWindow),
@@ -250,9 +250,10 @@ public partial class OomfiApp
         }),
     };
 
-    static IReadOnlyList<string> NodesLayoutWindows { get; } =
+    private static IReadOnlyList<string> NodesLayoutWindows { get; } =
         _nodesLayoutBlueprint.OpenWindows.Select(t => GetLayoutWindowName(t)).ToList();
-    static IReadOnlyList<string> BenchLayoutWindows { get; } =
+
+    private static IReadOnlyList<string> BenchLayoutWindows { get; } =
         _benchLayoutBlueprint.OpenWindows.Select(t => GetLayoutWindowName(t)).ToList();
 
     public static IReadOnlyDictionary<string, LayoutBlueprint> BuiltinLayoutBlueprints { get; } =
@@ -279,7 +280,7 @@ public partial class OomfiApp
     /// those migrations ran in earlier releases and every shipping config
     /// has long since passed through them.
     /// </summary>
-    static (LayoutPresetsPrefs, ActiveLayoutPrefs) MigrateLayoutPrefs(
+    private static (LayoutPresetsPrefs, ActiveLayoutPrefs) MigrateLayoutPrefs(
         LayoutPresetsPrefs presetsSection,
         ActiveLayoutPrefs activeSection)
     {

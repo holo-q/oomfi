@@ -19,7 +19,7 @@ public partial class OomfiApp
 {
     // Class-level default — tracks whether the tab strip bar widget has
     // been registered with MenuManager yet.
-    bool _menuTabsBound;
+    private bool _menuTabsBound;
 
     /// <summary>
     /// Register the workflow tab strip as a bar-level widget.
@@ -41,7 +41,7 @@ public partial class OomfiApp
     /// before lower layers fan out into server, workspace, and window side
     /// effects.
     /// </summary>
-    void TraceMenuAction(string action, string extra = "")
+    private void TraceMenuAction(string action, string extra = "")
     {
         _trace.TraceEvent(
             "app.menu.action",
@@ -225,7 +225,7 @@ public partial class OomfiApp
     /// Render the live workflow tab strip in the menu bar. Port of Python
     /// ``_gui_menu_tabs``.
     /// </summary>
-    void GuiMenuTabs()
+    private void GuiMenuTabs()
     {
         if (_workspace is null) return;
         ImGui.Separator();

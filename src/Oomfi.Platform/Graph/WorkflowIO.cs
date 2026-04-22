@@ -40,7 +40,7 @@ namespace Oomfi.Platform;
 /// </summary>
 public static class WorkflowIO
 {
-    static readonly TraceLogger _trace = TraceLogger.Get("oomfi.workflow_io");
+    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.workflow_io");
 
     /// <summary>
     /// Load a workflow from a ComfyUI JSON file.
@@ -110,10 +110,10 @@ public static class WorkflowIO
             var szDict  = new Dictionary<string, (float, float)>();
             foreach (var node in nodes)
             {
-                posDict[node.Id] = (node.Position.X, node.Position.Y);
+                posDict[node.id] = (node.position.X, node.position.Y);
                 // GraphNode.Size is Vec2? in pixel dims.
-                if (node.Size is { } sz)
-                    szDict[node.Id] = (sz.X, sz.Y);
+                if (node.size is { } sz)
+                    szDict[node.id] = (sz.X, sz.Y);
             }
             positions = posDict.Count > 0 ? posDict : null;
             sizes     = szDict.Count > 0 ? szDict : null;
@@ -130,7 +130,7 @@ public static class WorkflowIO
     public static Dictionary<string, object?> SerializeWorkflowData(WorkflowGraph wf) =>
         wf.Serialize();
 
-    static IReadOnlyDictionary<string, IReadOnlyDictionary<string, object?>> ToPromptDict(
+    private static IReadOnlyDictionary<string, IReadOnlyDictionary<string, object?>> ToPromptDict(
         Dictionary<string, object?> api)
     {
         var result = new Dictionary<string, IReadOnlyDictionary<string, object?>>();
@@ -151,7 +151,7 @@ public static class WorkflowIO
     /// Positions/sizes may be embedded as <c>_positions</c>/<c>_sizes</c>
     /// keys from our own save format (save_workflow round-trip).
     /// </summary>
-    static void LoadApiFormat(WorkflowGraph wf, IReadOnlyDictionary<string, object?> data)
+    private static void LoadApiFormat(WorkflowGraph wf, IReadOnlyDictionary<string, object?> data)
     {
         // Filter out non-node keys (e.g., extra_data envelope metadata)
         var prompt = new Dictionary<string, IReadOnlyDictionary<string, object?>>();
@@ -203,7 +203,7 @@ public static class WorkflowIO
     /// values, and link arrays. We convert it to the internal API-like
     /// representation.
     /// </summary>
-    static void LoadWebFormat(WorkflowGraph wf, IReadOnlyDictionary<string, object?> data)
+    private static void LoadWebFormat(WorkflowGraph wf, IReadOnlyDictionary<string, object?> data)
     {
         var nodesList = (data.GetValueOrDefault("nodes") as IReadOnlyList<object?>) ?? new List<object?>();
         var linksList = (data.GetValueOrDefault("links") as IReadOnlyList<object?>) ?? new List<object?>();
@@ -328,7 +328,7 @@ public static class WorkflowIO
     /// input.
     /// </para>
     /// </summary>
-    static void ApplyWidgetValues(
+    private static void ApplyWidgetValues(
         Dictionary<string, object?> inputs,
         IReadOnlyList<object?> widgetValues,
         string nodeId,
@@ -368,7 +368,7 @@ public static class WorkflowIO
     /// the loader skip those extras instead of corrupting every widget that
     /// follows them.
     /// </summary>
-    static bool WidgetValueMatchesInput(NodeInputDef inpDef, object? value)
+    private static bool WidgetValueMatchesInput(NodeInputDef inpDef, object? value)
     {
         if (inpDef.Combo is not null)
         {
@@ -406,7 +406,7 @@ public static class WorkflowIO
     /// Only synthesizes for class_types not already in the registry, so
     /// this is a no-op when the server is connected.
     /// </summary>
-    static Dictionary<string, NodeTypeDef> SynthesizeFallbackTypes(
+    private static Dictionary<string, NodeTypeDef> SynthesizeFallbackTypes(
         NodeRegistry registry,
         IReadOnlyList<object?> nodesList)
     {
@@ -521,7 +521,7 @@ public static class WorkflowIO
     /// custom nodes and avoid the zero-content auto-resize drift in the
     /// native editor.</para>
     /// </summary>
-    static Dictionary<string, NodeTypeDef> SynthesizeApiFallbackTypes(
+    private static Dictionary<string, NodeTypeDef> SynthesizeApiFallbackTypes(
         NodeRegistry registry,
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, object?>> prompt)
     {
@@ -689,7 +689,7 @@ public static class WorkflowIO
     // Helpers
     // ═══════════════════════════════════════════════════════════════════
 
-    static bool TryReadVec2(object? raw, out float x, out float y)
+    private static bool TryReadVec2(object? raw, out float x, out float y)
     {
         x = 0; y = 0;
         if (raw is IReadOnlyList<object?> list && list.Count >= 2)

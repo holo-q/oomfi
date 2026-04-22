@@ -18,7 +18,7 @@ namespace Oomfi.Platform;
 /// </summary>
 public static class AsyncThread
 {
-    static readonly TraceLogger _trace = TraceLogger.Get("async_thread");
+    private static readonly TraceLogger _trace = TraceLogger.Get("async_thread");
 
     public static void Run(Func<Task> work)
     {

@@ -19,7 +19,7 @@ public sealed class KeybindsTab : IPrefTab
     // OmfiKeybindsGUI subclasses it to customize chord formatting so
     // compact aliases like "c-cr" stay readable in vim style while still
     // rendering as "Ctrl+Enter" in the human-friendly styles.
-    readonly object _gui;
+    private readonly object _gui;
 
     public KeybindsTab(
         OmfiKeybindStore store,

@@ -12,13 +12,13 @@ namespace Oomfi;
 /// </summary>
 public sealed class EditorTab : IPrefTab
 {
-    static readonly TraceLogger _trace = TraceLogger.Get("oomfi.prefs.editor");
+    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.prefs.editor");
 
     public string TabId => "editor";
     public string TabIcon => "diagram-project";
     public string TabLabel => "Editor";
 
-    readonly EditorPrefs _editor;
+    private readonly EditorPrefs _editor;
 
     public EditorTab(EditorPrefs editor)
     {
@@ -40,7 +40,7 @@ public sealed class EditorTab : IPrefTab
     /// <c>_commit_logged_pref_edit</c>. Emits a trace event when the value
     /// actually changed, so the prefs edit plane shows a clean sequence.
     /// </summary>
-    bool CommitLoggedPrefEdit(
+    private bool CommitLoggedPrefEdit(
         PrefEditResult result,
         object target,
         string attr,
@@ -61,7 +61,7 @@ public sealed class EditorTab : IPrefTab
         return true;
     }
 
-    void GuiStandard()
+    private void GuiStandard()
     {
         var prefs = _editor;
         var defaults = new EditorPrefs();
@@ -169,7 +169,7 @@ public sealed class EditorTab : IPrefTab
         }
     }
 
-    void GuiExtensions()
+    private void GuiExtensions()
     {
         var prefs = _editor;
         var defaults = new EditorPrefs();

@@ -18,21 +18,21 @@ namespace Oomfi;
 /// </summary>
 public sealed class AppDndHandlers
 {
-    static readonly TraceLogger _trace = TraceLogger.Get("oomfi.app_dnd");
+    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.app_dnd");
 
-    static readonly HashSet<string> _imageSuffixes = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> _imageSuffixes = new(StringComparer.OrdinalIgnoreCase)
     {
         ".png", ".jpg", ".jpeg", ".webp", ".bmp",
     };
 
-    readonly WorkflowSessionOps _fileOps;
-    readonly NodeImageStore _nodeImages;
-    readonly Notifier _notifier;
-    readonly Func<EditorPrefs> _editorPrefs;
-    readonly NodeRegistry _registry;
+    private readonly WorkflowSessionOps _fileOps;
+    private readonly NodeImageStore     _nodeImages;
+    private readonly Notifier           _notifier;
+    private readonly Func<EditorPrefs>  _editorPrefs;
+    private readonly NodeRegistry       _registry;
     // Modifier keys sampled each frame so the drop callback (which fires
     // asynchronously) sees what was held.
-    HashSet<string> _mods = [];
+    private HashSet<string> _mods = [];
 
     public AppDndHandlers(
         WorkflowSessionOps fileOps,
@@ -73,14 +73,14 @@ public sealed class AppDndHandlers
     /// <summary>Reset drop modifier state (called on app exit).</summary>
     public void ClearState() => _mods.Clear();
 
-    bool ModifierActive(string name) => name != "none" && _mods.Contains(name);
+    private bool ModifierActive(string name) => name != "none" && _mods.Contains(name);
 
-    bool PrefersNewTab() => ModifierActive(_editorPrefs().DropNewTabModifier);
-    bool ForcesMedia() => ModifierActive(_editorPrefs().DropForceMediaModifier);
-    bool ForcesWorkflow() => ModifierActive(_editorPrefs().DropForceWorkflowModifier);
+    private bool PrefersNewTab() => ModifierActive(_editorPrefs().DropNewTabModifier);
+    private bool ForcesMedia() => ModifierActive(_editorPrefs().DropForceMediaModifier);
+    private bool ForcesWorkflow() => ModifierActive(_editorPrefs().DropForceWorkflowModifier);
 
     /// <summary>Route a single dropped path to the appropriate handler.</summary>
-    void Classify(string path)
+    private void Classify(string path)
     {
         if (!File.Exists(path))
         {

@@ -18,7 +18,7 @@ namespace Oomfi;
 /// </summary>
 public static class Theme
 {
-    static readonly TraceLogger _trace = TraceLogger.Get("oomfi.theme");
+    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.theme");
 
     /// <summary>
     /// Slot type colors — maps ComfyUI data types to RGBA tuples for node
@@ -45,9 +45,9 @@ public static class Theme
         };
 
     // Transition-trace bookkeeping: last applied state string.
-    static string? _lastThemeApplyState;
+    private static string? _lastThemeApplyState;
 
-    static string ThemeApplyState(OmfiThemePrefs themePrefs, object? renderer)
+    private static string ThemeApplyState(OmfiThemePrefs themePrefs, object? renderer)
     {
         var mode = themePrefs.Mode == 0 ? "dark" : "light";
         var rendererName = renderer?.GetType().Name ?? "<none>";

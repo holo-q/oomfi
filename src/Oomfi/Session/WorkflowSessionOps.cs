@@ -26,15 +26,15 @@ namespace Oomfi;
 /// </summary>
 public sealed class WorkflowSessionOps
 {
-    static readonly TraceLogger _trace = TraceLogger.Get("oomfi.workflow_session_ops");
+    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.workflow_session_ops");
 
-    readonly AppWorkspace _workspace;
-    readonly NodeRegistry _registry;
-    readonly INotifier _notifier;
+    private readonly AppWorkspace _workspace;
+    private readonly NodeRegistry _registry;
+    private readonly INotifier    _notifier;
 
-    string? _startupLoadPath;
-    string? _pendingOpenPath;
-    string? _pendingSavePath;
+    private string? _startupLoadPath;
+    private string? _pendingOpenPath;
+    private string? _pendingSavePath;
 
     public WorkflowSessionOps(
         AppWorkspace workspace,
@@ -229,7 +229,7 @@ public sealed class WorkflowSessionOps
         _trace.TraceEvent("workflow.dialog.selected", $"save_as path={path}");
     }
 
-    void SaveTo(string path)
+    private void SaveTo(string path)
     {
         var workflow = _workspace.Workflow;
         if (workflow is null) return;

@@ -20,6 +20,6 @@ public sealed class OutputEntry
     public byte[]?  ImageBytes  { get; set; }
     public double   CreatedAt   { get; set; } = UnixNow();
 
-    static string NewEntryId() => Guid.NewGuid().ToString("N").Substring(0, 10);
-    static double UnixNow() => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;
+    private static string NewEntryId() => Guid.NewGuid().ToString("N").Substring(0, 10);
+    private static double UnixNow() => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;
 }

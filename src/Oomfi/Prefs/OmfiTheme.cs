@@ -12,11 +12,11 @@ namespace Oomfi;
 /// </summary>
 public sealed class OmfiTheme
 {
-    const int DarkMode = 0;
-    const int LightMode = 1;
+    private const int DarkMode  = 0;
+    private const int LightMode = 1;
 
-    readonly PrefsRegistry _prefs;
-    readonly Func<object?> _getRenderer;
+    private readonly PrefsRegistry _prefs;
+    private readonly Func<object?> _getRenderer;
 
     public OmfiTheme(PrefsRegistry prefs, Func<object?> getRenderer)
     {
@@ -24,7 +24,7 @@ public sealed class OmfiTheme
         _getRenderer = getRenderer;
     }
 
-    OmfiThemePrefs ThemePrefs() => _prefs.Get<OmfiThemePrefs>();
+    private OmfiThemePrefs ThemePrefs() => _prefs.Get<OmfiThemePrefs>();
 
     public void Apply() => Theme.ApplyTheme(ThemePrefs(), renderer: _getRenderer());
 
@@ -89,14 +89,14 @@ public sealed class OmfiThemeChromeProvider
     public string ProviderId => "oomfi-theme-mode";
     public int Priority => 20;
 
-    readonly OmfiTheme _theme;
+    private readonly OmfiTheme _theme;
 
     public OmfiThemeChromeProvider(OmfiTheme theme)
     {
         _theme = theme;
     }
 
-    float Width()
+    private float Width()
     {
         // TODO[integration]: ImGui.CalcTextSize returns Vec2; use current
         // style's frame padding once Vibekit.Core exposes Im.Style helper.

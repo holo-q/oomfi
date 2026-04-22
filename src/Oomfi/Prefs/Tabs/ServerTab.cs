@@ -13,7 +13,7 @@ public sealed class ServerTab : IPrefTab
     public string TabIcon => "server";
     public string TabLabel => "Server";
 
-    readonly ServerConfig _server;
+    private readonly ServerConfig _server;
 
     public ServerTab(ServerConfig server)
     {

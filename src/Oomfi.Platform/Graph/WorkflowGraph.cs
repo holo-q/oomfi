@@ -38,11 +38,11 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class WorkflowGraph : NodeGraphBase
 {
-    static readonly TraceLogger _trace = TraceLogger.Get("oomfi.workflow_graph");
+    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.workflow_graph");
 
-    readonly NodeRegistry _registry;
-    readonly Dictionary<string, NodeTypeDef> _typeCache = new();
-    readonly Dictionary<string, NodeTypeDef> _fallbackTypes = new();
+    private readonly NodeRegistry                    _registry;
+    private readonly Dictionary<string, NodeTypeDef> _typeCache     = new();
+    private readonly Dictionary<string, NodeTypeDef> _fallbackTypes = new();
 
     public WorkflowGraph(NodeRegistry registry)
     {
@@ -52,7 +52,7 @@ public sealed class WorkflowGraph : NodeGraphBase
     public NodeRegistry Registry => _registry;
 
     /// <summary>Number of nodes in the graph — public read-only accessor.</summary>
-    public int NodeCount => _graphNodes.Count;
+    public int NodeCount => graphNodes.Count;
 
     /// <summary>Read-only view of synthesized fallback types for missing nodes.</summary>
     public IReadOnlyDictionary<string, NodeTypeDef> FallbackTypes => _fallbackTypes;
@@ -70,7 +70,7 @@ public sealed class WorkflowGraph : NodeGraphBase
         return wf;
     }
 
-    string DefaultNodeTitle(string typeId)
+    private string DefaultNodeTitle(string typeId)
     {
         var tdef = GetNodeType(typeId);
         if (tdef is not null && !string.IsNullOrEmpty(tdef.Label)) return tdef.Label;
@@ -82,9 +82,9 @@ public sealed class WorkflowGraph : NodeGraphBase
     /// <summary>Return the effective node title after default-title normalization.</summary>
     public string DetNodeTitle(string nodeId, string? typeId = null, NodeTypeDef? tdef = null)
     {
-        _graphNodes.TryGetValue(nodeId, out var node);
-        var resolvedTypeId = typeId ?? node?.TypeId ?? string.Empty;
-        var storedTitle = node?.Title ?? string.Empty;
+        graphNodes.TryGetValue(nodeId, out var node);
+        var resolvedTypeId = typeId ?? node?.typeId ?? string.Empty;
+        var storedTitle = node?.title ?? string.Empty;
         var defaultTitle = (tdef is not null && !string.IsNullOrEmpty(tdef.Label))
             ? tdef.Label
             : DefaultNodeTitle(resolvedTypeId);
@@ -164,8 +164,8 @@ public sealed class WorkflowGraph : NodeGraphBase
         var resolvedTitle = title;
         if (string.IsNullOrEmpty(resolvedTitle))
         {
-            if (_graphNodes.TryGetValue(nodeId, out var node))
-                resolvedTitle = node.Title ?? "";
+            if (graphNodes.TryGetValue(nodeId, out var node))
+                resolvedTitle = node.title ?? "";
         }
         if ((tdef.Description ?? "").StartsWith("[missing-node]"))
         {
@@ -191,14 +191,14 @@ public sealed class WorkflowGraph : NodeGraphBase
     /// </summary>
     public List<string> ExecutionOrderNodeIds()
     {
-        var indegree = _graphNodes.Keys.ToDictionary(nid => nid, _ => 0);
-        var outgoing = _graphNodes.Keys.ToDictionary(nid => nid, _ => new List<string>());
+        var indegree = graphNodes.Keys.ToDictionary(nid => nid, _ => 0);
+        var outgoing = graphNodes.Keys.ToDictionary(nid => nid, _ => new List<string>());
 
-        foreach (var edge in _edges.Values)
+        foreach (var edge in edges.Values)
         {
-            if (!outgoing.ContainsKey(edge.SrcNode)) outgoing[edge.SrcNode] = new List<string>();
-            outgoing[edge.SrcNode].Add(edge.DstNode);
-            indegree[edge.DstNode] = indegree.GetValueOrDefault(edge.DstNode, 0) + 1;
+            if (!outgoing.ContainsKey(edge.srcNode)) outgoing[edge.srcNode] = new List<string>();
+            outgoing[edge.srcNode].Add(edge.dstNode);
+            indegree[edge.dstNode] = indegree.GetValueOrDefault(edge.dstNode, 0) + 1;
         }
 
         static int Cmp(string a, string b) => NodeIdSortKey(a).CompareTo(NodeIdSortKey(b));
@@ -230,7 +230,7 @@ public sealed class WorkflowGraph : NodeGraphBase
         }
 
         var seen = new HashSet<string>(ordered);
-        var leftovers = _graphNodes.Keys.Where(nid => !seen.Contains(nid)).ToList();
+        var leftovers = graphNodes.Keys.Where(nid => !seen.Contains(nid)).ToList();
         leftovers.Sort(Cmp);
         ordered.AddRange(leftovers);
         return ordered;
@@ -249,8 +249,8 @@ public sealed class WorkflowGraph : NodeGraphBase
             return null;
         }
 
-        var nid = _nextId.ToString();
-        _nextId += 1;
+        var nid = nextId.ToString();
+        nextId += 1;
 
         // Build default inputs from the node def
         var parameters = new Dictionary<string, object?>();
@@ -276,8 +276,8 @@ public sealed class WorkflowGraph : NodeGraphBase
             size: new Size2(bodyW, bodyH),
             title: title,
             flags: new NodeFlags());
-        _graphNodes[nid] = node;
-        _version += 1;
+        graphNodes[nid] = node;
+        version += 1;
         return node;
     }
 
@@ -294,38 +294,38 @@ public sealed class WorkflowGraph : NodeGraphBase
     public Dictionary<string, object?> ToApiFormat()
     {
         var prompt = new Dictionary<string, object?>();
-        foreach (var (nid, node) in _graphNodes)
+        foreach (var (nid, node) in graphNodes)
         {
-            var inputs = new Dictionary<string, object?>(node.Params);
-            foreach (var edge in _edges.Values)
+            var inputs = new Dictionary<string, object?>(node.@params);
+            foreach (var edge in edges.Values)
             {
-                if (edge.DstNode == nid)
+                if (edge.dstNode == nid)
                 {
-                    var srcIdx = OutputPinIndex(edge.SrcNode, edge.SrcPin);
+                    var srcIdx = OutputPinIndex(edge.srcNode, edge.srcPin);
                     if (srcIdx is int idx)
                     {
                         // [src_node_id, output_index] — a JSON array of two elements.
-                        inputs[edge.DstPin] = new object?[] { edge.SrcNode, idx };
+                        inputs[edge.dstPin] = new object?[] { edge.srcNode, idx };
                     }
                 }
             }
-            var cdef = _registry.Get(node.TypeId);
+            var cdef = _registry.Get(node.typeId);
             if (cdef is not null)
                 ComboHelpers.NormalizeInputs(inputs, cdef.Inputs);
 
             var entry = new Dictionary<string, object?>
             {
-                ["class_type"] = node.TypeId,
+                ["class_type"] = node.typeId,
                 ["inputs"]     = inputs,
             };
-            if (!string.IsNullOrEmpty(node.Title))
-                entry["_meta"] = new Dictionary<string, object?> { ["title"] = node.Title };
+            if (!string.IsNullOrEmpty(node.title))
+                entry["_meta"] = new Dictionary<string, object?> { ["title"] = node.title };
 
             // GraphNode.Flags is the Vibekit NodeFlags; project to the
             // sparse-bool shape the comfy JSON expects via the Nodes helper.
-            var flagsDict = node.Flags is null
+            var flagsDict = node.flags is null
                 ? new Dictionary<string, object?>()
-                : OpsHelpers.FlagsToSparseBools(node.Flags)
+                : OpsHelpers.FlagsToSparseBools(node.flags)
                     .ToDictionary(kv => kv.Key, kv => (object?)kv.Value);
             if (flagsDict.Count > 0) entry["flags"] = flagsDict;
 
@@ -340,11 +340,11 @@ public sealed class WorkflowGraph : NodeGraphBase
         var data = ToApiFormat();
         var posData = new Dictionary<string, object?>();
         var szData  = new Dictionary<string, object?>();
-        foreach (var (nid, node) in _graphNodes)
+        foreach (var (nid, node) in graphNodes)
         {
-            posData[nid] = new[] { node.Position.X, node.Position.Y };
+            posData[nid] = new[] { node.position.X, node.position.Y };
             // GraphNode.Size is Vec2? (pixels); serialize as [w, h] pair.
-            if (node.Size is { } sz)
+            if (node.size is { } sz)
                 szData[nid] = new[] { sz.X, sz.Y };
         }
         data["_positions"] = posData;
@@ -355,10 +355,10 @@ public sealed class WorkflowGraph : NodeGraphBase
     public HashSet<string> GetMissingNodeTypes()
     {
         var missing = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var node in _graphNodes.Values)
+        foreach (var node in graphNodes.Values)
         {
-            if (!string.IsNullOrEmpty(node.TypeId) && _registry.Get(node.TypeId) is null)
-                missing.Add(node.TypeId);
+            if (!string.IsNullOrEmpty(node.typeId) && _registry.Get(node.typeId) is null)
+                missing.Add(node.typeId);
         }
         return missing;
     }
@@ -378,9 +378,9 @@ public sealed class WorkflowGraph : NodeGraphBase
         IReadOnlyDictionary<string, (float W, float H)>? sizes = null,
         IReadOnlyDictionary<string, NodeTypeDef>? fallbackTypes = null)
     {
-        _graphNodes.Clear();
-        _edges.Clear();
-        _nextId = 1;
+        graphNodes.Clear();
+        edges.Clear();
+        nextId = 1;
 
         foreach (var (nid, ndata) in prompt)
         {
@@ -397,7 +397,7 @@ public sealed class WorkflowGraph : NodeGraphBase
                     var srcIdx = Convert.ToInt32(arr[1]);
                     var srcPin = OutputPinName(srcId, srcIdx);
                     var eid    = $"e_{nid}_{key}";
-                    _edges[eid] = new GraphEdge(eid, srcId, srcPin, nid, key);
+                    edges[eid] = new GraphEdge(eid, srcId, srcPin, nid, key);
                 }
                 else
                 {
@@ -425,7 +425,7 @@ public sealed class WorkflowGraph : NodeGraphBase
                 : new NodeFlags();
 
             var typeId2 = ndata.TryGetValue("class_type", out var ct) ? ct?.ToString() ?? "" : "";
-            _graphNodes[nid] = new GraphNode(
+            graphNodes[nid] = new GraphNode(
                 id: nid,
                 typeId: typeId2,
                 position: new Vec2(pos.X, pos.Y),
@@ -433,8 +433,8 @@ public sealed class WorkflowGraph : NodeGraphBase
                 size: sz,
                 title: title,
                 flags: flags);
-            if (int.TryParse(nid, out var intId) && intId >= _nextId)
-                _nextId = intId + 1;
+            if (int.TryParse(nid, out var intId) && intId >= nextId)
+                nextId = intId + 1;
         }
 
         if (positions is null) AutoLayout();
@@ -443,10 +443,10 @@ public sealed class WorkflowGraph : NodeGraphBase
             foreach (var (k, v) in fallbackTypes)
                 _fallbackTypes[k] = v;
 
-        _version += 1;
+        version += 1;
     }
 
-    void AutoLayout()
+    private void AutoLayout()
     {
         // TODO[integration]: AutoLayout is a shared DAG-aware layered
         // layout in Vibekit.Nodes (oomfi/graph/workflow_graph.py delegates
@@ -464,11 +464,11 @@ public sealed class WorkflowGraph : NodeGraphBase
     /// Checks registry first, then fallback types synthesized from web
     /// format data (offline loading without server).
     /// </summary>
-    string OutputPinName(string nodeId, int index)
+    private string OutputPinName(string nodeId, int index)
     {
-        if (!_graphNodes.TryGetValue(nodeId, out var node))
+        if (!graphNodes.TryGetValue(nodeId, out var node))
             return $"output_{index}";
-        var ct = node.TypeId;
+        var ct = node.typeId;
 
         var cdef = _registry.Get(ct);
         if (cdef is not null && index < cdef.OutputName.Count)
@@ -483,11 +483,11 @@ public sealed class WorkflowGraph : NodeGraphBase
         return $"output_{index}";
     }
 
-    int? OutputPinIndex(string nodeId, string pinName)
+    private int? OutputPinIndex(string nodeId, string pinName)
     {
-        if (!_graphNodes.TryGetValue(nodeId, out var node))
+        if (!graphNodes.TryGetValue(nodeId, out var node))
             return null;
-        var ct = node.TypeId;
+        var ct = node.typeId;
 
         // Registry path
         var cdef = _registry.Get(ct);
@@ -512,7 +512,7 @@ public sealed class WorkflowGraph : NodeGraphBase
     }
 
     public override string ToString() =>
-        $"<WorkflowGraph {_graphNodes.Count} nodes, {_edges.Count} edges>";
+        $"<WorkflowGraph {graphNodes.Count} nodes, {edges.Count} edges>";
 
     // ────────────────────────────────────────────────────────────────────
     // Shared helpers

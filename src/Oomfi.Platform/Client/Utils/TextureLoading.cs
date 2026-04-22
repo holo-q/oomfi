@@ -22,7 +22,7 @@ namespace Oomfi.Platform;
 /// </summary>
 public static class TextureLoading
 {
-    static readonly TraceLogger _trace = TraceLogger.Get("oomfi.texture_loading");
+    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.texture_loading");
 
     /// <summary>
     /// Static thresholds (milliseconds) used by the Python tracing planes

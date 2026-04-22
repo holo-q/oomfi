@@ -36,3 +36,6 @@ Thumbs.db
 # Tool state
 /tmp/
 *.log
+
+# ImGui auto-saved state (window positions, dock layout)
+imgui.ini

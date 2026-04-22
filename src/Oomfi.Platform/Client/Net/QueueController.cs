@@ -24,7 +24,7 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class QueueController
 {
-    static readonly TraceLogger _trace = TraceLogger.Get("comfy.queue_controller");
+    private static readonly TraceLogger _trace = TraceLogger.Get("comfy.queue_controller");
 
     /// <summary>
     /// Upper bound matching ComfyUI's Comfy.QueueButton.BatchCountLimit default.
@@ -33,17 +33,17 @@ public sealed class QueueController
     /// </summary>
     public const int BatchCountLimit = 1024;
 
-    readonly ComfyClient _client;
-    readonly WSListener _listener;
-    readonly INotifier? _notifier;
-    readonly Func<(WorkflowGraph Graph, string? ActiveId)?> _workflowProvider;
-    readonly IWorkflowOutputHistory _outputHistory;
-    readonly Func<string?, string> _workspaceLabel;
-    readonly Action _onRefresh;
+    private readonly ComfyClient                                    _client;
+    private readonly WSListener                                     _listener;
+    private readonly INotifier?                                     _notifier;
+    private readonly Func<(WorkflowGraph Graph, string? ActiveId)?> _workflowProvider;
+    private readonly IWorkflowOutputHistory                         _outputHistory;
+    private readonly Func<string?, string>                          _workspaceLabel;
+    private readonly Action                                         _onRefresh;
 
-    QueueStatus _queueStatus = new();
-    RunMode _runMode = RunMode.Manual;
-    int _batchCount = 1;
+    private QueueStatus _queueStatus = new();
+    private RunMode     _runMode     = RunMode.Manual;
+    private int         _batchCount  = 1;
 
     public QueueController(
         ComfyClient client,
