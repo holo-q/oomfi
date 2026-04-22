@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace Oomfi.Platform;
 
 /// <summary>
@@ -75,7 +77,7 @@ public sealed class ListenerEventArgs
 /// </summary>
 public sealed class WSListener
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("comfy.ws_listener");
+    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.comfy.ws");
 
     // ── Execution state ────────────────────────────────────────────────
     // These are the "model" that GUI windows poll each frame.
@@ -101,19 +103,19 @@ public sealed class WSListener
     private ComfyClient? _client;
 
     // Held delegate refs so Off() removes the exact instances added in Bind().
-    private Action<string, IReadOnlyDictionary<string, object?>>? _hStatus;
-    private Action<string, IReadOnlyDictionary<string, object?>>? _hServerConn;
-    private Action<string, IReadOnlyDictionary<string, object?>>? _hServerRecon;
-    private Action<string, IReadOnlyDictionary<string, object?>>? _hServerDisc;
-    private Action<string, IReadOnlyDictionary<string, object?>>? _hServerReconing;
-    private Action<string, IReadOnlyDictionary<string, object?>>? _hExecStart;
-    private Action<string, IReadOnlyDictionary<string, object?>>? _hExecCached;
-    private Action<string, IReadOnlyDictionary<string, object?>>? _hExecuting;
-    private Action<string, IReadOnlyDictionary<string, object?>>? _hExecuted;
-    private Action<string, IReadOnlyDictionary<string, object?>>? _hProgress;
-    private Action<string, IReadOnlyDictionary<string, object?>>? _hExecSuccess;
-    private Action<string, IReadOnlyDictionary<string, object?>>? _hExecError;
-    private Action<string, IReadOnlyDictionary<string, object?>>? _hExecInterrupted;
+    private Action<ComfyWsMessage>? _hStatus;
+    private Action<ComfyWsMessage>? _hServerConn;
+    private Action<ComfyWsMessage>? _hServerRecon;
+    private Action<ComfyWsMessage>? _hServerDisc;
+    private Action<ComfyWsMessage>? _hServerReconing;
+    private Action<ComfyWsMessage>? _hExecStart;
+    private Action<ComfyWsMessage>? _hExecCached;
+    private Action<ComfyWsMessage>? _hExecuting;
+    private Action<ComfyWsMessage>? _hExecuted;
+    private Action<ComfyWsMessage>? _hProgress;
+    private Action<ComfyWsMessage>? _hExecSuccess;
+    private Action<ComfyWsMessage>? _hExecError;
+    private Action<ComfyWsMessage>? _hExecInterrupted;
     private Action<byte[]>?                                       _hPreview;
 
     // ════════════════════════════════════════════════════════════════════════
@@ -225,51 +227,48 @@ public sealed class WSListener
     // Raw -> semantic handlers
     // ════════════════════════════════════════════════════════════════════════
 
-    private static T GetOr<T>(IReadOnlyDictionary<string, object?> d, string key, T fallback)
-        => d.TryGetValue(key, out var v) && v is T t ? t : fallback;
+    private static JsonObject Payload(ComfyWsMessage message)
+        => message is UnknownWsMessage unknown ? unknown.Payload : new JsonObject();
 
-    private void OnStatus(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnStatus(ComfyWsMessage message)
     {
-        var status = GetOr(data, "status", (IReadOnlyDictionary<string, object?>?)null);
-        var execInfo = status is null ? null
-            : GetOr(status, "exec_info", (IReadOnlyDictionary<string, object?>?)null);
-        var remainingRaw = execInfo is null ? 0L : GetOr<long>(execInfo, "queue_remaining", 0);
-        var remaining = (int)remainingRaw;
+        if (message is not StatusMessage status) return;
+        var remaining = status.Status.ExecInfo.QueueRemaining;
         var prev = QueueRemaining;
         QueueRemaining = remaining;
         TraceStateTransition("ws.queue.remaining", prev, remaining);
         Emit(ListenerEvent.QueueUpdate, new ListenerEventArgs { Remaining = remaining });
     }
 
-    private void OnServerConnected(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnServerConnected(ComfyWsMessage message)
     {
         var prev = ServerReconnecting ? "reconnecting" : "disconnected";
         ServerConnected = true;
         ServerReconnecting = false;
         TraceStateTransition("ws.connection", prev, "connected");
-        Emit(ListenerEvent.Connected, new ListenerEventArgs { Source = data["source"] as string });
+        Emit(ListenerEvent.Connected, new ListenerEventArgs { Source = ComfyJson.NullableString(Payload(message), "source") });
     }
 
-    private void OnServerReconnected(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnServerReconnected(ComfyWsMessage message)
     {
         var prev = ServerReconnecting ? "reconnecting" : "disconnected";
         ServerConnected = true;
         ServerReconnecting = false;
         TraceStateTransition("ws.connection", prev, "connected");
-        Emit(ListenerEvent.Reconnected, new ListenerEventArgs { Source = data.GetValueOrDefault("source") as string });
+        Emit(ListenerEvent.Reconnected, new ListenerEventArgs { Source = ComfyJson.NullableString(Payload(message), "source") });
     }
 
-    private void OnServerDisconnected(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnServerDisconnected(ComfyWsMessage message)
     {
         var prev = ServerReconnecting ? "reconnecting" : (ServerConnected ? "connected" : "disconnected");
         Reset();
         ServerConnected = false;
         ServerReconnecting = false;
         TraceStateTransition("ws.connection", prev, "disconnected");
-        Emit(ListenerEvent.Disconnected, new ListenerEventArgs { Reason = data.GetValueOrDefault("reason") as string });
+        Emit(ListenerEvent.Disconnected, new ListenerEventArgs { Reason = ComfyJson.NullableString(Payload(message), "reason") });
     }
 
-    private void OnServerReconnecting(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnServerReconnecting(ComfyWsMessage message)
     {
         // Reconnecting is a distinct semantic state from a deliberate/manual
         // disconnect. UI surfaces should be able to communicate "backend is
@@ -280,12 +279,13 @@ public sealed class WSListener
         ServerConnected = false;
         ServerReconnecting = true;
         TraceStateTransition("ws.connection", prev, "reconnecting");
-        Emit(ListenerEvent.Reconnecting, new ListenerEventArgs { Reason = data.GetValueOrDefault("reason") as string });
+        Emit(ListenerEvent.Reconnecting, new ListenerEventArgs { Reason = ComfyJson.NullableString(Payload(message), "reason") });
     }
 
-    private void OnExecutionStart(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnExecutionStart(ComfyWsMessage message)
     {
-        var pid = GetOr(data, "prompt_id", "");
+        if (message is not ExecutionStartMessage start) return;
+        var pid = start.PromptId;
         var prevPrompt = CurrentPromptId;
         CurrentPromptId = pid;
         CurrentNode = null;
@@ -303,25 +303,26 @@ public sealed class WSListener
         Emit(ListenerEvent.ExecutionStart, new ListenerEventArgs { PromptId = pid });
     }
 
-    private void OnExecutionCached(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnExecutionCached(ComfyWsMessage message)
     {
-        var pid = GetOr(data, "prompt_id", "");
-        var nodes = data.TryGetValue("nodes", out var n) && n is IEnumerable<object?> ns
-            ? ns.OfType<string>().ToList() : new List<string>();
+        if (message is not ExecutionCachedMessage cached) return;
+        var pid = cached.PromptId;
+        var nodes = cached.Nodes.ToList();
         foreach (var node in nodes) CachedNodes.Add(node);
         Emit(ListenerEvent.NodeCached, new ListenerEventArgs { PromptId = pid, Nodes = nodes });
     }
 
-    private void OnExecuting(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnExecuting(ComfyWsMessage message)
     {
         // ComfyUI protocol quirk: when data['node'] is null, the entire prompt
         // has finished executing. We don't emit ExecutionComplete here -- that
         // comes from 'execution_success'. This event only tracks which node is
         // currently live.
-        var pid = GetOr(data, "prompt_id", "");
-        var node = data.TryGetValue("node", out var nv) ? nv : null;  // null means "prompt done"
+        if (message is not ExecutingMessage executing) return;
+        var pid = executing.PromptId;
+        var node = executing.NodeId;  // null means "prompt done"
 
-        if (node is string nodeStr)
+        if (node is { Length: > 0 } nodeStr)
         {
             var prevNode = CurrentNode;
             CurrentNode = nodeStr;
@@ -339,21 +340,19 @@ public sealed class WSListener
         }
     }
 
-    private void OnExecuted(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnExecuted(ComfyWsMessage message)
     {
-        var pid = GetOr(data, "prompt_id", "");
-        var node = GetOr(data, "node", "");
-        var output = GetOr(data, "output", (IReadOnlyDictionary<string, object?>?)null);
+        if (message is not ExecutedMessage executed) return;
+        var pid = executed.PromptId;
+        var node = executed.NodeId;
+        var output = executed.Output;
         ExecutedNodes.Add(node);
         Progress = 1.0;
 
         List<ImageRef> images;
-        if (output is not null
-            && output.TryGetValue("images", out var rawImgs)
-            && rawImgs is IEnumerable<object?> imgList)
+        if (output?["images"] is JsonArray imgList)
         {
-            var dicts = imgList.OfType<IReadOnlyDictionary<string, object?>>();
-            images = ImageRef.FromRaw(dicts);
+            images = ImageRef.FromJson(imgList);
         }
         else
         {
@@ -367,12 +366,13 @@ public sealed class WSListener
         });
     }
 
-    private void OnProgress(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnProgress(ComfyWsMessage message)
     {
-        var pid = GetOr(data, "prompt_id", "");
-        var node = GetOr(data, "node", "");
-        var val = (int)GetOr<long>(data, "value", 0);
-        var mx = (int)GetOr<long>(data, "max", 0);
+        if (message is not ProgressMessage progress) return;
+        var pid = progress.PromptId;
+        var node = progress.NodeId;
+        var val = progress.Value;
+        var mx = progress.Max;
         var frac = mx > 0 ? (double)val / mx : 0.0;
         ProgressValue = val;
         ProgressMax = mx;
@@ -383,9 +383,10 @@ public sealed class WSListener
         });
     }
 
-    private void OnExecutionSuccess(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnExecutionSuccess(ComfyWsMessage message)
     {
-        var pid = GetOr(data, "prompt_id", "");
+        if (message is not ExecutionSuccessMessage success) return;
+        var pid = success.PromptId;
         IsExecuting = false;
         CurrentNode = null;
         Progress = 1.0;
@@ -393,18 +394,18 @@ public sealed class WSListener
         Emit(ListenerEvent.ExecutionComplete, new ListenerEventArgs { PromptId = pid });
     }
 
-    private void OnExecutionError(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnExecutionError(ComfyWsMessage message)
     {
-        var pid = GetOr(data, "prompt_id", "");
+        if (message is not ExecutionErrorMessage error) return;
+        var pid = error.PromptId;
         var err = new ExecutionError
         {
             PromptId = pid,
-            NodeId = GetOr(data, "node_id", ""),
-            NodeType = GetOr(data, "node_type", ""),
-            ExceptionType = GetOr(data, "exception_type", ""),
-            ExceptionMessage = GetOr(data, "exception_message", ""),
-            Traceback = data.TryGetValue("traceback", out var tb) && tb is IEnumerable<object?> tbl
-                ? tbl.OfType<string>().ToList() : new(),
+            NodeId = error.NodeId,
+            NodeType = error.NodeType,
+            ExceptionType = error.ExceptionType,
+            ExceptionMessage = error.ExceptionMessage,
+            Traceback = error.Traceback.ToList(),
         };
         IsExecuting = false;
         CurrentNode = null;
@@ -414,9 +415,10 @@ public sealed class WSListener
         Emit(ListenerEvent.ExecutionError, new ListenerEventArgs { PromptId = pid, Error = err });
     }
 
-    private void OnExecutionInterrupted(string _etype, IReadOnlyDictionary<string, object?> data)
+    private void OnExecutionInterrupted(ComfyWsMessage message)
     {
-        var pid = GetOr(data, "prompt_id", "");
+        if (message is not ExecutionInterruptedMessage interrupted) return;
+        var pid = interrupted.PromptId;
         IsExecuting = false;
         CurrentNode = null;
         TraceStateTransition("ws.execution.active", "executing", "idle");

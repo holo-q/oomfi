@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Oomfi.Platform;
 
@@ -38,7 +39,7 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class ComfyClient : IAsyncDisposable
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("comfy.client");
+    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.comfy.client");
 
     // Binary frame type indicators (big-endian uint32 prefix).
     private const uint BinPreviewImage    = 1;
@@ -58,11 +59,9 @@ public sealed class ComfyClient : IAsyncDisposable
     private bool                     _everServerAvailable;
     private ServerConnectionState    _state = ServerConnectionState.Disconnected;
 
-    // Event dispatch tables.
-    // event_type -> list of callbacks(event_type, data).
-    private readonly Dictionary<string, List<Action<string, IReadOnlyDictionary<string, object?>>>> _eventCbs = new();
-    // Wildcard listeners that receive ALL events.
-    private readonly List<Action<string, IReadOnlyDictionary<string, object?>>> _eventCbsAll = new();
+    // Event dispatch tables. event_type -> list of callbacks(message).
+    private readonly Dictionary<string, List<Action<ComfyWsMessage>>> _eventCbs = new();
+    private readonly List<Action<ComfyWsMessage>> _eventCbsAll = new();
     // Binary preview callbacks.
     private readonly List<Action<byte[]>> _previewCbs = new();
 
@@ -166,7 +165,7 @@ public sealed class ComfyClient : IAsyncDisposable
     /// Register a callback for a specific WS event type.
     /// Pass <paramref name="eventType"/>=null to receive ALL events (wildcard).
     /// </summary>
-    public void On(string? eventType, Action<string, IReadOnlyDictionary<string, object?>> callback)
+    public void On(string? eventType, Action<ComfyWsMessage> callback)
     {
         if (eventType is null) _eventCbsAll.Add(callback);
         else
@@ -181,7 +180,7 @@ public sealed class ComfyClient : IAsyncDisposable
     public void OnPreview(Action<byte[]> callback) => _previewCbs.Add(callback);
 
     /// <summary>Unregister an event callback. No-op if not found.</summary>
-    public void Off(string? eventType, Action<string, IReadOnlyDictionary<string, object?>> callback)
+    public void Off(string? eventType, Action<ComfyWsMessage> callback)
     {
         if (eventType is null) _eventCbsAll.Remove(callback);
         else if (_eventCbs.TryGetValue(eventType, out var list)) list.Remove(callback);
@@ -200,7 +199,7 @@ public sealed class ComfyClient : IAsyncDisposable
     /// slots this prompt at the head of the queue (number = -1). Mirrors
     /// ComfyUI's Shift+click queue-at-front behavior.
     /// </summary>
-    public async Task<IReadOnlyDictionary<string, object?>?> QueuePromptAsync(
+    public async Task<ComfyQueueResponse?> QueuePromptAsync(
         IReadOnlyDictionary<string, object?> prompt,
         IReadOnlyDictionary<string, object?>? extraData = null,
         bool front = false,
@@ -213,13 +212,13 @@ public sealed class ComfyClient : IAsyncDisposable
         };
         if (extraData is not null) body["extra_data"] = extraData;
         if (front) body["front"] = true;
-        return await PostJsonAsync("/prompt", body, ct) as IReadOnlyDictionary<string, object?>;
+        var node = await PostJsonNodeAsync("/prompt", body, ct);
+        return node is null ? null : ComfyQueueResponse.FromJson(node);
     }
 
     /// <summary>Get current queue state (running + pending items).</summary>
-    public async Task<IReadOnlyDictionary<string, object?>> GetQueueAsync(CancellationToken ct = default)
-        => await GetJsonAsync("/queue", ct: ct) as IReadOnlyDictionary<string, object?>
-           ?? new Dictionary<string, object?>();
+    public async Task<QueueStatus> GetQueueAsync(CancellationToken ct = default)
+        => QueueStatus.FromJson(await GetJsonNodeAsync("/queue", ct: ct));
 
     /// <summary>
     /// Fetch the lightweight server status payload used for liveness.
@@ -233,54 +232,54 @@ public sealed class ComfyClient : IAsyncDisposable
     /// the real signal. Keep the heartbeat probe quiet unless it actually
     /// fails or changes backend lifecycle state.
     /// </summary>
-    public async Task<IReadOnlyDictionary<string, object?>?> GetPromptStatusAsync(CancellationToken ct = default)
-        => await GetJsonAsync("/prompt", trace: false, ct: ct) as IReadOnlyDictionary<string, object?>;
+    public async Task<ComfyPromptStatusResponse?> GetPromptStatusAsync(CancellationToken ct = default)
+    {
+        var node = await GetJsonNodeAsync("/prompt", trace: false, ct: ct);
+        return node is null ? null : ComfyPromptStatusResponse.FromJson(node);
+    }
 
     /// <summary>Clear the entire execution queue.</summary>
     public Task ClearQueueAsync(CancellationToken ct = default)
-        => PostJsonAsync("/queue", new Dictionary<string, object?> { ["clear"] = true }, ct);
+        => PostJsonNodeAsync("/queue", new Dictionary<string, object?> { ["clear"] = true }, ct);
 
     /// <summary>Remove specific prompts from the queue by ID.</summary>
     public Task DeleteQueueItemsAsync(IReadOnlyList<string> promptIds, CancellationToken ct = default)
-        => PostJsonAsync("/queue", new Dictionary<string, object?> { ["delete"] = promptIds }, ct);
+        => PostJsonNodeAsync("/queue", new Dictionary<string, object?> { ["delete"] = promptIds }, ct);
 
     /// <summary>Interrupt the currently running generation.</summary>
     public Task InterruptAsync(CancellationToken ct = default)
-        => PostJsonAsync("/interrupt", new Dictionary<string, object?>(), ct);
+        => PostJsonNodeAsync("/interrupt", new Dictionary<string, object?>(), ct);
 
     // ════════════════════════════════════════════════════════════════════════
     // HTTP API -- Object Info (node definitions)
     // ════════════════════════════════════════════════════════════════════════
 
-    public async Task<IReadOnlyDictionary<string, object?>> GetObjectInfoAsync(
+    public async Task<ComfyObjectInfoResponse> GetObjectInfoAsync(
         string? nodeType = null, CancellationToken ct = default)
     {
         var path = nodeType is null ? "/object_info" : $"/object_info/{nodeType}";
-        return await GetJsonAsync(path, ct: ct) as IReadOnlyDictionary<string, object?>
-               ?? new Dictionary<string, object?>();
+        return ComfyObjectInfoResponse.FromJson(await GetJsonNodeAsync(path, ct: ct));
     }
 
     // ════════════════════════════════════════════════════════════════════════
     // HTTP API -- History
     // ════════════════════════════════════════════════════════════════════════
 
-    public async Task<IReadOnlyDictionary<string, object?>> GetHistoryAsync(
+    public async Task<ComfyHistoryResponse> GetHistoryAsync(
         int? maxItems = null, string? promptId = null, CancellationToken ct = default)
     {
         if (!string.IsNullOrEmpty(promptId))
-            return await GetJsonAsync($"/history/{promptId}", ct: ct) as IReadOnlyDictionary<string, object?>
-                   ?? new Dictionary<string, object?>();
+            return ComfyHistoryResponse.FromJson(await GetJsonNodeAsync($"/history/{promptId}", ct: ct));
         var p = new Dictionary<string, string>();
         if (maxItems is not null) p["max_items"] = maxItems.Value.ToString();
-        return await GetJsonAsync("/history", p, ct: ct) as IReadOnlyDictionary<string, object?>
-               ?? new Dictionary<string, object?>();
+        return ComfyHistoryResponse.FromJson(await GetJsonNodeAsync("/history", p, ct: ct));
     }
 
     public Task ClearHistoryAsync(CancellationToken ct = default)
-        => PostJsonAsync("/history", new Dictionary<string, object?> { ["clear"] = true }, ct);
+        => PostJsonNodeAsync("/history", new Dictionary<string, object?> { ["clear"] = true }, ct);
 
     public Task DeleteHistoryItemsAsync(IReadOnlyList<string> promptIds, CancellationToken ct = default)
-        => PostJsonAsync("/history", new Dictionary<string, object?> { ["delete"] = promptIds }, ct);
+        => PostJsonNodeAsync("/history", new Dictionary<string, object?> { ["delete"] = promptIds }, ct);
 
     // ════════════════════════════════════════════════════════════════════════
     // HTTP API -- Images
@@ -303,7 +302,7 @@ public sealed class ComfyClient : IAsyncDisposable
     /// Upload an image to ComfyUI's input folder. Returns the server response
     /// with {name, subfolder, type} or null on failure.
     /// </summary>
-    public async Task<IReadOnlyDictionary<string, object?>?> UploadImageAsync(
+    public async Task<ComfyUploadImageResponse?> UploadImageAsync(
         string filename, byte[] imageData,
         string subfolder = "", bool overwrite = false,
         CancellationToken ct = default)
@@ -323,7 +322,8 @@ public sealed class ComfyClient : IAsyncDisposable
         {
             using var resp = await _http!.PostAsync($"{BaseUrl}/upload/image", form, ct);
             if ((int)resp.StatusCode == 200)
-                return await resp.Content.ReadFromJsonAsync<Dictionary<string, object?>>(ct);
+                return ComfyUploadImageResponse.FromJson(
+                    await JsonNode.ParseAsync(await resp.Content.ReadAsStreamAsync(ct), cancellationToken: ct));
             _trace.TraceErr("comfy.http.upload_image", $"status={(int)resp.StatusCode}");
             return null;
         }
@@ -338,26 +338,37 @@ public sealed class ComfyClient : IAsyncDisposable
     // HTTP API -- System
     // ════════════════════════════════════════════════════════════════════════
 
-    public async Task<IReadOnlyDictionary<string, object?>?> GetSystemStatsAsync(CancellationToken ct = default)
-        => await GetJsonAsync("/system_stats", ct: ct) as IReadOnlyDictionary<string, object?>;
+    public async Task<SystemStats?> GetSystemStatsAsync(CancellationToken ct = default)
+    {
+        var node = await GetJsonNodeAsync("/system_stats", ct: ct);
+        return node is null ? null : SystemStats.FromJson(node);
+    }
 
     public async Task<List<string>> GetModelsAsync(string folderName, CancellationToken ct = default)
     {
-        var result = await GetJsonAsync($"/models/{folderName}", missingOk: true, ct: ct);
-        return result is IEnumerable<object?> list ? list.OfType<string>().ToList() : new();
+        var result = await GetJsonNodeAsync($"/models/{folderName}", missingOk: true, ct: ct);
+        return result is JsonArray list
+            ? list.Select(x => x?.GetValueKind() == JsonValueKind.String ? x.GetValue<string>() : null)
+                .OfType<string>()
+                .ToList()
+            : new();
     }
 
     public async Task<List<string>> GetEmbeddingsAsync(CancellationToken ct = default)
     {
-        var result = await GetJsonAsync("/embeddings", ct: ct);
-        return result is IEnumerable<object?> list ? list.OfType<string>().ToList() : new();
+        var result = await GetJsonNodeAsync("/embeddings", ct: ct);
+        return result is JsonArray list
+            ? list.Select(x => x?.GetValueKind() == JsonValueKind.String ? x.GetValue<string>() : null)
+                .OfType<string>()
+                .ToList()
+            : new();
     }
 
     /// <summary>
     /// Request the server to free VRAM / unload models.
     /// </summary>
     public Task FreeMemoryAsync(bool unloadModels = true, bool freeMemory = true, CancellationToken ct = default)
-        => PostJsonAsync("/free", new Dictionary<string, object?>
+        => PostJsonNodeAsync("/free", new Dictionary<string, object?>
         {
             ["unload_models"] = unloadModels,
             ["free_memory"] = freeMemory,
@@ -452,7 +463,7 @@ public sealed class ComfyClient : IAsyncDisposable
                 {
                     MarkServerAvailable(source: "heartbeat");
                     if (!_wsConnected)
-                        Dispatch("status", new Dictionary<string, object?> { ["status"] = status });
+                        Dispatch(new StatusMessage("status", status));
                 }
                 else if (!_wsConnected)
                 {
@@ -506,12 +517,10 @@ public sealed class ComfyClient : IAsyncDisposable
     {
         try
         {
-            using var doc = JsonDocument.Parse(raw);
-            var root = doc.RootElement;
-            var etype = root.TryGetProperty("type", out var t) ? t.GetString() ?? "" : "";
-            var data = root.TryGetProperty("data", out var d)
-                ? JsonElementToDict(d) : new Dictionary<string, object?>();
-            Dispatch(etype, data);
+            var root = JsonNode.Parse(raw) as JsonObject;
+            Dispatch(root is null
+                ? new UnknownWsMessage("unknown", new JsonObject())
+                : ComfyWsMessage.FromFrame(root));
         }
         catch (JsonException e)
         {
@@ -551,20 +560,20 @@ public sealed class ComfyClient : IAsyncDisposable
     /// Invokes type-specific callbacks first, then wildcard listeners.
     /// Exceptions in individual callbacks are logged but don't break the chain.
     /// </summary>
-    private void Dispatch(string eventType, IReadOnlyDictionary<string, object?> data)
+    private void Dispatch(ComfyWsMessage message)
     {
-        if (_eventCbs.TryGetValue(eventType, out var list))
+        if (_eventCbs.TryGetValue(message.Type, out var list))
         {
             foreach (var cb in list)
             {
-                try { cb(eventType, data); }
-                catch (Exception) { _trace.TraceErr("comfy.ws.cb_failed", eventType); }
+                try { cb(message); }
+                catch (Exception) { _trace.TraceErr("comfy.ws.cb_failed", message.Type); }
             }
         }
         foreach (var cb in _eventCbsAll)
         {
-            try { cb(eventType, data); }
-            catch (Exception) { _trace.TraceErr("comfy.ws.wildcard_cb_failed", eventType); }
+            try { cb(message); }
+            catch (Exception) { _trace.TraceErr("comfy.ws.wildcard_cb_failed", message.Type); }
         }
     }
 
@@ -572,7 +581,7 @@ public sealed class ComfyClient : IAsyncDisposable
     // HTTP helpers
     // ════════════════════════════════════════════════════════════════════════
 
-    private async Task<object?> GetJsonAsync(
+    private async Task<JsonNode?> GetJsonNodeAsync(
         string path,
         IReadOnlyDictionary<string, string>? queryParams = null,
         bool trace = true, bool missingOk = false,
@@ -587,8 +596,7 @@ public sealed class ComfyClient : IAsyncDisposable
             using var resp = await _http!.GetAsync(url, ct);
             if ((int)resp.StatusCode == 200)
             {
-                using var doc = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
-                return JsonElementToObject(doc.RootElement);
+                return await JsonNode.ParseAsync(await resp.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
             }
             if (missingOk && (int)resp.StatusCode == 404) return null;
             _trace.TraceErr($"comfy.http.get {path}", $"status={(int)resp.StatusCode}");
@@ -623,7 +631,7 @@ public sealed class ComfyClient : IAsyncDisposable
         }
     }
 
-    private async Task<object?> PostJsonAsync(string path, IReadOnlyDictionary<string, object?> body, CancellationToken ct = default)
+    private async Task<JsonNode?> PostJsonNodeAsync(string path, IReadOnlyDictionary<string, object?> body, CancellationToken ct = default)
     {
         if (!HasSession) return null;
 
@@ -636,8 +644,7 @@ public sealed class ComfyClient : IAsyncDisposable
             {
                 var text = await resp.Content.ReadAsStringAsync(ct);
                 if (string.IsNullOrWhiteSpace(text)) return null;
-                using var doc = JsonDocument.Parse(text);
-                return JsonElementToObject(doc.RootElement);
+                return JsonNode.Parse(text);
             }
             _trace.TraceErr($"comfy.http.post {path}", $"status={(int)resp.StatusCode}");
             return null;
@@ -655,31 +662,6 @@ public sealed class ComfyClient : IAsyncDisposable
         var qs = string.Join("&", queryParams.Select(kv =>
             $"{Uri.EscapeDataString(kv.Key)}={Uri.EscapeDataString(kv.Value)}"));
         return $"{BaseUrl}{path}?{qs}";
-    }
-
-    // ────────────────────────────────────────────────────────────────────────
-    // JSON -> loosely-typed conversion.
-    // The Python source passes raw dict/list/str/int/float/bool/None through
-    // untyped `Any`. We mirror that here with object? so downstream parsers
-    // (QueueStatus.FromRaw, ComfyNodeDef.ParseNodeDef, etc.) can pattern-match
-    // on IReadOnlyDictionary<string, object?> and IEnumerable<object?>.
-    // ────────────────────────────────────────────────────────────────────────
-    private static object? JsonElementToObject(JsonElement e) => e.ValueKind switch
-    {
-        JsonValueKind.Object => JsonElementToDict(e),
-        JsonValueKind.Array => e.EnumerateArray().Select(JsonElementToObject).ToList(),
-        JsonValueKind.String => e.GetString(),
-        JsonValueKind.Number => e.TryGetInt64(out var i) ? i : e.GetDouble(),
-        JsonValueKind.True => true,
-        JsonValueKind.False => false,
-        _ => null,
-    };
-
-    private static IReadOnlyDictionary<string, object?> JsonElementToDict(JsonElement e)
-    {
-        var d = new Dictionary<string, object?>();
-        foreach (var prop in e.EnumerateObject()) d[prop.Name] = JsonElementToObject(prop.Value);
-        return d;
     }
 
     // ════════════════════════════════════════════════════════════════════════
@@ -707,12 +689,12 @@ public sealed class ComfyClient : IAsyncDisposable
         SetState(ServerConnectionState.Connected);
         var eventType = wasEverAvailable ? "server.reconnected" : "server.connected";
         _trace.TraceEvent(eventType, $"source={source}");
-        Dispatch(eventType, new Dictionary<string, object?>
+        Dispatch(new UnknownWsMessage(eventType, new JsonObject
         {
             ["address"] = Address,
             ["source"] = source,
             ["reconnected"] = wasEverAvailable,
-        });
+        }));
     }
 
     private void MarkServerUnavailable(bool retrying, string reason)
@@ -726,20 +708,20 @@ public sealed class ComfyClient : IAsyncDisposable
         if (wasAvailable)
         {
             _trace.TraceWarn("server.disconnected", $"reason={reason} retrying={retrying}");
-            Dispatch("server.disconnected", new Dictionary<string, object?>
+            Dispatch(new UnknownWsMessage("server.disconnected", new JsonObject
             {
                 ["address"] = Address,
                 ["reason"] = reason,
                 ["retrying"] = retrying,
-            });
+            }));
         }
         if (retrying)
         {
-            Dispatch("server.reconnecting", new Dictionary<string, object?>
+            Dispatch(new UnknownWsMessage("server.reconnecting", new JsonObject
             {
                 ["address"] = Address,
                 ["reason"] = reason,
-            });
+            }));
         }
     }
 

@@ -146,7 +146,7 @@ public sealed class QueueController
                 onLoaded(new QueueStatus());
                 return;
             }
-            var status = QueueStatus.FromRaw(raw);
+            var status = raw;
             _trace.TraceEvent("server.queue.snapshot.loaded",
                 $"running={status.Running.Count} pending={status.Pending.Count}");
             onLoaded(status);
@@ -210,22 +210,22 @@ public sealed class QueueController
             for (var i = 0; i < batch; i++)
             {
                 var result = await client.QueuePromptAsync(prompt, front: front);
-                if (result is not null && result.TryGetValue("prompt_id", out var pidVal) && pidVal is string pid && !string.IsNullOrEmpty(pid))
+                if (result is { Accepted: true })
                 {
+                    var pid = result.PromptId;
                     accepted++;
                     if (workflowId is not null)
                     {
-                        var qnum = result.TryGetValue("number", out var nv) && nv is long nl ? (int?)nl : null;
                         outputHistory.BindPrompt(pid, workflowId,
                             workflowLabel: workspaceLabel(workflowId),
-                            queueNumber: qnum);
+                            queueNumber: result.Number);
                     }
                     _trace.TraceEvent("workflow.queue.accepted", $"req={queueId} prompt_id={pid}");
                 }
-                else if (result is not null && result.TryGetValue("node_errors", out var neVal) && neVal is IReadOnlyDictionary<string, object?> errs && errs.Count > 0)
+                else if (result is { NodeErrorCount: > 0 })
                 {
-                    _trace.TraceErr("workflow.queue.validation_error", $"req={queueId} errors={errs.Count}");
-                    notifier?.Push($"Validation errors: {errs.Count} nodes", duration: 5.0);
+                    _trace.TraceErr("workflow.queue.validation_error", $"req={queueId} errors={result.NodeErrorCount}");
+                    notifier?.Push($"Validation errors: {result.NodeErrorCount} nodes", duration: 5.0);
                     break;
                 }
                 else

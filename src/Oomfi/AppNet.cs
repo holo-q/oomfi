@@ -16,7 +16,7 @@ namespace Oomfi;
 /// </summary>
 public sealed class AppNet
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.app_net");
+    private static readonly TraceLogger log = TraceLogger.Get("oomfi.app_net");
 
     private readonly NodeRegistry          _registry;
     private readonly AppWorkspace          _workspace;
@@ -142,18 +142,18 @@ public sealed class AppNet
     /// <summary>Start the client and let lifecycle events hydrate the app shell.</summary>
     public void Connect()
     {
-        _trace.TraceEvent("server.connect.requested", $"address={Client.Address}");
+        log.TraceEvent("server.connect.requested", $"address={Client.Address}");
         _ = Task.Run(async () =>
         {
             try
             {
                 await Client.ConnectAsync();
-                _trace.TraceEvent("server.connect.completed", $"address={Client.Address}");
+                log.TraceEvent("server.connect.completed", $"address={Client.Address}");
                 _workspace.Bootstrap();
             }
             catch (Exception e)
             {
-                _trace.TraceEvent("server.connect.failed",
+                log.TraceEvent("server.connect.failed",
                     $"address={Client.Address} error={e.GetType().Name}");
                 _notifier?.Push($"Connection failed: {e.Message}", 5.0);
                 _workspace.Bootstrap();
@@ -163,27 +163,27 @@ public sealed class AppNet
 
     public void Disconnect()
     {
-        _trace.TraceEvent("server.disconnect.requested", $"address={Client.Address}");
+        log.TraceEvent("server.disconnect.requested", $"address={Client.Address}");
         _ = Task.Run(async () =>
         {
             await Client.DisconnectAsync();
-            _trace.TraceEvent("server.disconnect.completed", $"address={Client.Address}");
+            log.TraceEvent("server.disconnect.completed", $"address={Client.Address}");
         });
     }
 
     /// <summary>Hydrate registry + server-facing windows after backend is live.</summary>
     public async Task Hydrate(bool reconnected)
     {
-        _trace.TraceEvent("server.hydrate.requested",
+        log.TraceEvent("server.hydrate.requested",
             $"address={Client.Address} reconnected={reconnected}");
-        using var span = _trace.TraceSpan("server.hydrate",
+        using var span = log.TraceSpan("server.hydrate",
             $"address={Client.Address} reconnected={reconnected}");
 
         var objInfo = await Client.GetObjectInfoAsync();
-        if (objInfo is not null && objInfo.Count > 0)
+        if (objInfo.Count > 0)
         {
             _registry.LoadFromObjectInfo(objInfo);
-            _trace.TraceEvent("registry.loaded",
+            log.TraceEvent("registry.loaded",
                 $"node_types={_registry.Defs.Count} reconnected={reconnected}");
         }
 
@@ -325,18 +325,18 @@ public sealed class AppNet
         imagePath = (imagePath ?? "").Trim();
         if (imagePath.Length == 0 || !IsConnected)
         {
-            _trace.TraceEvent("workflow.media.preview.aborted",
+            log.TraceEvent("workflow.media.preview.aborted",
                 $"path={imagePath} folder={folderType} connected={IsConnected}");
             return;
         }
         var (subfolder, filename) = SplitServerImagePath(imagePath);
         if (filename.Length == 0)
         {
-            _trace.TraceEvent("workflow.media.preview.aborted",
+            log.TraceEvent("workflow.media.preview.aborted",
                 $"path={imagePath} folder={folderType} reason=no_filename");
             return;
         }
-        _trace.TraceEvent("workflow.media.preview.requested",
+        log.TraceEvent("workflow.media.preview.requested",
             $"path={imagePath} folder={folderType}");
 
         _ = Task.Run(async () =>
@@ -344,13 +344,13 @@ public sealed class AppNet
             var data = await Client.GetImageAsync(filename, subfolder: subfolder, folderType: folderType);
             if (data is not null && data.Length > 0)
             {
-                _trace.TraceEvent("workflow.media.preview.loaded",
+                log.TraceEvent("workflow.media.preview.loaded",
                     $"path={imagePath} folder={folderType} bytes={data.Length}");
                 _nodeImages.StagePreview(imagePath, folderType, data);
             }
             else
             {
-                _trace.TraceEvent("workflow.media.preview.missing",
+                log.TraceEvent("workflow.media.preview.missing",
                     $"path={imagePath} folder={folderType}");
                 _nodeImages.NotePreviewMissing(imagePath, folderType);
             }
@@ -368,7 +368,7 @@ public sealed class AppNet
             _notifier?.Push("Connect to ComfyUI before assigning images", 4.0);
             return;
         }
-        _trace.TraceEvent("workflow.media.assign_requested",
+        log.TraceEvent("workflow.media.assign_requested",
             $"workflow={workflowId} node={nodeId} pin={pinName} path={sourcePath}");
 
         _ = Task.Run(async () =>
@@ -377,7 +377,7 @@ public sealed class AppNet
             try { data = await File.ReadAllBytesAsync(sourcePath); }
             catch (IOException e)
             {
-                _trace.TraceEvent("workflow.media.read_failed",
+                log.TraceEvent("workflow.media.read_failed",
                     $"path={sourcePath} error={e.GetType().Name}");
                 _notifier?.Push($"Image read failed: {Path.GetFileName(sourcePath)}", 4.0);
                 return;
@@ -386,16 +386,16 @@ public sealed class AppNet
             var response = await Client.UploadImageAsync(uploadName, data);
             if (response is null)
             {
-                _trace.TraceEvent("workflow.media.upload_failed",
+                log.TraceEvent("workflow.media.upload_failed",
                     $"workflow={workflowId} node={nodeId} pin={pinName} path={sourcePath}");
                 _notifier?.Push($"Image upload failed: {uploadName}", 4.0);
                 return;
             }
-            var imagePath = response.TryGetValue("name", out var n) ? n?.ToString() ?? uploadName : uploadName;
-            var subfolder = response.TryGetValue("subfolder", out var s) ? s?.ToString() ?? "" : "";
-            var folderType = response.TryGetValue("type", out var t) ? t?.ToString() ?? "input" : "input";
+            var imagePath = response.Name.Length > 0 ? response.Name : uploadName;
+            var subfolder = response.Subfolder;
+            var folderType = response.Type.Length > 0 ? response.Type : "input";
             if (subfolder.Length > 0) imagePath = $"{subfolder}/{imagePath}";
-            _trace.TraceEvent("workflow.media.uploaded",
+            log.TraceEvent("workflow.media.uploaded",
                 $"workflow={workflowId} node={nodeId} pin={pinName} path={imagePath} folder={folderType}");
             _nodeImages.StageAssignment(workflowId, nodeId, pinName, imagePath, data, folderType);
         });
@@ -414,12 +414,12 @@ public sealed class AppNet
 
     public void ClearHistory()
     {
-        _trace.TraceEvent("server.history.clear.requested", "");
+        log.TraceEvent("server.history.clear.requested", "");
         _ = Task.Run(async () =>
         {
             await Client.ClearHistoryAsync();
             RefreshPanels();
-            _trace.TraceEvent("server.history.clear.completed", "");
+            log.TraceEvent("server.history.clear.completed", "");
             _notifier?.Push("Server history cleared", 2.0);
         });
     }
@@ -427,12 +427,12 @@ public sealed class AppNet
     public void DeleteHistoryEntry(string promptId)
     {
         if (string.IsNullOrEmpty(promptId)) return;
-        _trace.TraceEvent("server.history.remove.requested", $"prompt={promptId}");
+        log.TraceEvent("server.history.remove.requested", $"prompt={promptId}");
         _ = Task.Run(async () =>
         {
             await Client.DeleteHistoryItemsAsync([promptId]);
             _outputHistory.RemoveEntriesForPrompt(promptId);
-            _trace.TraceEvent("server.history.remove.completed", $"prompt={promptId}");
+            log.TraceEvent("server.history.remove.completed", $"prompt={promptId}");
             _notifier?.Push("Removed server history entry", 2.0);
             RefreshPanels();
         });
@@ -440,46 +440,41 @@ public sealed class AppNet
 
     public void FreeMemory()
     {
-        _trace.TraceEvent("server.memory.free.requested", "");
+        log.TraceEvent("server.memory.free.requested", "");
         _ = Task.Run(async () =>
         {
             await Client.FreeMemoryAsync();
             RefreshPanels();
-            _trace.TraceEvent("server.memory.free.completed", "");
+            log.TraceEvent("server.memory.free.completed", "");
             _notifier?.Push("Requested model unload / memory free", 3.0);
         });
     }
 
     public void RefreshPanels()
     {
-        _trace.TraceEvent("server.refresh.requested", $"connected={IsConnected}");
+        log.TraceEvent("server.refresh.requested", $"connected={IsConnected}");
         if (!IsConnected)
         {
             SetSnapshot(null, null);
-            _trace.TraceEvent("server.refresh.completed",
+            log.TraceEvent("server.refresh.completed",
                 "connected=false queue_remaining=0 has_stats=false");
             return;
         }
 
         _ = Task.Run(async () =>
         {
-            var queueRaw = await Client.GetQueueAsync();
-            var statsRaw = await Client.GetSystemStatsAsync();
+            var queueStatus = await Client.GetQueueAsync();
+            var systemStats = await Client.GetSystemStatsAsync();
             if (!Client.IsConnected)
             {
                 SetSnapshot(null, null);
-                _trace.TraceEvent("server.refresh.completed",
+                log.TraceEvent("server.refresh.completed",
                     "connected=false queue_remaining=0 has_stats=false");
                 return;
             }
-            // CS0144 previously: `new()` inferred IReadOnlyDictionary which
-            // can't be instantiated. Use a concrete Dictionary for the empty
-            // fallback; FromRaw only reads the interface surface.
-            var queueStatus = QueueStatus.FromRaw(queueRaw ?? new Dictionary<string, object?>());
-            var systemStats = statsRaw is not null ? SystemStats.FromRaw(statsRaw) : null;
             SetSnapshot(queueStatus, systemStats);
             _windowset.RefreshModelBrowserIfStale();
-            _trace.TraceEvent("server.refresh.completed",
+            log.TraceEvent("server.refresh.completed",
                 $"connected=true queue_remaining={queueStatus.Running.Count + queueStatus.Pending.Count} " +
                 $"has_stats={systemStats is not null}");
         });
