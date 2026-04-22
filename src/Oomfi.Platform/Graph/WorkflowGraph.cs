@@ -3,12 +3,6 @@ using Vibekit.Nodes.Ops;
 
 namespace Oomfi.Platform;
 
-// TODO[integration]: NodeRegistry, ComfyNodeDef, NodeInputDefs helpers
-// come from Oomfi.Client once W6 finishes porting oomfi/client/.
-// GraphNode, GraphEdge, NodeGraphBase, NodeFlags, NodeSizing live in
-// Vibekit.Nodes (being ported by another worker).
-
-
 /// <summary>
 /// ComfyUI workflow backed by the API prompt format.
 ///
@@ -153,9 +147,6 @@ public sealed class WorkflowGraph : NodeGraphBase
         return result;
     }
 
-    // TODO[integration]: Size2/calc_node_body_size/calc_fallback_node_size
-    // live in Vibekit.Nodes.NodeSizing + Oomfi.Gui.ComfyLayout. Signature
-    // preserved so callers compile once those arrive.
     public (float W, float H)? GetNodeMinBodySize(string nodeId, string typeId, string? title = null)
     {
         var tdef = GetNodeType(typeId);
@@ -169,11 +160,11 @@ public sealed class WorkflowGraph : NodeGraphBase
         }
         if ((tdef.Description ?? "").StartsWith("[missing-node]"))
         {
-            // TODO[integration]: ComfyLayout.CalcFallbackNodeSize
-            return (160f, 80f);
+            var fallbackSize = NodeSizing.CalcNodeBodySize(tdef, title: resolvedTitle);
+            return (fallbackSize.X, fallbackSize.Y);
         }
-        // TODO[integration]: NodeSizing.CalcNodeBodySize(tdef, title: resolvedTitle)
-        return (160f, 80f);
+        var size = NodeSizing.CalcNodeBodySize(tdef, title: resolvedTitle);
+        return (size.X, size.Y);
     }
 
     /// <summary>
@@ -264,16 +255,14 @@ public sealed class WorkflowGraph : NodeGraphBase
 
         var title = !string.IsNullOrEmpty(cdef.DisplayName) ? cdef.DisplayName : typeId;
         var tdef  = TypeConversion.ConvertComfyToTypeDef(cdef);
-        // TODO[integration]: NodeSizing.CalcNodeBodySize(tdef, title)
-        var bodyW = 160f;
-        var bodyH = 80f;
+        var bodySize = NodeSizing.CalcNodeBodySize(tdef, title);
 
         var node = new GraphNode(
             id: nid,
             typeId: typeId,
             position: position,
             @params: parameters,
-            size: new Size2(bodyW, bodyH),
+            size: new Size2(bodySize.X, bodySize.Y),
             title: title,
             flags: new NodeFlags());
         graphNodes[nid] = node;
@@ -419,7 +408,6 @@ public sealed class WorkflowGraph : NodeGraphBase
                 title = t?.ToString() ?? "";
             }
 
-            // TODO[integration]: NodeFlags.Coerce lives on Vibekit.Nodes.NodeFlags.
             var flags = ndata.TryGetValue("flags", out var rawFlags)
                 ? NodeFlags.Coerce(rawFlags)
                 : new NodeFlags();
@@ -448,9 +436,6 @@ public sealed class WorkflowGraph : NodeGraphBase
 
     private void AutoLayout()
     {
-        // TODO[integration]: AutoLayout is a shared DAG-aware layered
-        // layout in Vibekit.Nodes (oomfi/graph/workflow_graph.py delegates
-        // to imgui_vibekit.widgets.nodes.node_sizing.auto_layout).
         NodeSizing.AutoLayout(this);
     }
 

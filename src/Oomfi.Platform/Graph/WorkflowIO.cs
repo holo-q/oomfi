@@ -1,12 +1,11 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Text;
+using SixLabors.ImageSharp;
+
 using Vibekit.Core.Util;
 
 namespace Oomfi.Platform;
-
-// TODO[integration]: NodeRegistry, ComfyNodeDef reside in Oomfi.Client.
-// MISSING_NODE_COLOR and related rendering constants live in
-// Oomfi.Gui.ComfyLayout (or equivalent). Values reused from Python
-// reference but kept local until those projects finish their port.
-
 
 /// <summary>
 /// Workflow serialization — load/save ComfyUI JSON formats.
@@ -497,7 +496,6 @@ public static class WorkflowIO
                 Outputs     = outputPins,
                 Category    = "(missing)",
                 Description = "[missing-node] This node type is not available from the connected server. The workflow cannot run until the missing plugin or node pack is restored.",
-                // TODO[integration]: ComfyLayout.MISSING_NODE_COLOR
                 Color       = null,
             };
         }
@@ -668,15 +666,82 @@ public static class WorkflowIO
         _trace.TraceEffect("workflow.save.result", $"path={path}");
     }
 
-    // TODO[integration]: load_workflow_from_png — needs PNG tEXt chunk
-    // parsing via System.Drawing / SkiaSharp / ImageSharp. The Python
-    // path uses PIL; leave stubbed until a consumer calls it.
+    /// <summary>
+    /// Extract embedded ComfyUI workflow JSON from PNG metadata.
+    ///
+    /// ComfyUI saves workflow JSON in text chunks under two keys:
+    /// <c>workflow</c> for the rich web format and <c>prompt</c> for the
+    /// API prompt format. The richer <c>workflow</c> payload wins when both
+    /// are present. ImageSharp handles normal PNG metadata; raw chunk
+    /// parsing below keeps the loader useful for encoder variants that leave
+    /// text chunks outside ImageSharp's exposed shape.
+    /// </summary>
     public static WorkflowGraph? LoadWorkflowFromPng(string path, NodeRegistry registry)
     {
-        throw new NotImplementedException(
-            "cross-worker: PNG tEXt chunk parsing needs an image library decision "
-            + "(ImageSharp vs SkiaSharp). Port alongside oomfi/utils texture work.");
+        using var span = _trace.TraceSpan("workflow.load_png");
+
+        if (!File.Exists(path) || !string.Equals(Path.GetExtension(path), ".png", StringComparison.OrdinalIgnoreCase))
+        {
+            _trace.TraceWarn("workflow.load_png.invalid", $"path={path}");
+            return null;
+        }
+
+        Dictionary<string, string> textChunks;
+        try
+        {
+            textChunks = ReadPngTextViaImageSharp(path);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidImageContentException or UnknownImageFormatException)
+        {
+            _trace.TraceWarn("workflow.load_png.metadata_error", $"path={path}; source=imagesharp; {ex.GetType().Name}");
+            textChunks = new Dictionary<string, string>(StringComparer.Ordinal);
+        }
+
+        if (!textChunks.ContainsKey("workflow") && !textChunks.ContainsKey("prompt"))
+        {
+            try
+            {
+                foreach (var (key, value) in ReadPngTextChunksRaw(path))
+                    textChunks.TryAdd(key, value);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException)
+            {
+                _trace.TraceWarn("workflow.load_png.metadata_error", $"path={path}; source=raw_chunks; {ex.GetType().Name}");
+            }
+        }
+
+        var sourceKey = textChunks.ContainsKey("workflow")
+            ? "workflow"
+            : (textChunks.ContainsKey("prompt") ? "prompt" : null);
+        if (sourceKey is null || string.IsNullOrWhiteSpace(textChunks[sourceKey]))
+        {
+            _trace.TraceWarn("workflow.load_png.missing_payload", $"path={path}");
+            return null;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(textChunks[sourceKey]);
+            var data = JsonHelpers.ElementToObject(doc.RootElement);
+            if (data is not IReadOnlyDictionary<string, object?> map)
+            {
+                _trace.TraceWarn("workflow.load_png.malformed", $"path={path}; source_key={sourceKey}; root=non-object");
+                return null;
+            }
+
+            var wf = LoadWorkflowData(map, registry);
+            _trace.TraceEffect("workflow.load_png.result", $"path={path}; source_key={sourceKey}; nodes={wf.NodeCount}");
+            return wf;
+        }
+        catch (JsonException)
+        {
+            _trace.TraceWarn("workflow.load_png.malformed", $"path={path}; source_key={sourceKey}");
+            return null;
+        }
     }
+
+    public static WorkflowGraph? LoadFromPng(string path, NodeRegistry registry) =>
+        LoadWorkflowFromPng(path, registry);
 
     /// <summary>
     /// Convert a <see cref="WorkflowGraph"/> to ComfyUI API prompt format.
@@ -699,5 +764,161 @@ public static class WorkflowIO
             return true;
         }
         return false;
+    }
+
+    private static Dictionary<string, string> ReadPngTextViaImageSharp(string path)
+    {
+        using var image = Image.Load(path);
+        var png = image.Metadata.GetPngMetadata();
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var text in png.TextData)
+        {
+            if (!string.IsNullOrEmpty(text.Keyword))
+                result[text.Keyword] = text.Value;
+        }
+        return result;
+    }
+
+    private static Dictionary<string, string> ReadPngTextChunksRaw(string path)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        using var stream = File.OpenRead(path);
+
+        Span<byte> signature = stackalloc byte[8];
+        if (!ReadExactly(stream, signature)) return result;
+        ReadOnlySpan<byte> pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
+        if (!signature.SequenceEqual(pngSignature)) return result;
+
+        Span<byte> header = stackalloc byte[8];
+        while (ReadExactly(stream, header))
+        {
+            var length = BinaryPrimitives.ReadUInt32BigEndian(header[..4]);
+            var chunkType = Encoding.ASCII.GetString(header[4..8]);
+            if (length > int.MaxValue) break;
+
+            var data = new byte[length];
+            if (!ReadExactly(stream, data)) break;
+            stream.Position += 4; // CRC
+
+            if (chunkType == "IEND") break;
+            if (TryDecodePngTextChunk(chunkType, data, out var keyword, out var value))
+                result[keyword] = value;
+        }
+
+        return result;
+    }
+
+    private static bool TryDecodePngTextChunk(
+        string chunkType,
+        byte[] data,
+        out string keyword,
+        out string value)
+    {
+        keyword = "";
+        value = "";
+        return chunkType switch
+        {
+            "tEXt" => TryDecodeTextChunk(data, out keyword, out value),
+            "zTXt" => TryDecodeCompressedTextChunk(data, out keyword, out value),
+            "iTXt" => TryDecodeInternationalTextChunk(data, out keyword, out value),
+            _ => false,
+        };
+    }
+
+    private static bool TryDecodeTextChunk(byte[] data, out string keyword, out string value)
+    {
+        keyword = "";
+        value = "";
+        var split = Array.IndexOf(data, (byte)0);
+        if (split <= 0) return false;
+
+        keyword = Encoding.Latin1.GetString(data, 0, split);
+        value = Encoding.Latin1.GetString(data, split + 1, data.Length - split - 1);
+        return !string.IsNullOrEmpty(keyword);
+    }
+
+    private static bool TryDecodeCompressedTextChunk(byte[] data, out string keyword, out string value)
+    {
+        keyword = "";
+        value = "";
+        var split = Array.IndexOf(data, (byte)0);
+        if (split <= 0 || split + 2 > data.Length) return false;
+        if (data[split + 1] != 0) return false; // PNG zTXt compression method: zlib/deflate.
+
+        try
+        {
+            keyword = Encoding.Latin1.GetString(data, 0, split);
+            value = InflateZlibText(data.AsSpan(split + 2));
+            return !string.IsNullOrEmpty(keyword);
+        }
+        catch (InvalidDataException)
+        {
+            keyword = "";
+            value = "";
+            return false;
+        }
+    }
+
+    private static bool TryDecodeInternationalTextChunk(byte[] data, out string keyword, out string value)
+    {
+        keyword = "";
+        value = "";
+        var split = Array.IndexOf(data, (byte)0);
+        if (split <= 0 || split + 3 > data.Length) return false;
+
+        keyword = Encoding.Latin1.GetString(data, 0, split);
+        var compressed = data[split + 1] == 1;
+        var compressionMethod = data[split + 2];
+        var cursor = split + 3;
+
+        var languageEnd = Array.IndexOf(data, (byte)0, cursor);
+        if (languageEnd < 0) return false;
+        cursor = languageEnd + 1;
+
+        var translatedEnd = Array.IndexOf(data, (byte)0, cursor);
+        if (translatedEnd < 0) return false;
+        cursor = translatedEnd + 1;
+
+        var textBytes = data.AsSpan(cursor);
+        if (compressed)
+        {
+            if (compressionMethod != 0) return false;
+            try
+            {
+                value = InflateZlibText(textBytes);
+            }
+            catch (InvalidDataException)
+            {
+                keyword = "";
+                value = "";
+                return false;
+            }
+        }
+        else
+        {
+            value = Encoding.UTF8.GetString(textBytes);
+        }
+        return !string.IsNullOrEmpty(keyword);
+    }
+
+    private static string InflateZlibText(ReadOnlySpan<byte> compressed)
+    {
+        using var input = new MemoryStream(compressed.ToArray());
+        using var zlib = new ZLibStream(input, CompressionMode.Decompress);
+        using var output = new MemoryStream();
+        zlib.CopyTo(output);
+        return Encoding.UTF8.GetString(output.ToArray());
+    }
+
+    private static bool ReadExactly(Stream stream, Span<byte> buffer)
+    {
+        var total = 0;
+        while (total < buffer.Length)
+        {
+            var read = stream.Read(buffer[total..]);
+            if (read == 0) return false;
+            total += read;
+        }
+        return true;
     }
 }
