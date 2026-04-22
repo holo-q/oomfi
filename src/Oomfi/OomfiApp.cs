@@ -58,9 +58,10 @@ public partial class OomfiApp : AppKit
 
     // --- identity ----------------------------------------------------------
     // Mirrors Python class attributes: `title`, `app_id`, `description`,
-    // `prefer_backend`.
+    // `prefer_backend`. AppId overrides AppKit's virtual so the dev
+    // supervisor derives the correct env-var key (OOMFI_DEV_CHILD).
     public const string Title = "oomfi";
-    public const string AppId = "oomfi";
+    public override string AppId => "oomfi";
     public const string Description = "Native ComfyUI frontend";
     public const string PreferBackend = "sdl3";
 
