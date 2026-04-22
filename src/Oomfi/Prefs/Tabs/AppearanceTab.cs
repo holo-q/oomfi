@@ -1,4 +1,5 @@
 using System.Numerics;
+using Vibekit.Platform.Theme;
 
 namespace Oomfi;
 
@@ -125,17 +126,35 @@ public sealed class AppearanceTab : IPrefTab
     /// </summary>
     private bool ModeSwatchButton(string label, int mode, string uid)
     {
-        // TODO[integration]: palette resolution (resolve_theme_palette)
-        // lives on vibekit. The draw list primitives below just need a
-        // Dictionary<string, Vec4> palette.
+        var selected = _theme.Mode == mode && !_theme.FollowSystemTheme;
+        var palette = HoloqTheme.ResolveThemePalette(new ThemePrefsAdapter(
+            _theme,
+            modeOverride: mode,
+            followSystemThemeOverride: false));
+        var draw = ImGui.GetWindowDrawList();
+        var pos = ImGui.GetCursorScreenPos();
         var size = new Vector2(84, 34);
-        if (!ImGui.InvisibleButton($"##{uid}", size))
-            return false;
+        var clicked = ImGui.InvisibleButton($"##{uid}", size);
 
-        // Palette rendering deferred until resolve_theme_palette lands.
+        var xmin = pos.X;
+        var ymin = pos.Y;
+        var xmax = pos.X + size.X;
+        var ymax = pos.Y + size.Y;
+        var mid = xmin + size.X * 0.62f;
+        var headerY = ymin + 8f;
+        var accentY = ymin + size.Y * 0.52f;
+
+        draw.AddRectFilled(pos, new Vector2(xmax, ymax), Color(palette[PaletteSlot.BgChild]), 8f);
+        draw.AddRectFilled(new Vector2(xmin + 4f, ymin + 4f), new Vector2(mid - 2f, ymax - 4f), Color(palette[PaletteSlot.BgFrame]), 5f);
+        draw.AddRectFilled(new Vector2(mid + 2f, ymin + 4f), new Vector2(xmax - 4f, ymax - 4f), Color(palette[PaletteSlot.Accent]), 5f);
+        draw.AddRectFilled(new Vector2(xmin + 9f, headerY), new Vector2(mid - 9f, headerY + 4f), Color(palette[PaletteSlot.Text]), 2f);
+        draw.AddRectFilled(new Vector2(xmin + 9f, accentY), new Vector2(mid - 16f, accentY + 3f), Color(palette[PaletteSlot.Text]), 1.5f);
+
+        var border = selected ? palette[PaletteSlot.Accent] : palette[PaletteSlot.Border];
+        draw.AddRect(pos, new Vector2(xmax, ymax), Color(border), 8f, ImDrawFlags.None, selected ? 2f : 1f);
         if (ImGui.IsItemHovered())
             PrefEditor.Tooltip($"{label} palette preview");
-        return true;
+        return clicked;
     }
 
     private void GuiStandard()
@@ -185,9 +204,6 @@ public sealed class AppearanceTab : IPrefTab
             PrefEditor.SetupPrefsTable();
             PrefEditor.Section("Node Editor");
 
-            // TODO[integration]: routed_color helper lives in pref_editor;
-            // the 3-lane mode (theme / accent / custom) is driven by the
-            // vibekit helper row_routed_color.
             GuiRoutedColorPref(
                 label: "Node Selection",
                 modeAttr: nameof(prefs.NodeSelectionHighlightMode),
@@ -228,8 +244,89 @@ public sealed class AppearanceTab : IPrefTab
         string modeTip,
         string colorTip)
     {
-        // TODO[integration]: row_routed_color + palette resolution are
-        // owned by vibekit. This body is a placeholder that emits the
-        // expected trace transition shape.
+        var prefs = _theme;
+        var defaults = OmfiThemePrefs.CreateDefault();
+        var palette = HoloqTheme.ResolveThemePalette(new ThemePrefsAdapter(prefs));
+        var style = HoloqTheme.ResolveNodeEditorStyle(new ThemePrefsAdapter(
+            prefs,
+            selectionModeOverride: modeAttr == nameof(prefs.NodeSelectionHighlightMode) ? 0 : null,
+            contextModeOverride: modeAttr == nameof(prefs.NodeContextHighlightMode) ? 0 : null));
+
+        var themeLane = modeAttr == nameof(prefs.NodeSelectionHighlightMode)
+            ? (Vec4)style["node_border_selected"]
+            : (Vec4)style["node_border_context"];
+        var accentLane = palette[PaletteSlot.AccentActive];
+
+        var currentMode = (int)PrefEditor.GetAttr(prefs, modeAttr)!;
+        var currentColor = ToTuple((float[])PrefEditor.GetAttr(prefs, colorAttr)!);
+        var defaultMode = (int)PrefEditor.GetAttr(defaults, modeAttr)!;
+        var defaultColor = ToTuple((float[])PrefEditor.GetAttr(defaults, colorAttr)!);
+
+        var result = PrefEditor.RowRoutedColor(
+            label,
+            currentMode,
+            currentColor,
+            defaultMode,
+            defaultColor,
+            modeId,
+            modeColors: (ToTuple(themeLane), ToTuple(accentLane), currentColor),
+            tip: modeTip,
+            colorTip: colorTip);
+
+        if (!result.Changed) return;
+        PrefEditor.CommitPrefEdit(new EditResult(true, result.Mode), prefs, modeAttr, persist: () => { });
+        PrefEditor.CommitPrefEdit(new EditResult(true, ToArray(result.Color)), prefs, colorAttr, persist: PersistTheme);
+    }
+
+    private static uint Color(Vec4 value) => ImGui.ColorConvertFloat4ToU32(value);
+
+    private static (float R, float G, float B, float A) ToTuple(Vec4 value) =>
+        (value.X, value.Y, value.Z, value.W);
+
+    private static (float R, float G, float B, float A) ToTuple(float[] value) =>
+        value.Length >= 4 ? (value[0], value[1], value[2], value[3]) : (0f, 0f, 0f, 1f);
+
+    private static float[] ToArray((float R, float G, float B, float A) value) =>
+        [value.R, value.G, value.B, value.A];
+
+    private sealed class ThemePrefsAdapter : IThemePrefs
+    {
+        private readonly OmfiThemePrefs prefs;
+        private readonly int? modeOverride;
+        private readonly bool? followSystemThemeOverride;
+        private readonly int? selectionModeOverride;
+        private readonly int? contextModeOverride;
+
+        public ThemePrefsAdapter(
+            OmfiThemePrefs prefs,
+            int? modeOverride = null,
+            bool? followSystemThemeOverride = null,
+            int? selectionModeOverride = null,
+            int? contextModeOverride = null)
+        {
+            this.prefs = prefs;
+            this.modeOverride = modeOverride;
+            this.followSystemThemeOverride = followSystemThemeOverride;
+            this.selectionModeOverride = selectionModeOverride;
+            this.contextModeOverride = contextModeOverride;
+        }
+
+        public Vec4 Accent => ToVec4(prefs.Accent, new Vec4(0.80f, 0.16f, 0.16f, 1.00f));
+        public Vec4 AccentBg => ToVec4(prefs.AccentBg, new Vec4(0.61f, 0.23f, 0.23f, 1.00f));
+        public float Brightness => prefs.Brightness;
+        public ThemeMode Mode => (modeOverride ?? prefs.Mode) == LightMode ? ThemeMode.Light : ThemeMode.Dark;
+        public bool FollowSystemTheme => followSystemThemeOverride ?? prefs.FollowSystemTheme;
+        public int NodeSelectionHighlightMode => selectionModeOverride ?? prefs.NodeSelectionHighlightMode;
+        public Vec4 NodeSelectionHighlightColor =>
+            ToVec4(prefs.NodeSelectionHighlightColor, new Vec4(1f, 1f, 1f, 1f));
+        public int NodeContextHighlightMode => contextModeOverride ?? prefs.NodeContextHighlightMode;
+        public Vec4 NodeContextHighlightColor =>
+            ToVec4(prefs.NodeContextHighlightColor, new Vec4(1f, 1f, 1f, 1f));
+
+        private static Vec4 ToVec4(float[] values, Vec4 fallback)
+        {
+            if (values.Length != 4) return fallback;
+            return new Vec4(values[0], values[1], values[2], values[3]);
+        }
     }
 }
