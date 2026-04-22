@@ -6,6 +6,9 @@
 // (one class, one file, filename = classname) even though the source module
 // was named node_editor_window.py.
 
+using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
+using Vibekit.Canvas;
 using Vibekit.Platform.Undo;
 
 namespace Oomfi;
@@ -36,11 +39,10 @@ namespace Oomfi;
 ///   4. Each frame: <see cref="GuiInside"/> renders gizmo button + toolbar + widget
 ///   5. <see cref="Destroy"/> cleans up editor contexts only on true teardown
 ///
-/// TODO[integration]: Several collaborators still live in Python and are shelled
-/// here as <c>object?</c> with preserved method signatures so the consumer
-/// surface (OomfiApp, AppWindowSet) compiles. Real bindings arrive when
-/// Vibekit.Canvas.CanvasWindowBase, UndoStack host-side wiring, PaletteProvider,
-/// GizmoManager, and the workspace tab bridge land.
+/// Remaining integration boundaries stay explicit: host-side layout config,
+/// window-owned gizmo actors, undo wiring, and workspace tabs are bridged
+/// through narrow typed methods on this window instead of leaking Python-era
+/// manager internals back into OomfiApp.
 /// </summary>
 public sealed class NodesWindow : BaseWindow<OomfiApp>
 {
@@ -52,6 +54,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         {
             ["nodes.editor"]         = 20.0f,
             ["nodes.editor.toolbar"] = 4.0f,
+            ["nodes.editor.prefs"]   = 4.0f,
             ["nodes.editor.palette"] = 6.0f,
             ["nodes.editor.canvas"]  = 20.0f,
         };
@@ -91,12 +94,15 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     // the gizmo actor store lives here until the canvas-host bridge lands.
     private readonly Dictionary<string, object> _canvasGizmos = new()
     {
-        [RunnerGizmo.GizmoId] = new RunnerGizmo(),
+        [RunnerGizmo.Id] = new RunnerGizmo(),
         [QueueGizmo.GizmoId] = new QueueGizmo(),
     };
 
     // --- Node rename dialog binding -----------------------------------------
     private (INodeGraph Model, string NodeId, string CurrentTitle)? _pendingNodeRename;
+    private NodesWindowLayoutState _layoutState = new();
+    private TraceSpanFactory? _windowSpans;
+    private GizmoContext? _pendingGizmoCtx;
 
     /// <summary>
     /// Gallery drag-to-load callback -- wired by OomfiApp to load a workflow
@@ -302,15 +308,17 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     {
         if (!_canvasGizmos.TryGetValue(gizmoId, out var gizmo))
         {
-            // TODO[integration]: python node_editor_window.py:420-436 reads
-            // CanvasWindow.gizmo_mgr._gizmos. The node_tools gizmo does not
-            // exist in the C# host store yet, so unresolved ids stay false.
             return false;
         }
         var bind = gizmo.GetType().GetMethod("Bind");
         if (bind is null) return false;
         bind.Invoke(gizmo, args);
         return true;
+    }
+
+    public object? CanvasGizmo(string gizmoId)
+    {
+        return _canvasGizmos.TryGetValue(gizmoId, out var gizmo) ? gizmo : null;
     }
 
     /// <summary>
@@ -320,38 +328,131 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     /// </summary>
     public CanvasChromeRouting GetCanvasChromeRouting()
     {
-        // TODO[integration]: OomfiApp.DecodeLayoutWindowConfig bridge; for now
-        // return the defaults so the rewire-trace line has real enum values.
-        return new CanvasChromeRouting(TopToolbarMode.Floating, QueuePlacement.Card);
+        return new CanvasChromeRouting(_layoutState.TopToolbarMode, _layoutState.QueuePlacement);
+    }
+
+    public TopToolbarMode GetTopToolbarMode() => GetCanvasChromeRouting().TopToolbarMode;
+
+    public QueuePlacement GetQueuePlacement() => GetCanvasChromeRouting().QueuePlacement;
+
+    public bool UpdateCanvasChromeRouting(object? mode = null, object? queuePlacement = null)
+    {
+        var current = GetCanvasChromeRouting();
+        var newMode = mode is null
+            ? current.TopToolbarMode
+            : CanvasChromeRouting.CoerceTopToolbarMode(mode);
+        var newQueue = queuePlacement is null
+            ? current.QueuePlacement
+            : CanvasChromeRouting.CoerceQueuePlacement(queuePlacement);
+        if (newMode == TopToolbarMode.Off && newQueue == QueuePlacement.Toolbar)
+            newQueue = QueuePlacement.Card;
+
+        if (newMode == current.TopToolbarMode && newQueue == current.QueuePlacement)
+            return false;
+
+        _trace.TraceTransition(
+            "nodes.canvas_chrome",
+            from: $"{current.TopToolbarMode}/{current.QueuePlacement}",
+            to: $"{newMode}/{newQueue}");
+        _layoutState = _layoutState with
+        {
+            TopToolbarMode = newMode,
+            QueuePlacement = newQueue,
+        };
+        return true;
+    }
+
+    private string ToolsLayout() => CanvasChromeRouting.LegacyToolsLayout(GetTopToolbarMode());
+
+    public override JsonObject? CaptureLayoutState()
+    {
+        var sessions = CaptureTabStates();
+        var editorSessions = new JsonObject();
+        foreach (var (tabId, state) in sessions)
+            editorSessions[tabId] = JsonSerializer.SerializeToNode(state.ToDict());
+
+        return new JsonObject
+        {
+            ["show_palette"] = _showPalette,
+            ["top_toolbar_mode"] = CanvasChromeRouting.LegacyToolsLayout(_layoutState.TopToolbarMode) == "above"
+                ? "inline"
+                : CanvasChromeRouting.LegacyToolsLayout(_layoutState.TopToolbarMode),
+            ["queue_placement"] = _layoutState.QueuePlacement switch
+            {
+                QueuePlacement.Toolbar => "toolbar",
+                QueuePlacement.Card => "card",
+                QueuePlacement.Off => "off",
+                _ => "card",
+            },
+            ["tools_layout"] = ToolsLayout(),
+            ["editor_sessions"] = editorSessions,
+        };
+    }
+
+    public override void RestoreLayoutState(object? config)
+    {
+        var raw = config is JsonObject obj ? FromJsonObject(obj) : new Dictionary<string, object?>();
+        _layoutState = NodesWindowLayoutState.FromConfig(raw);
+        _showPalette = _layoutState.ShowPalette;
+        _layoutEditorSessions.Clear();
+        foreach (var (tabId, state) in _layoutState.EditorSessions)
+            _layoutEditorSessions[tabId] = state;
+        if (_widget is not null &&
+            !string.IsNullOrEmpty(_activeTabId) &&
+            _layoutEditorSessions.TryGetValue(_activeTabId, out var activeState))
+            _widget.RestoreState(activeState);
+        _trace.TraceEvent(
+            "nodes.layout.restore",
+            $"show_palette={_showPalette} tabs={_layoutEditorSessions.Count} " +
+            $"active_tab={_activeTabId} top_toolbar={_layoutState.TopToolbarMode} " +
+            $"queue={_layoutState.QueuePlacement}");
+    }
+
+    private static Dictionary<string, object?> FromJsonObject(JsonObject obj)
+    {
+        var result = new Dictionary<string, object?>();
+        foreach (var (key, value) in obj)
+            result[key] = value is null ? null : JsonSerializer.Deserialize<object>(value.ToJsonString());
+        return result;
     }
 
     // ── GUI ────────────────────────────────────────────────────────────────
 
     public override void GuiInside()
     {
-        // TODO[integration]: threshold-gated spans + per-call field payload
-        // (category:, thresholdMs:, (key, value)…) are on Python TraceSpan
-        // but not on the C# TraceLogger.TraceSpan v0 port. TraceSpanFactory
-        // owns the threshold path; wire these through it once a consumer
-        // is ready. For now the spans degrade to plain boundary markers.
+        _windowSpans = new TraceSpanFactory(_windowTrace, WindowEditorTraceThresholds);
         var routing = GetCanvasChromeRouting();
-        using (_windowTrace.TraceSpan("nodes.editor.window"))
+        using (WindowSpan(
+            "nodes.editor.window",
+            "nodes.editor",
+            ("palette_visible", _showPalette),
+            ("top_toolbar_mode", routing.TopToolbarMode),
+            ("queue_placement", routing.QueuePlacement)))
         {
             GuiSettingsButton();
             ImGui.SameLine();
             GuiCanvasTransformButton();
             if (routing.TopToolbarMode == TopToolbarMode.Inline)
             {
-                using (_windowTrace.TraceSpan("nodes.editor.toolbar"))
+                using (WindowSpan("nodes.editor.toolbar", "nodes.editor.toolbar"))
                     GuiTopToolbar();
             }
 
             var widget = EnsureActiveWidget("render");
+            if (widget is not null)
+            {
+                using (WindowSpan("nodes.editor.prefs", "nodes.editor.prefs"))
+                {
+                    // EditorPrefs/OmfiThemePrefs live in the prefs lane; this
+                    // named span keeps the trace vocabulary aligned with Python
+                    // while the preference projection remains owned elsewhere.
+                }
+            }
             if (_showPalette && widget is not null)
             {
                 var avail = ImGui.GetContentRegionAvail();
                 var paletteWidth = MathF.Min(PaletteWidth, avail.X * 0.4f);
-                using (_windowTrace.TraceSpan("nodes.editor.palette"))
+                using (WindowSpan("nodes.editor.palette", "nodes.editor.palette", ("width", paletteWidth)))
                 {
                     ImGui.BeginChild("palette", new Vec2(paletteWidth, avail.Y), ImGuiChildFlags.Borders);
                     GuiPalette();
@@ -359,15 +460,20 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
                 }
 
                 ImGui.SameLine();
-                using (_windowTrace.TraceSpan("nodes.editor.canvas"))
+                using (WindowSpan("nodes.editor.canvas", "nodes.editor.canvas"))
                     GuiEditorCanvas(widget, "editor");
             }
             else
             {
-                using (_windowTrace.TraceSpan("nodes.editor.canvas"))
+                using (WindowSpan("nodes.editor.canvas", "nodes.editor.canvas"))
                     GuiEditorCanvas(widget, "editor_full");
             }
         }
+    }
+
+    private TraceSpan WindowSpan(string evt, string category, params (string Key, object? Value)[] fields)
+    {
+        return _windowSpans?.Open(evt, category: category, fields: fields) ?? TraceSpan.Null;
     }
 
     // ── Palette category tree ──────────────────────────────────────────────
@@ -430,14 +536,14 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         {
             ImGui.TextDisabled("Top toolbar");
             var routing = GetCanvasChromeRouting();
-            ImGui.RadioButton("Inline in window", routing.TopToolbarMode == TopToolbarMode.Inline);
-            ImGui.RadioButton("Floating over canvas", routing.TopToolbarMode == TopToolbarMode.Floating);
-            ImGui.RadioButton("Hidden", routing.TopToolbarMode == TopToolbarMode.Off);
+            if (ImGui.RadioButton("Inline in window", routing.TopToolbarMode == TopToolbarMode.Inline))
+                UpdateCanvasChromeRouting(mode: TopToolbarMode.Inline);
+            if (ImGui.RadioButton("Floating over canvas", routing.TopToolbarMode == TopToolbarMode.Floating))
+                UpdateCanvasChromeRouting(mode: TopToolbarMode.Floating);
+            if (ImGui.RadioButton("Hidden", routing.TopToolbarMode == TopToolbarMode.Off))
+                UpdateCanvasChromeRouting(mode: TopToolbarMode.Off);
             ImGui.Separator();
             ImGui.TextDisabled($"Queue placement: {routing.QueuePlacement}");
-            // TODO[integration]: python node_editor_window.py:856 persists
-            // routing via app.update_layout_window_config; C# app bridge is
-            // not exposed yet, so this popup is read-only for now.
             ImGui.EndPopup();
         }
     }
@@ -457,12 +563,14 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         {
             widget.Gui();
             GuiGalleryDropTarget();
+            _pendingGizmoCtx = GizmoContext.BuildWindowGizmoContext(widget.Canvas.View, ImGui.GetContentRegionAvail());
         }
         else
         {
             var avail = ImGui.GetContentRegionAvail();
             ImGui.Dummy(new Vec2(MathF.Max(1.0f, avail.X), MathF.Max(1.0f, avail.Y)));
             DrawEditorOverlay("No workflow loaded", "Connect to ComfyUI or open a workflow to start editing.");
+            _pendingGizmoCtx = null;
         }
         ImGui.EndChild();
     }
@@ -495,9 +603,25 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         ImGui.SetCursorPos(new Vec2(0.0f, 0.0f));
         ImGui.SetNextItemAllowOverlap();
         ImGui.InvisibleButton("##gallery_drop", ImGui.GetWindowSize());
-        // TODO[integration]: python node_editor_window.py:962 consumes the
-        // GALLERY_PNG drag payload. The C# DnD payload bridge is not exposed
-        // in ImGui.NET app code yet, so OnGalleryDrop remains wired but idle.
+        if (!ImGui.BeginDragDropTarget()) return;
+        try
+        {
+            var dragId = AcceptIntPayload("GALLERY_PNG");
+            if (dragId is not null) OnGalleryDrop?.Invoke(dragId.Value);
+        }
+        finally
+        {
+            ImGui.EndDragDropTarget();
+        }
+    }
+
+    private static int? AcceptIntPayload(string type)
+    {
+        var payload = ImGui.AcceptDragDropPayload(type, ImGuiDragDropFlags.None);
+        if (payload.DataSize < sizeof(int) || payload.Data == IntPtr.Zero) return null;
+        var buffer = new byte[Math.Min(payload.DataSize, sizeof(int))];
+        Marshal.Copy(payload.Data, buffer, 0, buffer.Length);
+        return BitConverter.ToInt32(buffer, 0);
     }
 
     private void GuiPalette()
@@ -646,6 +770,40 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         EnsureActiveWidget("window_open");
     }
 
+    public override void GuiAfterWindow()
+    {
+        var ctx = _pendingGizmoCtx;
+        _pendingGizmoCtx = null;
+        if (ctx is null) return;
+
+        var routing = GetCanvasChromeRouting();
+        if (routing.TopToolbarMode == TopToolbarMode.Floating &&
+            _canvasGizmos.TryGetValue(RunnerGizmo.Id, out var runnerObj) &&
+            runnerObj is RunnerGizmo runner)
+        {
+            var size = runner.Measure(ctx);
+            if (size is not null)
+                runner.Draw(ctx.WithBounds(
+                    ctx.Left,
+                    ctx.Right,
+                    ctx.Top,
+                    ctx.Top + MathF.Max(1.0f, size.Height)));
+        }
+
+        if (routing.QueuePlacement == QueuePlacement.Card &&
+            _canvasGizmos.TryGetValue(QueueGizmo.GizmoId, out var queueObj) &&
+            queueObj is QueueGizmo queue)
+        {
+            var size = queue.Measure(ctx);
+            if (size is not null)
+                queue.Draw(ctx.WithBounds(
+                    ctx.Right - MathF.Max(1.0f, size.Width),
+                    ctx.Right,
+                    ctx.Bottom - MathF.Max(1.0f, size.Height),
+                    ctx.Bottom));
+        }
+    }
+
     /// <summary>Explicit teardown -- call on app exit.</summary>
     public void Destroy()
     {
@@ -663,4 +821,128 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
 /// </summary>
 public sealed record NodesWindowLayoutState(
     bool ShowPalette = true,
-    IReadOnlyDictionary<string, EditorSessionState>? EditorSessions = null);
+    IReadOnlyDictionary<string, EditorSessionState>? EditorSessions = null,
+    TopToolbarMode TopToolbarMode = TopToolbarMode.Floating,
+    QueuePlacement QueuePlacement = QueuePlacement.Card)
+{
+    public static NodesWindowLayoutState FromConfig(IReadOnlyDictionary<string, object?> raw)
+    {
+        var showPalette = ReadBool(raw, "show_palette", true);
+        var routing = CanvasChromeRouting.FromLayoutConfig(raw);
+        var sessions = new Dictionary<string, EditorSessionState>();
+        var rawSessions = raw.TryGetValue("editor_sessions", out var value) ? value : null;
+        foreach (var (tabId, payload) in ReadSessionPayloads(rawSessions))
+            sessions[tabId] = EditorSessionFromPayload(payload);
+        return new NodesWindowLayoutState(
+            showPalette,
+            sessions,
+            routing.TopToolbarMode,
+            routing.QueuePlacement);
+    }
+
+    private static bool ReadBool(IReadOnlyDictionary<string, object?> raw, string key, bool fallback)
+    {
+        if (!raw.TryGetValue(key, out var value) || value is null) return fallback;
+        if (value is bool b) return b;
+        if (value is JsonElement { ValueKind: JsonValueKind.True }) return true;
+        if (value is JsonElement { ValueKind: JsonValueKind.False }) return false;
+        return bool.TryParse(value.ToString(), out var parsed) ? parsed : fallback;
+    }
+
+    private static IEnumerable<(string TabId, object? Payload)> ReadSessionPayloads(object? raw)
+    {
+        if (raw is null) yield break;
+        if (raw is IReadOnlyDictionary<string, object?> dict)
+        {
+            foreach (var (key, value) in dict) yield return (key, value);
+            yield break;
+        }
+        if (raw is JsonElement { ValueKind: JsonValueKind.Object } obj)
+        {
+            foreach (var property in obj.EnumerateObject())
+                yield return (property.Name, property.Value);
+        }
+    }
+
+    private static EditorSessionState EditorSessionFromPayload(object? payload)
+    {
+        var dict = new Dictionary<string, object>();
+        if (payload is IReadOnlyDictionary<string, object?> rawDict)
+        {
+            foreach (var (key, value) in rawDict)
+                if (value is not null) dict[key] = value;
+            return EditorSessionState.FromDict(CoerceSessionDict(dict));
+        }
+        if (payload is JsonElement { ValueKind: JsonValueKind.Object } obj)
+        {
+            foreach (var property in obj.EnumerateObject())
+                dict[property.Name] = property.Value;
+            return EditorSessionState.FromDict(CoerceSessionDict(dict));
+        }
+        return new EditorSessionState();
+    }
+
+    private static IReadOnlyDictionary<string, object> CoerceSessionDict(IReadOnlyDictionary<string, object> raw)
+    {
+        var result = new Dictionary<string, object>();
+        foreach (var (key, value) in raw)
+        {
+            result[key] = key switch
+            {
+                "pan" => ReadFloatList(value),
+                "zoom" => ReadFloat(value, 1.0f),
+                "selected_nodes" => ReadStringList(value),
+                "selected_edges" => ReadStringList(value),
+                _ => value,
+            };
+        }
+        return result;
+    }
+
+    private static IReadOnlyList<float> ReadFloatList(object value)
+    {
+        if (value is IReadOnlyList<float> floats) return floats;
+        var result = new List<float>();
+        if (value is JsonElement { ValueKind: JsonValueKind.Array } array)
+        {
+            foreach (var item in array.EnumerateArray())
+                if (item.TryGetSingle(out var f)) result.Add(f);
+            return result;
+        }
+        if (value is IEnumerable<object?> objects)
+        {
+            foreach (var item in objects)
+                result.Add(ReadFloat(item, 0.0f));
+        }
+        return result;
+    }
+
+    private static float ReadFloat(object? value, float fallback)
+    {
+        if (value is float f) return f;
+        if (value is double d) return (float)d;
+        if (value is int i) return i;
+        if (value is long l) return l;
+        if (value is JsonElement e && e.TryGetSingle(out var jf)) return jf;
+        return float.TryParse(value?.ToString(), out var parsed) ? parsed : fallback;
+    }
+
+    private static IReadOnlyList<string> ReadStringList(object value)
+    {
+        if (value is IReadOnlyList<string> strings) return strings;
+        var result = new List<string>();
+        if (value is JsonElement { ValueKind: JsonValueKind.Array } array)
+        {
+            foreach (var item in array.EnumerateArray())
+            {
+                var text = item.ValueKind == JsonValueKind.String ? item.GetString() : item.ToString();
+                if (!string.IsNullOrEmpty(text)) result.Add(text);
+            }
+            return result;
+        }
+        if (value is IEnumerable<object?> objects)
+            foreach (var item in objects)
+                if (!string.IsNullOrEmpty(item?.ToString())) result.Add(item.ToString()!);
+        return result;
+    }
+}
