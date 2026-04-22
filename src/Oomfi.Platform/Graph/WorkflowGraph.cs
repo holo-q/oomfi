@@ -1,5 +1,6 @@
 using Vibekit.Core.Util;
 using Vibekit.Nodes.Ops;
+using System.Text.Json.Nodes;
 
 namespace Oomfi.Platform;
 
@@ -30,13 +31,14 @@ namespace Oomfi.Platform;
 ///
 /// Direct port of Python <c>oomfi.graph.workflow_graph.WorkflowGraph</c>.
 /// </summary>
-public sealed class WorkflowGraph : NodeGraphBase
+public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.workflow_graph");
 
     private readonly NodeRegistry                    _registry;
     private readonly Dictionary<string, NodeTypeDef> _typeCache     = new();
     private readonly Dictionary<string, NodeTypeDef> _fallbackTypes = new();
+    private readonly Dictionary<string, Dictionary<string, ComfyValue>> _nodeParams = new();
 
     public WorkflowGraph(NodeRegistry registry)
     {
@@ -56,13 +58,16 @@ public sealed class WorkflowGraph : NodeGraphBase
     /// Mirrors the classmethod <c>WorkflowGraph.Load</c> in Python —
     /// preserved as a PascalCase method to carry the original name forward.
     /// </summary>
-    public static WorkflowGraph Load(IReadOnlyDictionary<string, object?> data, NodeRegistry registry)
+    public static WorkflowGraph Load(ComfyPromptDocument document, NodeRegistry registry)
     {
         var wf = new WorkflowGraph(registry);
-        var (prompt, positions, sizes, fallbacks) = WorkflowIO.PrepareLoad(data, registry);
-        wf.LoadApiFormat(prompt, positions, sizes, fallbacks);
+        var fallbacks = WorkflowIO.SynthesizeApiFallbackTypes(registry, document);
+        wf.LoadApiFormat(document, fallbackTypes: fallbacks);
         return wf;
     }
+
+    public static WorkflowGraph Load(IReadOnlyDictionary<string, object?> data, NodeRegistry registry) =>
+        WorkflowIO.LoadWorkflowData(data, registry);
 
     private string DefaultNodeTitle(string typeId)
     {
@@ -244,24 +249,25 @@ public sealed class WorkflowGraph : NodeGraphBase
         nextId += 1;
 
         // Build default inputs from the node def
-        var parameters = new Dictionary<string, object?>();
+        var comfyParameters = new Dictionary<string, ComfyValue>(StringComparer.Ordinal);
         foreach (var inp in cdef.Inputs)
         {
             var dflt = NodeInputDefs.GetResolvedInputDefault(inp);
             if (dflt is not null)
-                parameters[inp.Name] = dflt;
+                comfyParameters[inp.Name] = ToComfyValue(dflt);
         }
-        ComboHelpers.NormalizeInputs(parameters, cdef.Inputs);
+        ComboHelpers.NormalizeInputs(comfyParameters, cdef.Inputs);
 
         var title = !string.IsNullOrEmpty(cdef.DisplayName) ? cdef.DisplayName : typeId;
         var tdef  = TypeConversion.ConvertComfyToTypeDef(cdef);
         var bodySize = NodeSizing.CalcNodeBodySize(tdef, title);
+        _nodeParams[nid] = comfyParameters;
 
         var node = new GraphNode(
             id: nid,
             typeId: typeId,
             position: position,
-            @params: parameters,
+            @params: ToGraphParams(comfyParameters),
             size: new Size2(bodySize.X, bodySize.Y),
             title: title,
             flags: new NodeFlags());
@@ -280,66 +286,76 @@ public sealed class WorkflowGraph : NodeGraphBase
     /// Links are re-inlined as <c>[src_node_id, output_index]</c> tuples.
     /// This is the cold path — only called for execution and save.
     /// </summary>
-    public Dictionary<string, object?> ToApiFormat()
+    public ComfyPromptDocument ToPromptDocument()
     {
-        var prompt = new Dictionary<string, object?>();
+        var nodes = new Dictionary<string, ComfyPromptNode>(StringComparer.Ordinal);
         foreach (var (nid, node) in graphNodes)
         {
-            var inputs = new Dictionary<string, object?>(node.@params);
+            var inputs = GetComfyParams(nid);
             foreach (var edge in edges.Values)
             {
                 if (edge.dstNode == nid)
                 {
                     var srcIdx = OutputPinIndex(edge.srcNode, edge.srcPin);
                     if (srcIdx is int idx)
-                    {
-                        // [src_node_id, output_index] — a JSON array of two elements.
-                        inputs[edge.dstPin] = new object?[] { edge.srcNode, idx };
-                    }
+                        inputs[edge.dstPin] = new ComfyValue.Link(edge.srcNode, idx);
                 }
             }
             var cdef = _registry.Get(node.typeId);
             if (cdef is not null)
                 ComboHelpers.NormalizeInputs(inputs, cdef.Inputs);
 
-            var entry = new Dictionary<string, object?>
-            {
-                ["class_type"] = node.typeId,
-                ["inputs"]     = inputs,
-            };
-            if (!string.IsNullOrEmpty(node.title))
-                entry["_meta"] = new Dictionary<string, object?> { ["title"] = node.title };
-
             // GraphNode.Flags is the Vibekit NodeFlags; project to the
             // sparse-bool shape the comfy JSON expects via the Nodes helper.
-            var flagsDict = node.flags is null
-                ? new Dictionary<string, object?>()
-                : OpsHelpers.FlagsToSparseBools(node.flags)
-                    .ToDictionary(kv => kv.Key, kv => (object?)kv.Value);
-            if (flagsDict.Count > 0) entry["flags"] = flagsDict;
+            JsonObject? flags = null;
+            if (node.flags is not null)
+            {
+                var flagsDict = OpsHelpers.FlagsToSparseBools(node.flags);
+                if (flagsDict.Count > 0)
+                {
+                    flags = new JsonObject();
+                    foreach (var (key, value) in flagsDict)
+                        flags[key] = value;
+                }
+            }
 
-            prompt[nid] = entry;
+            nodes[nid] = new ComfyPromptNode(
+                node.typeId,
+                inputs,
+                string.IsNullOrEmpty(node.title) ? null : node.title,
+                flags);
         }
-        return prompt;
+        return new ComfyPromptDocument(nodes);
+    }
+
+    public JsonObject ToApiJson() => ToPromptDocument().ToJson();
+
+    public Dictionary<string, object?> ToApiFormat()
+    {
+        var json = ToApiJson();
+        return JsonHelpers.JsonObjectToLegacyDictionary(json);
     }
 
     /// <summary>Restart-stable JSON payload with positions and sizes.</summary>
-    public Dictionary<string, object?> Serialize()
+    public JsonObject Serialize()
     {
-        var data = ToApiFormat();
-        var posData = new Dictionary<string, object?>();
-        var szData  = new Dictionary<string, object?>();
+        var data = ToApiJson();
+        var posData = new JsonObject();
+        var szData  = new JsonObject();
         foreach (var (nid, node) in graphNodes)
         {
-            posData[nid] = new[] { node.position.X, node.position.Y };
+            posData[nid] = new JsonArray(node.position.X, node.position.Y);
             // GraphNode.Size is Vec2? (pixels); serialize as [w, h] pair.
             if (node.size is { } sz)
-                szData[nid] = new[] { sz.X, sz.Y };
+                szData[nid] = new JsonArray(sz.X, sz.Y);
         }
         data["_positions"] = posData;
         if (szData.Count > 0) data["_sizes"] = szData;
         return data;
     }
+
+    public Dictionary<string, object?> SerializeLegacy() =>
+        JsonHelpers.JsonObjectToLegacyDictionary(Serialize());
 
     public HashSet<string> GetMissingNodeTypes()
     {
@@ -362,31 +378,68 @@ public sealed class WorkflowGraph : NodeGraphBase
     /// explicit sizing.
     /// </summary>
     public void LoadApiFormat(
+        ComfyPromptDocument document,
+        IReadOnlyDictionary<string, (float X, float Y)>? positions = null,
+        IReadOnlyDictionary<string, (float W, float H)>? sizes = null,
+        IReadOnlyDictionary<string, NodeTypeDef>? fallbackTypes = null)
+    {
+        LoadApiFormat(document.Nodes, positions, sizes, fallbackTypes);
+    }
+
+    public void LoadApiFormat(
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, object?>> prompt,
+        IReadOnlyDictionary<string, (float X, float Y)>? positions = null,
+        IReadOnlyDictionary<string, (float W, float H)>? sizes = null,
+        IReadOnlyDictionary<string, NodeTypeDef>? fallbackTypes = null)
+    {
+        var nodes = new Dictionary<string, ComfyPromptNode>(StringComparer.Ordinal);
+        foreach (var (nid, ndata) in prompt)
+        {
+            var inputs = new Dictionary<string, ComfyValue>(StringComparer.Ordinal);
+            if (ndata.TryGetValue("inputs", out var inp) && inp is IReadOnlyDictionary<string, object?> rawInputs)
+                foreach (var (key, val) in rawInputs)
+                    inputs[key] = ToComfyValue(val);
+
+            string? title = null;
+            if (ndata.TryGetValue("_meta", out var metaVal) &&
+                metaVal is IReadOnlyDictionary<string, object?> meta &&
+                meta.TryGetValue("title", out var t))
+            {
+                title = t?.ToString();
+            }
+
+            JsonObject? flags = null;
+            if (ndata.TryGetValue("flags", out var rawFlags))
+                flags = JsonHelpers.LegacyObjectToJsonNode(rawFlags) as JsonObject;
+
+            var typeId = ndata.TryGetValue("class_type", out var ct) ? ct?.ToString() ?? "" : "";
+            nodes[nid] = new ComfyPromptNode(typeId, inputs, title, flags);
+        }
+
+        LoadApiFormat(new ComfyPromptDocument(nodes), positions, sizes, fallbackTypes);
+    }
+
+    private void LoadApiFormat(
+        IReadOnlyDictionary<string, ComfyPromptNode> prompt,
         IReadOnlyDictionary<string, (float X, float Y)>? positions = null,
         IReadOnlyDictionary<string, (float W, float H)>? sizes = null,
         IReadOnlyDictionary<string, NodeTypeDef>? fallbackTypes = null)
     {
         graphNodes.Clear();
         edges.Clear();
+        _nodeParams.Clear();
         nextId = 1;
 
         foreach (var (nid, ndata) in prompt)
         {
-            var parameters = new Dictionary<string, object?>();
-            var rawInputs = ndata.TryGetValue("inputs", out var inp) && inp is IReadOnlyDictionary<string, object?> ri
-                ? ri
-                : new Dictionary<string, object?>();
-            foreach (var (key, val) in rawInputs)
+            var parameters = new Dictionary<string, ComfyValue>(StringComparer.Ordinal);
+            foreach (var (key, val) in ndata.Inputs)
             {
-                if (IsLinkValue(val))
+                if (val is ComfyValue.Link link)
                 {
-                    var arr = (IReadOnlyList<object?>)val!;
-                    var srcId  = arr[0]!.ToString()!;
-                    var srcIdx = Convert.ToInt32(arr[1]);
-                    var srcPin = OutputPinName(srcId, srcIdx);
+                    var srcPin = OutputPinName(link.SourceNodeId, link.OutputIndex);
                     var eid    = $"e_{nid}_{key}";
-                    edges[eid] = new GraphEdge(eid, srcId, srcPin, nid, key);
+                    edges[eid] = new GraphEdge(eid, link.SourceNodeId, srcPin, nid, key);
                 }
                 else
                 {
@@ -400,24 +453,18 @@ public sealed class WorkflowGraph : NodeGraphBase
                 ? new Size2(s.W, s.H)
                 : null;
 
-            var title = "";
-            if (ndata.TryGetValue("_meta", out var metaVal) &&
-                metaVal is IReadOnlyDictionary<string, object?> meta &&
-                meta.TryGetValue("title", out var t))
-            {
-                title = t?.ToString() ?? "";
-            }
+            var title = ndata.Title ?? "";
 
-            var flags = ndata.TryGetValue("flags", out var rawFlags)
-                ? NodeFlags.Coerce(rawFlags)
+            var flags = ndata.Flags is not null
+                ? NodeFlags.Coerce(JsonHelpers.JsonNodeToLegacyObject(ndata.Flags))
                 : new NodeFlags();
 
-            var typeId2 = ndata.TryGetValue("class_type", out var ct) ? ct?.ToString() ?? "" : "";
+            _nodeParams[nid] = parameters;
             graphNodes[nid] = new GraphNode(
                 id: nid,
-                typeId: typeId2,
+                typeId: ndata.ClassType,
                 position: new Vec2(pos.X, pos.Y),
-                @params: parameters,
+                @params: ToGraphParams(parameters),
                 size: sz,
                 title: title,
                 flags: flags);
@@ -513,6 +560,7 @@ public sealed class WorkflowGraph : NodeGraphBase
     /// </summary>
     public static bool IsLinkValue(object? val)
     {
+        if (val is ComfyValue.Link) return true;
         if (val is not IReadOnlyList<object?> list || list.Count != 2) return false;
         var a = list[0];
         var b = list[1];
@@ -521,6 +569,62 @@ public sealed class WorkflowGraph : NodeGraphBase
                     (b is JsonElement je && je.ValueKind == JsonValueKind.Number);
         return isStr && isInt;
     }
+
+    public ComfyValue? GetComfyNodeParam(string nodeId, string key)
+    {
+        var parameters = GetComfyParams(nodeId);
+        return parameters.TryGetValue(key, out var value) ? value : null;
+    }
+
+    public void SetNodeParam(string nodeId, string key, ComfyValue? value)
+    {
+        if (!graphNodes.TryGetValue(nodeId, out var node)) return;
+        var comfyValue = value ?? new ComfyValue.Null();
+        var parameters = GetComfyParams(nodeId);
+        parameters[key] = comfyValue;
+        node.@params[key] = ToGraphParam(comfyValue);
+        version++;
+    }
+
+    ComfyValue? INodeParamHost.GetNodeParam(string nodeId, string key) =>
+        GetComfyNodeParam(nodeId, key);
+
+    public override void SetNodeParam(string nodeId, string key, object? value) =>
+        SetNodeParam(nodeId, key, ToComfyValue(value));
+
+    private Dictionary<string, ComfyValue> GetComfyParams(string nodeId)
+    {
+        if (_nodeParams.TryGetValue(nodeId, out var parameters))
+            return parameters;
+
+        parameters = new Dictionary<string, ComfyValue>(StringComparer.Ordinal);
+        if (graphNodes.TryGetValue(nodeId, out var node))
+        {
+            foreach (var (key, value) in node.@params)
+                parameters[key] = ToComfyValue(value);
+        }
+        _nodeParams[nodeId] = parameters;
+        return parameters;
+    }
+
+    // TODO[integration]: ψ9 should replace this GraphNode.@params bridge with
+    // Vibekit.Nodes.NodeValue so Oomfi no longer projects ComfyValue through
+    // JSON-shaped object values for the editor boundary.
+    private static Dictionary<string, object?> ToGraphParams(IReadOnlyDictionary<string, ComfyValue> parameters)
+    {
+        var result = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var (key, value) in parameters)
+            result[key] = ToGraphParam(value);
+        return result;
+    }
+
+    private static object? ToGraphParam(ComfyValue value) =>
+        JsonHelpers.JsonNodeToLegacyObject(value.ToJson());
+
+    internal static ComfyValue ToComfyValue(object? value) =>
+        value is ComfyValue comfyValue
+            ? comfyValue
+            : ComfyValue.FromJson(JsonHelpers.LegacyObjectToJsonNode(value));
 
     internal static (int, string) NodeIdSortKey(string nodeId)
     {

@@ -25,21 +25,23 @@ public static class ComboHelpers
 {
     /// <summary>Populate defaults for the currently active dynamic-combo branch.</summary>
     public static void SeedDefaults(
-        Dictionary<string, object?> inputs,
+        Dictionary<string, ComfyValue> inputs,
         ImmutableArray<DynamicComboOptionDef> options,
-        object? selected)
+        ComfyValue selected)
     {
-        var option = NodeInputDefs.GetDynamicComboOption(options, selected);
+        var option = NodeInputDefs.GetDynamicComboOption(options, JsonHelpers.JsonNodeToLegacyObject(selected.ToJson()));
         if (option is null) return;
         foreach (var child in option.Inputs)
         {
             var dflt = NodeInputDefs.GetResolvedInputDefault(child);
             if (dflt is not null && !inputs.ContainsKey(child.Name))
-                inputs[child.Name] = dflt;
+                inputs[child.Name] = WorkflowGraph.ToComfyValue(dflt);
             var nested = child.DynamicComboOptions;
             if (!nested.IsDefaultOrEmpty)
             {
-                var nestedSelected = inputs.TryGetValue(child.Name, out var v) ? v : dflt;
+                var nestedSelected = inputs.TryGetValue(child.Name, out var v)
+                    ? v
+                    : WorkflowGraph.ToComfyValue(dflt);
                 SeedDefaults(inputs, nested, nestedSelected);
             }
         }
@@ -47,11 +49,11 @@ public static class ComboHelpers
 
     /// <summary>Drop params that belong only to inactive dynamic-combo branches.</summary>
     public static void PruneInactive(
-        Dictionary<string, object?> inputs,
+        Dictionary<string, ComfyValue> inputs,
         ImmutableArray<DynamicComboOptionDef> options,
-        object? selected)
+        ComfyValue selected)
     {
-        var option = NodeInputDefs.GetDynamicComboOption(options, selected);
+        var option = NodeInputDefs.GetDynamicComboOption(options, JsonHelpers.JsonNodeToLegacyObject(selected.ToJson()));
         if (option is null) return;
 
         var activeNames = new HashSet<string>(StringComparer.Ordinal);
@@ -63,7 +65,7 @@ public static class ComboHelpers
             {
                 var nestedSelected = inputs.TryGetValue(child.Name, out var v)
                     ? v
-                    : NodeInputDefs.GetResolvedInputDefault(child);
+                    : WorkflowGraph.ToComfyValue(NodeInputDefs.GetResolvedInputDefault(child));
                 PruneInactive(inputs, nested, nestedSelected);
             }
         }
@@ -80,7 +82,7 @@ public static class ComboHelpers
 
     /// <summary>Resolve selected dynamic-combo branches into stable prompt inputs.</summary>
     public static void NormalizeInputs(
-        Dictionary<string, object?> inputs,
+        Dictionary<string, ComfyValue> inputs,
         IReadOnlyList<NodeInputDef> nodeInputs)
     {
         foreach (var inp in nodeInputs)
@@ -90,8 +92,7 @@ public static class ComboHelpers
 
             var selected = inputs.TryGetValue(inp.Name, out var v)
                 ? v
-                : NodeInputDefs.GetResolvedInputDefault(inp);
-            if (selected is null) continue;
+                : WorkflowGraph.ToComfyValue(NodeInputDefs.GetResolvedInputDefault(inp));
 
             inputs[inp.Name] = selected;
             SeedDefaults(inputs, dyn, selected);

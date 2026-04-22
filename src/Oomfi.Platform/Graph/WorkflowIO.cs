@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
+using System.Text.Json.Nodes;
 using SixLabors.ImageSharp;
 
 using Vibekit.Core.Util;
@@ -58,20 +59,40 @@ public static class WorkflowIO
         }
 
         using var stream = File.OpenRead(path);
-        using var doc = JsonDocument.Parse(stream);
-        var data = JsonHelpers.ElementToObject(doc.RootElement);
-
-        if (data is not IReadOnlyDictionary<string, object?> map)
+        var data = JsonNode.Parse(stream) as JsonObject;
+        if (data is null)
             return new WorkflowGraph(registry);
 
-        return LoadWorkflowData(map, registry);
+        return LoadWorkflowData(data, registry);
+    }
+
+    public static ComfyPromptDocument LoadWorkflowDocument(JsonObject data) =>
+        ComfyPromptDocument.FromJson(IsWebFormat(data) ? ConvertWebFormatToDocument(data, null) : data);
+
+    public static ComfyPromptDocument LoadWorkflowDocument(IReadOnlyDictionary<string, object?> data)
+    {
+        var obj = JsonHelpers.LegacyObjectToJsonNode(data) as JsonObject ?? new JsonObject();
+        return LoadWorkflowDocument(obj);
     }
 
     /// <summary>Hydrate a workflow from already-parsed ComfyUI payload data.</summary>
     public static WorkflowGraph LoadWorkflowData(
+        JsonObject data,
+        NodeRegistry registry)
+    {
+        var wf = new WorkflowGraph(registry);
+        var (document, positions, sizes, fallbacks) = PrepareLoad(data, registry);
+        wf.LoadApiFormat(document, positions, sizes, fallbacks);
+        return wf;
+    }
+
+    public static WorkflowGraph LoadWorkflowData(
         IReadOnlyDictionary<string, object?> data,
-        NodeRegistry registry) =>
-        WorkflowGraph.Load(data, registry);
+        NodeRegistry registry)
+    {
+        var obj = JsonHelpers.LegacyObjectToJsonNode(data) as JsonObject ?? new JsonObject();
+        return LoadWorkflowData(obj, registry);
+    }
 
     /// <summary>
     /// Format dispatch + fallback synthesis without constructing a graph.
@@ -82,118 +103,25 @@ public static class WorkflowIO
     /// of format-awareness.
     /// </summary>
     public static (
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, object?>> Prompt,
+        ComfyPromptDocument Document,
         IReadOnlyDictionary<string, (float X, float Y)>? Positions,
         IReadOnlyDictionary<string, (float W, float H)>? Sizes,
         IReadOnlyDictionary<string, NodeTypeDef> Fallbacks
-    ) PrepareLoad(IReadOnlyDictionary<string, object?> data, NodeRegistry registry)
+    ) PrepareLoad(JsonObject data, NodeRegistry registry)
     {
-        // Use a scratch graph to leverage existing parsing + synthesis logic.
-        // Only the side-effect artifacts are harvested; the scratch graph is
-        // discarded immediately.
-        var scratch = new WorkflowGraph(registry);
-        var isWeb = data.ContainsKey("nodes") && data.ContainsKey("links");
+        if (IsWebFormat(data))
+            return LoadWebFormat(data, registry);
 
-        if (isWeb)
-            LoadWebFormat(scratch, data);
-        else
-            LoadApiFormat(scratch, data);
-
-        Dictionary<string, (float, float)>? positions = null;
-        Dictionary<string, (float, float)>? sizes = null;
-
-        var nodes = scratch.GetNodes();
-        if (nodes.Count > 0)
-        {
-            var posDict = new Dictionary<string, (float, float)>();
-            var szDict  = new Dictionary<string, (float, float)>();
-            foreach (var node in nodes)
-            {
-                posDict[node.id] = (node.position.X, node.position.Y);
-                // GraphNode.Size is Vec2? in pixel dims.
-                if (node.size is { } sz)
-                    szDict[node.id] = (sz.X, sz.Y);
-            }
-            positions = posDict.Count > 0 ? posDict : null;
-            sizes     = szDict.Count > 0 ? szDict : null;
-        }
-
-        var fallbacks = new Dictionary<string, NodeTypeDef>(scratch.FallbackTypes);
-
-        var prompt = ToPromptDict(scratch.ToApiFormat());
-
-        return (prompt, positions, sizes, fallbacks);
+        var document = ComfyPromptDocument.FromJson(data);
+        var positions = ReadVec2Map(data["_positions"] as JsonObject);
+        var sizes = ReadVec2Map(data["_sizes"] as JsonObject);
+        var fallbacks = SynthesizeApiFallbackTypes(registry, document);
+        return (document, positions, sizes, fallbacks);
     }
 
     /// <summary>Return the restart-stable JSON payload used for file and session saves.</summary>
     public static Dictionary<string, object?> SerializeWorkflowData(WorkflowGraph wf) =>
-        wf.Serialize();
-
-    private static IReadOnlyDictionary<string, IReadOnlyDictionary<string, object?>> ToPromptDict(
-        Dictionary<string, object?> api)
-    {
-        var result = new Dictionary<string, IReadOnlyDictionary<string, object?>>();
-        foreach (var (k, v) in api)
-        {
-            if (v is IReadOnlyDictionary<string, object?> inner)
-                result[k] = inner;
-            else if (v is Dictionary<string, object?> innerMut)
-                result[k] = innerMut;
-        }
-        return result;
-    }
-
-    /// <summary>
-    /// Load the flat API prompt format into a <see cref="WorkflowGraph"/>.
-    ///
-    /// The entire dict is the prompt: <c>{node_id: {class_type, inputs}}</c>.
-    /// Positions/sizes may be embedded as <c>_positions</c>/<c>_sizes</c>
-    /// keys from our own save format (save_workflow round-trip).
-    /// </summary>
-    private static void LoadApiFormat(WorkflowGraph wf, IReadOnlyDictionary<string, object?> data)
-    {
-        // Filter out non-node keys (e.g., extra_data envelope metadata)
-        var prompt = new Dictionary<string, IReadOnlyDictionary<string, object?>>();
-        foreach (var (k, v) in data)
-        {
-            if (v is IReadOnlyDictionary<string, object?> inner && inner.ContainsKey("class_type"))
-                prompt[k] = inner;
-        }
-
-        // When the server does not provide schema for some node types, the
-        // API prompt still contains enough structure to render a useful
-        // fallback: input names, scalar widget values, and downstream
-        // output-index usage.
-        var fallbacks = SynthesizeApiFallbackTypes(wf.Registry, prompt);
-
-        IReadOnlyDictionary<string, (float, float)>? positions = null;
-        IReadOnlyDictionary<string, (float, float)>? sizes     = null;
-
-        if (data.TryGetValue("_positions", out var rawPos) &&
-            rawPos is IReadOnlyDictionary<string, object?> posMap)
-        {
-            var pd = new Dictionary<string, (float, float)>();
-            foreach (var (k, v) in posMap)
-            {
-                if (TryReadVec2(v, out var x, out var y))
-                    pd[k] = (x, y);
-            }
-            if (pd.Count > 0) positions = pd;
-        }
-        if (data.TryGetValue("_sizes", out var rawSz) &&
-            rawSz is IReadOnlyDictionary<string, object?> szMap)
-        {
-            var sd = new Dictionary<string, (float, float)>();
-            foreach (var (k, v) in szMap)
-            {
-                if (TryReadVec2(v, out var x, out var y))
-                    sd[k] = (x, y);
-            }
-            if (sd.Count > 0) sizes = sd;
-        }
-
-        wf.LoadApiFormat(prompt, positions, sizes, fallbacks.Count > 0 ? fallbacks : null);
-    }
+        wf.SerializeLegacy();
 
     /// <summary>
     /// Load the web/frontend format into a <see cref="WorkflowGraph"/>.
@@ -202,99 +130,92 @@ public static class WorkflowIO
     /// values, and link arrays. We convert it to the internal API-like
     /// representation.
     /// </summary>
-    private static void LoadWebFormat(WorkflowGraph wf, IReadOnlyDictionary<string, object?> data)
+    private static (
+        ComfyPromptDocument Document,
+        IReadOnlyDictionary<string, (float X, float Y)>? Positions,
+        IReadOnlyDictionary<string, (float W, float H)>? Sizes,
+        IReadOnlyDictionary<string, NodeTypeDef> Fallbacks
+    ) LoadWebFormat(JsonObject data, NodeRegistry registry)
     {
-        var nodesList = (data.GetValueOrDefault("nodes") as IReadOnlyList<object?>) ?? new List<object?>();
-        var linksList = (data.GetValueOrDefault("links") as IReadOnlyList<object?>) ?? new List<object?>();
+        var nodesList = data["nodes"] as JsonArray ?? [];
+        var linksList = data["links"] as JsonArray ?? [];
 
         // Build a link lookup: link_id -> (src_node_id, src_slot_index)
         // Web format links: [link_id, src_node_id, src_slot, dst_node_id, dst_slot, type]
         var linkMap = new Dictionary<int, (string SrcId, int SrcSlot)>();
         foreach (var linkObj in linksList)
         {
-            if (linkObj is IReadOnlyList<object?> link && link.Count >= 5)
+            if (linkObj is JsonArray link && link.Count >= 5)
             {
-                var lid      = Convert.ToInt32(link[0]);
-                var srcNid   = link[1]?.ToString() ?? "";
-                var srcSlot  = Convert.ToInt32(link[2]);
-                linkMap[lid] = (srcNid, srcSlot);
+                if (TryReadInt(link[0], out var lid) && TryReadInt(link[2], out var srcSlot))
+                    linkMap[lid] = (ReadString(link[1]), srcSlot);
             }
         }
 
-        var prompt    = new Dictionary<string, IReadOnlyDictionary<string, object?>>();
+        var prompt    = new Dictionary<string, ComfyPromptNode>(StringComparer.Ordinal);
         var positions = new Dictionary<string, (float, float)>();
         var sizes     = new Dictionary<string, (float, float)>();
 
         foreach (var nodeObj in nodesList)
         {
-            if (nodeObj is not IReadOnlyDictionary<string, object?> node) continue;
-            var nid = node.GetValueOrDefault("id")?.ToString() ?? "";
-            var ct  = node.GetValueOrDefault("type")?.ToString() ?? "";
+            if (nodeObj is not JsonObject node) continue;
+            var nid = ReadString(node["id"]);
+            var ct  = ReadString(node["type"]);
 
-            var inputs = new Dictionary<string, object?>();
+            var inputs = new Dictionary<string, ComfyValue>(StringComparer.Ordinal);
 
-            var widgetValues = (node.GetValueOrDefault("widgets_values") as IReadOnlyList<object?>) ?? new List<object?>();
-            var nodeInputs   = (node.GetValueOrDefault("inputs")         as IReadOnlyList<object?>) ?? new List<object?>();
+            var widgetValues = ReadComfyArray(node["widgets_values"] as JsonArray);
+            var nodeInputs   = node["inputs"] as JsonArray ?? [];
 
             // Connected inputs: web format stores link_id on each input slot
             foreach (var inpObj in nodeInputs)
             {
-                if (inpObj is not IReadOnlyDictionary<string, object?> inp) continue;
-                var iname = inp.GetValueOrDefault("name")?.ToString() ?? "";
-                if (inp.TryGetValue("link", out var linkIdRaw) && linkIdRaw is not null)
+                if (inpObj is not JsonObject inp) continue;
+                var iname = ReadString(inp["name"]);
+                if (TryReadInt(inp["link"], out var linkId))
                 {
-                    var linkId = Convert.ToInt32(linkIdRaw);
                     if (linkMap.TryGetValue(linkId, out var hop))
-                        inputs[iname] = new object?[] { hop.SrcId, hop.SrcSlot };
+                        inputs[iname] = new ComfyValue.Link(hop.SrcId, hop.SrcSlot);
                 }
             }
 
             // Widget values: stored in order of non-connected inputs.
             if (widgetValues.Count > 0)
-                ApplyWidgetValues(inputs, widgetValues, nid, ct, wf.Registry);
+                ApplyWidgetValues(inputs, widgetValues, nid, ct, registry);
 
-            var entry = new Dictionary<string, object?>
-            {
-                ["class_type"] = ct,
-                ["inputs"]     = inputs,
-                ["_meta"]      = new Dictionary<string, object?>
-                {
-                    ["title"] = node.GetValueOrDefault("title")?.ToString() ?? ct,
-                },
-            };
-            if (node.GetValueOrDefault("flags") is IReadOnlyDictionary<string, object?> flagsMap && flagsMap.Count > 0)
-                entry["flags"] = new Dictionary<string, object?>(flagsMap);
-
-            prompt[nid] = entry;
+            var flags = node["flags"] is JsonObject flagsObj && flagsObj.Count > 0
+                ? (JsonObject)flagsObj.DeepClone()
+                : null;
+            prompt[nid] = new ComfyPromptNode(ct, inputs, ReadString(node["title"], ct), flags);
 
             // Position: web format uses [x, y] list or {x, y} dict
-            var pos = node.GetValueOrDefault("pos");
+            var pos = node["pos"];
             if (TryReadVec2(pos, out var px, out var py))
                 positions[nid] = (px, py);
-            else if (pos is IReadOnlyDictionary<string, object?> posDict)
+            else if (pos is JsonObject posDict)
             {
-                var x = JsonHelpers.ToFloat(posDict.GetValueOrDefault("x")) ?? 0f;
-                var y = JsonHelpers.ToFloat(posDict.GetValueOrDefault("y")) ?? 0f;
+                var x = JsonHelpers.ToFloat(posDict["x"]) ?? 0f;
+                var y = JsonHelpers.ToFloat(posDict["y"]) ?? 0f;
                 positions[nid] = (x, y);
             }
 
             // Size: web format stores as [w, h] array or {"0": w, "1": h} dict
-            var sz = node.GetValueOrDefault("size");
+            var sz = node["size"];
             if (TryReadVec2(sz, out var sw, out var sh))
                 sizes[nid] = (sw, sh);
-            else if (sz is IReadOnlyDictionary<string, object?> szDict)
+            else if (sz is JsonObject szDict)
             {
-                var w = JsonHelpers.ToFloat(szDict.GetValueOrDefault("0")) ?? 0f;
-                var h = JsonHelpers.ToFloat(szDict.GetValueOrDefault("1")) ?? 0f;
+                var w = JsonHelpers.ToFloat(szDict["0"]) ?? 0f;
+                var h = JsonHelpers.ToFloat(szDict["1"]) ?? 0f;
                 sizes[nid] = (w, h);
             }
         }
 
         // Synthesize fallback NodeTypeDefs from web format pin info.
-        var fallbacks = SynthesizeFallbackTypes(wf.Registry, nodesList);
+        var fallbacks = SynthesizeFallbackTypes(registry, nodesList);
 
-        wf.LoadApiFormat(
-            prompt,
+        return (
+            new ComfyPromptDocument(prompt),
             positions.Count > 0 ? positions : null,
             sizes.Count > 0 ? sizes : null,
             fallbacks.Count > 0 ? fallbacks : null);
@@ -328,8 +249,8 @@ public static class WorkflowIO
     /// </para>
     /// </summary>
     private static void ApplyWidgetValues(
-        Dictionary<string, object?> inputs,
-        IReadOnlyList<object?> widgetValues,
+        Dictionary<string, ComfyValue> inputs,
+        IReadOnlyList<ComfyValue> widgetValues,
         string nodeId,
         string classType,
         NodeRegistry registry)
@@ -369,6 +290,9 @@ public static class WorkflowIO
     /// </summary>
     private static bool WidgetValueMatchesInput(NodeInputDef inpDef, object? value)
     {
+        if (value is ComfyValue comfyValue)
+            return WidgetValueMatchesInput(inpDef, comfyValue);
+
         if (inpDef.Combo is not null)
         {
             return value switch
@@ -385,6 +309,28 @@ public static class WorkflowIO
             "FLOAT"   => (value is int or float or double) && value is not bool,
             "BOOLEAN" => value is bool,
             "STRING"  => value is string,
+            _ => true, // connection-only inputs should already have been skipped
+        };
+    }
+
+    private static bool WidgetValueMatchesInput(NodeInputDef inpDef, ComfyValue value)
+    {
+        if (inpDef.Combo is not null)
+        {
+            return value switch
+            {
+                ComfyValue.Text text => inpDef.Combo.Contains(text.Value),
+                ComfyValue.Number number when number.Integral => 0 <= number.Value && number.Value < inpDef.Combo.Count,
+                _ => false,
+            };
+        }
+
+        return inpDef.Type switch
+        {
+            "INT"     => value is ComfyValue.Number { Integral: true },
+            "FLOAT"   => value is ComfyValue.Number,
+            "BOOLEAN" => value is ComfyValue.Bool,
+            "STRING"  => value is ComfyValue.Text,
             _ => true, // connection-only inputs should already have been skipped
         };
     }
@@ -407,44 +353,44 @@ public static class WorkflowIO
     /// </summary>
     private static Dictionary<string, NodeTypeDef> SynthesizeFallbackTypes(
         NodeRegistry registry,
-        IReadOnlyList<object?> nodesList)
+        JsonArray nodesList)
     {
         var fallbacks = new Dictionary<string, NodeTypeDef>(StringComparer.Ordinal);
         var seen      = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var nodeObj in nodesList)
         {
-            if (nodeObj is not IReadOnlyDictionary<string, object?> node) continue;
-            var ct = node.GetValueOrDefault("type")?.ToString() ?? "";
+            if (nodeObj is not JsonObject node) continue;
+            var ct = ReadString(node["type"]);
             if (string.IsNullOrEmpty(ct) || !seen.Add(ct)) continue;
             if (registry.Get(ct) is not null) continue;
 
-            var nodeInputs   = (node.GetValueOrDefault("inputs")         as IReadOnlyList<object?>) ?? new List<object?>();
-            var nodeOutputs  = (node.GetValueOrDefault("outputs")        as IReadOnlyList<object?>) ?? new List<object?>();
-            var widgetValues = (node.GetValueOrDefault("widgets_values") as IReadOnlyList<object?>) ?? new List<object?>();
+            var nodeInputs   = node["inputs"] as JsonArray ?? [];
+            var nodeOutputs  = node["outputs"] as JsonArray ?? [];
+            var widgetValues = ReadComfyArray(node["widgets_values"] as JsonArray);
             var widgetIndex  = 0;
 
             var inputPins = new List<PinDef>();
             foreach (var inpObj in nodeInputs)
             {
-                if (inpObj is not IReadOnlyDictionary<string, object?> inp) continue;
-                var isVirtual = inp.GetValueOrDefault("widget") is not null;
+                if (inpObj is not JsonObject inp) continue;
+                var isVirtual = inp["widget"] is not null;
                 object? dflt = null;
                 var multiline = false;
                 if (isVirtual)
                 {
                     if (widgetIndex < widgetValues.Count)
                     {
-                        dflt = widgetValues[widgetIndex];
+                        dflt = JsonHelpers.JsonNodeToLegacyObject(widgetValues[widgetIndex].ToJson());
                         widgetIndex++;
                     }
                     if (dflt is string s && s.Contains('\n')) multiline = true;
                 }
                 inputPins.Add(new PinDef
                 {
-                    Name              = inp.GetValueOrDefault("name")?.ToString() ?? "",
+                    Name              = ReadString(inp["name"]),
                     Direction         = PinDirection.Input,
-                    TypeName          = inp.GetValueOrDefault("type")?.ToString() ?? "",
+                    TypeName          = ReadString(inp["type"]),
                     Default           = dflt,
                     VirtualWidget     = isVirtual,
                     Multiline         = multiline,
@@ -458,10 +404,10 @@ public static class WorkflowIO
                 var val = widgetValues[i];
                 var wtype = val switch
                 {
-                    bool   => "BOOLEAN",
-                    int    => "INT",
-                    float or double => "FLOAT",
-                    string => "STRING",
+                    ComfyValue.Bool   => "BOOLEAN",
+                    ComfyValue.Number n when n.Integral => "INT",
+                    ComfyValue.Number => "FLOAT",
+                    ComfyValue.Text => "STRING",
                     _      => "STRING",
                 };
                 inputPins.Add(new PinDef
@@ -469,7 +415,7 @@ public static class WorkflowIO
                     Name          = $"_widget_{i - widgetIndex}",
                     Direction     = PinDirection.Input,
                     TypeName      = wtype,
-                    Default       = val,
+                    Default       = JsonHelpers.JsonNodeToLegacyObject(val.ToJson()),
                     VirtualWidget = true,
                     WidgetOnly    = true,
                 });
@@ -478,16 +424,16 @@ public static class WorkflowIO
             var outputPins = new List<PinDef>();
             foreach (var outObj in nodeOutputs)
             {
-                if (outObj is not IReadOnlyDictionary<string, object?> outd) continue;
+                if (outObj is not JsonObject outd) continue;
                 outputPins.Add(new PinDef
                 {
-                    Name      = outd.GetValueOrDefault("name")?.ToString() ?? "",
+                    Name      = ReadString(outd["name"]),
                     Direction = PinDirection.Output,
-                    TypeName  = outd.GetValueOrDefault("type")?.ToString() ?? "",
+                    TypeName  = ReadString(outd["type"]),
                 });
             }
 
-            var title = node.GetValueOrDefault("title")?.ToString() ?? ct;
+            var title = ReadString(node["title"], ct);
             fallbacks[ct] = new NodeTypeDef
             {
                 TypeId      = ct,
@@ -519,61 +465,52 @@ public static class WorkflowIO
     /// custom nodes and avoid the zero-content auto-resize drift in the
     /// native editor.</para>
     /// </summary>
-    private static Dictionary<string, NodeTypeDef> SynthesizeApiFallbackTypes(
+    internal static Dictionary<string, NodeTypeDef> SynthesizeApiFallbackTypes(
         NodeRegistry registry,
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, object?>> prompt)
+        ComfyPromptDocument document)
     {
         var outputsByNode = new Dictionary<string, HashSet<int>>();
-        foreach (var ndata in prompt.Values)
+        foreach (var ndata in document.Nodes.Values)
         {
-            if (ndata.GetValueOrDefault("inputs") is not IReadOnlyDictionary<string, object?> ins) continue;
-            foreach (var val in ins.Values)
+            foreach (var val in ndata.Inputs.Values)
             {
-                if (WorkflowGraph.IsLinkValue(val))
+                if (val is ComfyValue.Link link)
                 {
-                    var arr = (IReadOnlyList<object?>)val!;
-                    var srcId = arr[0]!.ToString()!;
-                    var idx   = Convert.ToInt32(arr[1]);
-                    if (!outputsByNode.TryGetValue(srcId, out var set))
-                        outputsByNode[srcId] = set = new HashSet<int>();
-                    set.Add(idx);
+                    if (!outputsByNode.TryGetValue(link.SourceNodeId, out var set))
+                        outputsByNode[link.SourceNodeId] = set = new HashSet<int>();
+                    set.Add(link.OutputIndex);
                 }
             }
         }
 
-        var classes = new Dictionary<string, (string Label, Dictionary<string, (bool IsLink, object? Sample)> Inputs, HashSet<int> Outputs)>();
-        foreach (var (nid, ndata) in prompt)
+        var classes = new Dictionary<string, (string Label, Dictionary<string, (bool IsLink, ComfyValue? Sample)> Inputs, HashSet<int> Outputs)>();
+        foreach (var (nid, ndata) in document.Nodes)
         {
-            var ct = ndata.GetValueOrDefault("class_type")?.ToString() ?? "";
+            var ct = ndata.ClassType;
             if (string.IsNullOrEmpty(ct) || registry.Get(ct) is not null) continue;
 
             if (!classes.TryGetValue(ct, out var bucket))
             {
-                var label = ct;
-                if (ndata.GetValueOrDefault("_meta") is IReadOnlyDictionary<string, object?> meta)
-                    label = meta.GetValueOrDefault("title")?.ToString() ?? ct;
-                bucket = (label, new Dictionary<string, (bool, object?)>(), new HashSet<int>());
+                var label = ndata.Title ?? ct;
+                bucket = (label, new Dictionary<string, (bool, ComfyValue?)>(), new HashSet<int>());
                 classes[ct] = bucket;
             }
             if (outputsByNode.TryGetValue(nid, out var nodeOuts))
                 foreach (var idx in nodeOuts) bucket.Outputs.Add(idx);
 
-            if (ndata.GetValueOrDefault("inputs") is IReadOnlyDictionary<string, object?> ins)
+            foreach (var (key, val) in ndata.Inputs)
             {
-                foreach (var (key, val) in ins)
+                if (!bucket.Inputs.TryGetValue(key, out var entry))
+                    entry = (false, null);
+                if (val is ComfyValue.Link)
                 {
-                    if (!bucket.Inputs.TryGetValue(key, out var entry))
-                        entry = (false, null);
-                    if (WorkflowGraph.IsLinkValue(val))
-                    {
-                        entry.IsLink = true;
-                    }
-                    else if (entry.Sample is null)
-                    {
-                        entry.Sample = val;
-                    }
-                    bucket.Inputs[key] = entry;
+                    entry.IsLink = true;
                 }
+                else if (entry.Sample is null)
+                {
+                    entry.Sample = val;
+                }
+                bucket.Inputs[key] = entry;
             }
             classes[ct] = bucket;
         }
@@ -598,18 +535,19 @@ public static class WorkflowIO
                 var sample = entry.Sample;
                 var typeName = sample switch
                 {
-                    bool   => "BOOLEAN",
-                    int    => "INT",
-                    float or double => "FLOAT",
+                    ComfyValue.Bool => "BOOLEAN",
+                    ComfyValue.Number n when n.Integral => "INT",
+                    ComfyValue.Number => "FLOAT",
                     _      => "STRING",
                 };
-                var multiline = sample is string s && s.Contains('\n');
+                var defaultValue = sample is null ? null : JsonHelpers.JsonNodeToLegacyObject(sample.ToJson());
+                var multiline = defaultValue is string s && s.Contains('\n');
                 inputPins.Add(new PinDef
                 {
                     Name              = key,
                     Direction         = PinDirection.Input,
                     TypeName          = typeName,
-                    Default           = sample,
+                    Default           = defaultValue,
                     VirtualWidget     = true,
                     Multiline         = multiline,
                     WidgetEmbedsLabel = multiline,
@@ -658,10 +596,10 @@ public static class WorkflowIO
         var dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
-        var data = SerializeWorkflowData(wf);
+        var data = wf.Serialize();
         using var stream = File.Create(path);
         using var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
-        JsonHelpers.WriteValue(writer, data);
+        data.WriteTo(writer, OomfiPlatformJson.Default.Options);
 
         _trace.TraceEffect("workflow.save.result", $"path={path}");
     }
@@ -721,15 +659,14 @@ public static class WorkflowIO
 
         try
         {
-            using var doc = JsonDocument.Parse(textChunks[sourceKey]);
-            var data = JsonHelpers.ElementToObject(doc.RootElement);
-            if (data is not IReadOnlyDictionary<string, object?> map)
+            var data = JsonNode.Parse(textChunks[sourceKey]) as JsonObject;
+            if (data is null)
             {
                 _trace.TraceWarn("workflow.load_png.malformed", $"path={path}; source_key={sourceKey}; root=non-object");
                 return null;
             }
 
-            var wf = LoadWorkflowData(map, registry);
+            var wf = LoadWorkflowData(data, registry);
             _trace.TraceEffect("workflow.load_png.result", $"path={path}; source_key={sourceKey}; nodes={wf.NodeCount}");
             return wf;
         }
@@ -754,10 +691,72 @@ public static class WorkflowIO
     // Helpers
     // ═══════════════════════════════════════════════════════════════════
 
-    private static bool TryReadVec2(object? raw, out float x, out float y)
+    private static bool IsWebFormat(JsonObject data) =>
+        data["nodes"] is JsonArray && data["links"] is JsonArray;
+
+    private static JsonObject ConvertWebFormatToDocument(JsonObject data, NodeRegistry? registry)
+    {
+        var prepared = LoadWebFormat(data, registry ?? new NodeRegistry());
+        return prepared.Document.ToJson();
+    }
+
+    private static IReadOnlyDictionary<string, (float X, float Y)>? ReadVec2Map(JsonObject? raw)
+    {
+        if (raw is null) return null;
+        var result = new Dictionary<string, (float, float)>(StringComparer.Ordinal);
+        foreach (var (key, value) in raw)
+        {
+            if (TryReadVec2(value, out var x, out var y))
+                result[key] = (x, y);
+        }
+        return result.Count > 0 ? result : null;
+    }
+
+    private static IReadOnlyList<ComfyValue> ReadComfyArray(JsonArray? raw)
+    {
+        if (raw is null) return [];
+        var values = new List<ComfyValue>(raw.Count);
+        foreach (var value in raw)
+            values.Add(ComfyValue.FromJson(value));
+        return values;
+    }
+
+    private static string ReadString(JsonNode? raw, string fallback = "")
+    {
+        if (raw is null) return fallback;
+        if (raw is JsonValue value && value.TryGetValue<string>(out var s)) return s;
+        if (raw is JsonValue number && number.TryGetValue<int>(out var i))
+            return i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (raw is JsonValue longNumber && longNumber.TryGetValue<long>(out var l))
+            return l.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return raw.ToJsonString();
+    }
+
+    private static bool TryReadInt(JsonNode? raw, out int value)
+    {
+        value = 0;
+        if (raw is null) return false;
+        if (raw is JsonValue jsonValue)
+        {
+            if (jsonValue.TryGetValue<int>(out value)) return true;
+            if (jsonValue.TryGetValue<long>(out var l) && l >= int.MinValue && l <= int.MaxValue)
+            {
+                value = (int)l;
+                return true;
+            }
+            if (jsonValue.TryGetValue<string>(out var s) &&
+                int.TryParse(s, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out value))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool TryReadVec2(JsonNode? raw, out float x, out float y)
     {
         x = 0; y = 0;
-        if (raw is IReadOnlyList<object?> list && list.Count >= 2)
+        if (raw is JsonArray list && list.Count >= 2)
         {
             x = JsonHelpers.ToFloat(list[0]) ?? 0f;
             y = JsonHelpers.ToFloat(list[1]) ?? 0f;

@@ -1,119 +1,93 @@
 namespace Oomfi.Platform;
 
 /// <summary>
-/// System.Text.Json -- dynamic dict bridge.
+/// System.Text.Json bridge helpers for non-Comfy seams.
 ///
 /// <para>
-/// The ComfyUI JSON world is open-shape: node inputs may be any JSON
-/// scalar, array, or object. Python worked with dicts-of-anything; in
-/// C# we mirror that by lowering <see cref="JsonElement"/> trees into
-/// <see cref="Dictionary{TKey,TValue}"/> / <see cref="List{T}"/> of
-/// <c>object?</c>, then writing back out through
-/// <see cref="Utf8JsonWriter"/> for serialization.
+/// Comfy prompt values are now owned by <see cref="ComfyValue"/> and
+/// <see cref="ComfyPromptDocument"/>. The helpers left here are only for
+/// temporary integration boundaries that still speak legacy dictionaries
+/// or for non-Comfy JSON details such as node positions.
 /// </para>
-///
-/// <para>This mirrors Python's <c>json.load</c> / <c>json.dump</c> shape
-/// as closely as practical — numbers come back as <c>long</c> when
-/// integral and <c>double</c> otherwise, to preserve round-trip stability
-/// for link tuples (<c>[str, int]</c>) that must stay integer-typed.</para>
 /// </summary>
 public static class JsonHelpers
 {
-    /// <summary>Lower a <see cref="JsonElement"/> tree into dict/list/primitive land.</summary>
-    public static object? ElementToObject(JsonElement el)
-    {
-        switch (el.ValueKind)
-        {
-            case JsonValueKind.Object:
-                var obj = new Dictionary<string, object?>(StringComparer.Ordinal);
-                foreach (var prop in el.EnumerateObject())
-                    obj[prop.Name] = ElementToObject(prop.Value);
-                return obj;
-            case JsonValueKind.Array:
-                var list = new List<object?>();
-                foreach (var item in el.EnumerateArray())
-                    list.Add(ElementToObject(item));
-                return list;
-            case JsonValueKind.String:
-                return el.GetString();
-            case JsonValueKind.Number:
-                if (el.TryGetInt64(out var i)) return i < int.MaxValue && i > int.MinValue ? (int)i : i;
-                if (el.TryGetDouble(out var d)) return d;
-                return el.GetRawText();
-            case JsonValueKind.True:  return true;
-            case JsonValueKind.False: return false;
-            case JsonValueKind.Null:  return null;
-            default: return null;
-        }
-    }
-
-    /// <summary>Write an object tree back out through <see cref="Utf8JsonWriter"/>.</summary>
-    public static void WriteValue(Utf8JsonWriter writer, object? value)
-    {
-        switch (value)
-        {
-            case null:
-                writer.WriteNullValue();
-                break;
-            case string s:
-                writer.WriteStringValue(s);
-                break;
-            case bool b:
-                writer.WriteBooleanValue(b);
-                break;
-            case int i:
-                writer.WriteNumberValue(i);
-                break;
-            case long l:
-                writer.WriteNumberValue(l);
-                break;
-            case float f:
-                writer.WriteNumberValue(f);
-                break;
-            case double d:
-                writer.WriteNumberValue(d);
-                break;
-            case decimal dec:
-                writer.WriteNumberValue(dec);
-                break;
-            case IReadOnlyDictionary<string, object?> dict:
-                writer.WriteStartObject();
-                foreach (var (k, v) in dict)
-                {
-                    writer.WritePropertyName(k);
-                    WriteValue(writer, v);
-                }
-                writer.WriteEndObject();
-                break;
-            case IEnumerable<object?> list:
-                writer.WriteStartArray();
-                foreach (var item in list)
-                    WriteValue(writer, item);
-                writer.WriteEndArray();
-                break;
-            case JsonElement je:
-                je.WriteTo(writer);
-                break;
-            default:
-                // Last-ditch: reflect off known shapes.
-                writer.WriteStringValue(value.ToString());
-                break;
-        }
-    }
-
-    /// <summary>Best-effort float coercion from the dynamic dict world.</summary>
-    public static float? ToFloat(object? v)
+    /// <summary>Best-effort float coercion for metadata such as pos/size.</summary>
+    public static float? ToFloat(JsonNode? v)
     {
         return v switch
         {
             null => null,
-            float f => f,
-            double d => (float)d,
-            int i => i,
-            long l => l,
-            string s => float.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var r) ? r : (float?)null,
-            JsonElement je when je.ValueKind == JsonValueKind.Number => (float)je.GetDouble(),
+            JsonValue value when value.TryGetValue<float>(out var f) => f,
+            JsonValue value when value.TryGetValue<double>(out var d) => (float)d,
+            JsonValue value when value.TryGetValue<int>(out var i) => i,
+            JsonValue value when value.TryGetValue<long>(out var l) => l,
+            JsonValue value when value.TryGetValue<string>(out var s) =>
+                float.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var r) ? r : null,
             _ => null,
         };
+    }
+
+    public static JsonNode? LegacyObjectToJsonNode(object? value)
+    {
+        switch (value)
+        {
+            case null:
+                return null;
+            case JsonNode node:
+                return node.DeepClone();
+            case JsonElement element:
+                return JsonNode.Parse(element.GetRawText());
+            case string s:
+                return JsonValue.Create(s);
+            case bool b:
+                return JsonValue.Create(b);
+            case int i:
+                return JsonValue.Create(i);
+            case long l:
+                return JsonValue.Create(l);
+            case float f:
+                return JsonValue.Create(f);
+            case double d:
+                return JsonValue.Create(d);
+            case decimal d:
+                return JsonValue.Create(d);
+            case IReadOnlyDictionary<string, object?> dict:
+                var obj = new JsonObject();
+                foreach (var (key, child) in dict)
+                    obj[key] = LegacyObjectToJsonNode(child);
+                return obj;
+            case IEnumerable<object?> list:
+                var arr = new JsonArray();
+                foreach (var item in list)
+                    arr.Add(LegacyObjectToJsonNode(item));
+                return arr;
+            default:
+                return JsonValue.Create(value.ToString());
+        }
+    }
+
+    public static Dictionary<string, object?> JsonObjectToLegacyDictionary(JsonObject obj)
+    {
+        var result = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var (key, value) in obj)
+            result[key] = JsonNodeToLegacyObject(value);
+        return result;
+    }
+
+    public static object? JsonNodeToLegacyObject(JsonNode? node)
+    {
+        if (node is null) return null;
+        if (node is JsonObject obj) return JsonObjectToLegacyDictionary(obj);
+        if (node is JsonArray arr) return arr.Select(JsonNodeToLegacyObject).ToList();
+        if (node is JsonValue value)
+        {
+            if (value.TryGetValue<bool>(out var b)) return b;
+            if (value.TryGetValue<int>(out var i)) return i;
+            if (value.TryGetValue<long>(out var l)) return l;
+            if (value.TryGetValue<double>(out var d)) return d;
+            if (value.TryGetValue<string>(out var s)) return s;
+        }
+        return null;
     }
 }
