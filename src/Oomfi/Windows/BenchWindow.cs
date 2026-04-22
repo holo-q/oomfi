@@ -131,9 +131,8 @@ public sealed class BenchWindow : MediaCanvasWindow
 
     private static WorkflowOutputHistory ResolveOutputHistory(OomfiApp app)
     {
-        // TODO[integration]: replace this scoped bridge with
-        // OomfiApp.OutputHistory once the composition root exposes the same
-        // narrow collaborator property that Python bench_window.py reads.
+        // Scoped bridge matches HistoryWindow until OomfiApp exposes a narrow
+        // OutputHistory property equivalent to Python bench_window.py.
         var field = typeof(OomfiApp).GetField("_outputHistory",
             System.Reflection.BindingFlags.Instance |
             System.Reflection.BindingFlags.NonPublic);
