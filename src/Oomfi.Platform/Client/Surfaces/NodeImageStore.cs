@@ -213,7 +213,7 @@ public sealed class NodeImageStore
             if (string.Equals(pin.Name, "image", StringComparison.OrdinalIgnoreCase))
                 return pin.Name;
         foreach (var pin in tdef.Inputs)
-            if (pin.Type == "STRING" || pin.Type == "COMBO")
+            if (pin.TypeName == "STRING" || pin.TypeName == "COMBO")
                 return pin.Name;
         return null;
     }

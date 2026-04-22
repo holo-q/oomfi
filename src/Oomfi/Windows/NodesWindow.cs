@@ -329,24 +329,20 @@ public sealed class NodesWindow : BaseWindow
 
     public override void GuiInside()
     {
+        // TODO[integration]: threshold-gated spans + per-call field payload
+        // (category:, thresholdMs:, (key, value)…) are on Python TraceSpan
+        // but not on the C# TraceLogger.TraceSpan v0 port. TraceSpanFactory
+        // owns the threshold path; wire these through it once a consumer
+        // is ready. For now the spans degrade to plain boundary markers.
         var routing = GetCanvasChromeRouting();
-        using (_windowTrace.TraceSpan(
-                   "nodes.editor.window",
-                   category: "nodes.editor",
-                   thresholdMs: WindowEditorTraceThresholds["nodes.editor"],
-                   ("palette_visible", _showPalette),
-                   ("top_toolbar_mode", routing.TopToolbarMode),
-                   ("queue_placement", routing.QueuePlacement)))
+        using (_windowTrace.TraceSpan("nodes.editor.window"))
         {
             GuiSettingsButton();
             ImGui.SameLine();
             GuiCanvasTransformButton();
             if (routing.TopToolbarMode == TopToolbarMode.Inline)
             {
-                using (_windowTrace.TraceSpan(
-                           "nodes.editor.toolbar",
-                           category: "nodes.editor.toolbar",
-                           thresholdMs: WindowEditorTraceThresholds["nodes.editor.toolbar"]))
+                using (_windowTrace.TraceSpan("nodes.editor.toolbar"))
                     GuiTopToolbar();
             }
 
@@ -355,11 +351,7 @@ public sealed class NodesWindow : BaseWindow
             {
                 var avail = ImGui.GetContentRegionAvail();
                 var paletteWidth = MathF.Min(PaletteWidth, avail.X * 0.4f);
-                using (_windowTrace.TraceSpan(
-                           "nodes.editor.palette",
-                           category: "nodes.editor.palette",
-                           thresholdMs: WindowEditorTraceThresholds["nodes.editor.palette"],
-                           ("width", paletteWidth)))
+                using (_windowTrace.TraceSpan("nodes.editor.palette"))
                 {
                     ImGui.BeginChild("palette", new Vec2(paletteWidth, avail.Y), ImGuiChildFlags.Borders);
                     GuiPalette();
@@ -367,18 +359,12 @@ public sealed class NodesWindow : BaseWindow
                 }
 
                 ImGui.SameLine();
-                using (_windowTrace.TraceSpan(
-                           "nodes.editor.canvas",
-                           category: "nodes.editor.canvas",
-                           thresholdMs: WindowEditorTraceThresholds["nodes.editor.canvas"]))
+                using (_windowTrace.TraceSpan("nodes.editor.canvas"))
                     GuiEditorCanvas(widget, "editor");
             }
             else
             {
-                using (_windowTrace.TraceSpan(
-                           "nodes.editor.canvas",
-                           category: "nodes.editor.canvas",
-                           thresholdMs: WindowEditorTraceThresholds["nodes.editor.canvas"]))
+                using (_windowTrace.TraceSpan("nodes.editor.canvas"))
                     GuiEditorCanvas(widget, "editor_full");
             }
         }

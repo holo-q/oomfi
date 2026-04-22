@@ -588,11 +588,13 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
     private static IntPtr ReadTextureId(object source, params string[] names)
     {
         var value = ReadMember(source, names);
+        // nint is an alias of IntPtr, nuint of UIntPtr — separate arms
+        // would be unreachable (CS8510). Cover the remaining integer widths
+        // explicitly for the object-boxed cases.
         return value switch
         {
             IntPtr p => p,
-            nint p => p,
-            nuint p => (IntPtr)(long)p,
+            UIntPtr p => (IntPtr)(long)(ulong)p,
             int i => (IntPtr)i,
             uint u => (IntPtr)u,
             long l => (IntPtr)l,
