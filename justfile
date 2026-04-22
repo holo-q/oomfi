@@ -5,10 +5,10 @@ build:
     dotnet build Oomfi.slnx -v m -nologo
 
 run *args:
-    dotnet run --project src/Oomfi.App -c Release -v q -nologo -- {{args}}
+    dotnet run --project src/Oomfi -c Release -v q -nologo -- {{args}}
 
 dev:
-    dotnet run --project ../vibekit/src/Vibekit.DevHost -- --project src/Oomfi.App
+    dotnet run --project ../vibekit/src/Vibekit.DevHost -- --project src/Oomfi
 
 fmt:
     dotnet format Oomfi.slnx --verbosity diag

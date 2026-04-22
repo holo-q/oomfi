@@ -1,0 +1,525 @@
+namespace Oomfi;
+
+/// <summary>
+/// Shared output history keyed by workflow/tab id, plus a global index.
+///
+/// <para>
+/// The old preview path let PreviewWindow own both the model and the view:
+/// live preview texture, completed outputs, selection, and thumbnail
+/// strip. Bench and history-strip Gallery need that same truth, so the
+/// state now lives here at the app layer and windows become consumers
+/// instead of hoarders.
+/// </para>
+///
+/// <para>Preview, Bench, and Gallery already consume workflow-local state.
+/// The next parity step is a global-first history surface without
+/// breaking those callers, so this class owns both layers:</para>
+/// <list type="bullet">
+///   <item>workflow-local display state for the active tab</item>
+///   <item>app-wide output/run indexing for history queries and
+///     navigation</item>
+/// </list>
+///
+/// Direct port of Python <c>oomfi.session.workflow_output_history.WorkflowOutputHistory</c>.
+/// </summary>
+public sealed class WorkflowOutputHistory
+{
+    static readonly TraceLogger _trace = TraceLogger.Get("oomfi.workflow_output_history");
+
+    readonly Dictionary<string, WorkflowOutputState> _states = new();
+    readonly Dictionary<string, string> _promptToWorkflow = new();
+    readonly Dictionary<string, PromptRun> _runsByPrompt = new();
+    readonly Dictionary<string, OutputEntry> _entriesById = new();
+    readonly List<string> _globalOutputIds = new();
+    string? _selectedGlobalOutputId;
+    readonly int _maxOutputs;
+    readonly Action<int>? _releaseTexture;
+    int _ordinal;
+    readonly Dictionary<string, string?> _lastSelectedOutputByWorkflow = new();
+    readonly Dictionary<string, string?> _lastDisplaySignatureByWorkflow = new();
+    readonly Dictionary<string, string> _lastPromptStatusByPrompt = new();
+    readonly Dictionary<string, string?> _lastPromptNodeByPrompt = new();
+
+    public WorkflowOutputHistory(int maxOutputs = 100, Action<int>? releaseTexture = null)
+    {
+        _maxOutputs = Math.Max(1, maxOutputs);
+        _releaseTexture = releaseTexture;
+    }
+
+    int NextOrdinal() => ++_ordinal;
+
+    string? DisplaySignature(string workflowId)
+    {
+        var state = GetWorkflowState(workflowId);
+        if (state is null) return null;
+        if (state.LivePreview is not null) return $"preview:{state.LivePreview.Id}";
+        var selected = SelectedOutput(workflowId);
+        if (selected is null) return null;
+        return $"output:{selected.Id}";
+    }
+
+    void TraceSelectionChange(string workflowId, string reason)
+    {
+        var state = GetWorkflowState(workflowId);
+        if (state is null) return;
+        var selected = state.SelectedOutputId;
+        _lastSelectedOutputByWorkflow.TryGetValue(workflowId, out var prev);
+        if (prev == selected) return;
+        _trace.TraceTransition(
+            "history.selection",
+            prev ?? "<none>",
+            selected ?? "<none>");
+        _lastSelectedOutputByWorkflow[workflowId] = selected;
+    }
+
+    void TraceDisplayChange(string workflowId, string reason)
+    {
+        var state = GetWorkflowState(workflowId);
+        if (state is null) return;
+        var signature = DisplaySignature(workflowId);
+        _lastDisplaySignatureByWorkflow.TryGetValue(workflowId, out var prev);
+        if (prev == signature) return;
+        _trace.TraceTransition(
+            "history.display",
+            prev ?? "<none>",
+            signature ?? "<none>");
+        _lastDisplaySignatureByWorkflow[workflowId] = signature;
+    }
+
+    void TracePromptRun(string? promptId, string reason)
+    {
+        if (string.IsNullOrEmpty(promptId)) return;
+        var run = RunForPrompt(promptId);
+        if (run is null) return;
+        _lastPromptStatusByPrompt.TryGetValue(promptId, out var prevStatus);
+        _lastPromptNodeByPrompt.TryGetValue(promptId, out var prevNode);
+        if (prevStatus == run.Status && prevNode == run.ActiveNodeId) return;
+        _trace.TraceTransition(
+            "history.prompt.run",
+            prevStatus ?? "<none>",
+            run.Status);
+        _lastPromptStatusByPrompt[promptId] = run.Status;
+        _lastPromptNodeByPrompt[promptId] = run.ActiveNodeId;
+    }
+
+    public WorkflowOutputState? GetWorkflowState(string? workflowId)
+    {
+        if (string.IsNullOrEmpty(workflowId)) return null;
+        return _states.GetValueOrDefault(workflowId);
+    }
+
+    public WorkflowOutputState EnsureWorkflow(string workflowId, string? workflowLabel = null)
+    {
+        if (!_states.TryGetValue(workflowId, out var state))
+        {
+            state = new WorkflowOutputState
+            {
+                WorkflowId    = workflowId,
+                WorkflowLabel = workflowLabel ?? string.Empty,
+            };
+            _states[workflowId] = state;
+        }
+        else if (!string.IsNullOrEmpty(workflowLabel))
+        {
+            state.WorkflowLabel = workflowLabel;
+        }
+        return state;
+    }
+
+    public void SetWorkflowLabel(string workflowId, string? workflowLabel)
+    {
+        var state = EnsureWorkflow(workflowId, workflowLabel);
+        var label = workflowLabel ?? string.Empty;
+        state.WorkflowLabel = label;
+        foreach (var run in _runsByPrompt.Values)
+            if (run.WorkflowId == workflowId)
+                run.WorkflowLabel = label;
+    }
+
+    public void BindPrompt(
+        string promptId,
+        string workflowId,
+        string? workflowLabel = null,
+        int? queueNumber = null)
+    {
+        if (string.IsNullOrEmpty(promptId) || string.IsNullOrEmpty(workflowId)) return;
+        _promptToWorkflow[promptId] = workflowId;
+        var state = EnsureWorkflow(workflowId, workflowLabel);
+        state.ActivePromptId = promptId;
+        _runsByPrompt[promptId] = new PromptRun
+        {
+            PromptId       = promptId,
+            WorkflowId     = workflowId,
+            Ordinal        = NextOrdinal(),
+            WorkflowLabel  = state.WorkflowLabel,
+            QueueNumber    = queueNumber,
+        };
+        _trace.TraceEvent("history.prompt.bind", $"prompt_id={promptId} wf={workflowId}");
+        TracePromptRun(promptId, "bind_prompt");
+    }
+
+    public void MarkPromptStarted(string? promptId, string? nodeId = null)
+    {
+        var run = RunForPrompt(promptId);
+        if (run is null) return;
+        run.Status = "running";
+        run.ActiveNodeId = nodeId;
+        run.StartedAt ??= UnixNow();
+        TracePromptRun(promptId, "mark_prompt_started");
+    }
+
+    public void MarkPromptNode(string? promptId, string? nodeId = null)
+    {
+        var run = RunForPrompt(promptId);
+        if (run is null) return;
+        run.ActiveNodeId = nodeId;
+        TracePromptRun(promptId, "mark_prompt_node");
+    }
+
+    public void MarkPromptFinished(string? promptId, string status, string? errorMessage = null)
+    {
+        var run = RunForPrompt(promptId);
+        if (run is null) return;
+        run.Status = status;
+        run.ErrorMessage = errorMessage;
+        run.FinishedAt = UnixNow();
+        run.ActiveNodeId = null;
+        TracePromptRun(promptId, "mark_prompt_finished");
+    }
+
+    public string? WorkflowForPrompt(string? promptId)
+    {
+        if (string.IsNullOrEmpty(promptId)) return null;
+        return _promptToWorkflow.GetValueOrDefault(promptId);
+    }
+
+    public void ClearWorkflow(string workflowId)
+    {
+        if (!_states.Remove(workflowId, out var state)) return;
+        _trace.TraceEvent("history.workflow.cleared", workflowId);
+
+        var livePreview = state.LivePreview;
+        if (livePreview is not null)
+        {
+            _entriesById.Remove(livePreview.Id);
+            Release(livePreview.TextureId);
+        }
+        foreach (var entry in state.Outputs) DropOutputEntry(entry);
+
+        foreach (var kv in _promptToWorkflow.ToList())
+        {
+            if (kv.Value == workflowId)
+            {
+                _promptToWorkflow.Remove(kv.Key);
+                _runsByPrompt.Remove(kv.Key);
+                _lastPromptStatusByPrompt.Remove(kv.Key);
+                _lastPromptNodeByPrompt.Remove(kv.Key);
+            }
+        }
+        _lastSelectedOutputByWorkflow.Remove(workflowId);
+        _lastDisplaySignatureByWorkflow.Remove(workflowId);
+        SyncGlobalSelection();
+    }
+
+    public void ClearLivePreviewForPrompt(string? promptId)
+    {
+        var workflowId = WorkflowForPrompt(promptId);
+        if (workflowId is null) return;
+        ClearLivePreview(workflowId);
+    }
+
+    public void ClearLivePreview(string? workflowId)
+    {
+        var state = GetWorkflowState(workflowId);
+        if (state is null || state.LivePreview is null) return;
+        var workflowKey = state.WorkflowId;
+        _entriesById.Remove(state.LivePreview.Id);
+        Release(state.LivePreview.TextureId);
+        state.LivePreview = null;
+        _trace.TraceEvent("history.live_preview.cleared", workflowKey);
+        TraceDisplayChange(workflowKey, "clear_live_preview");
+    }
+
+    public OutputEntry SetLivePreview(
+        string workflowId,
+        int textureId,
+        int width,
+        int height,
+        string? promptId = null,
+        string? nodeId = null,
+        byte[]? imageBytes = null)
+    {
+        var state = EnsureWorkflow(workflowId);
+        if (state.LivePreview is not null && state.LivePreview.TextureId != textureId)
+        {
+            _entriesById.Remove(state.LivePreview.Id);
+            Release(state.LivePreview.TextureId);
+        }
+        var entry = new OutputEntry
+        {
+            WorkflowId = workflowId,
+            PromptId   = promptId ?? state.ActivePromptId,
+            NodeId     = nodeId,
+            Ordinal    = NextOrdinal(),
+            TextureId  = textureId,
+            Width      = width,
+            Height     = height,
+            Filename   = "preview.jpg",
+            ImageBytes = imageBytes,
+        };
+        state.LivePreview = entry;
+        _entriesById[entry.Id] = entry;
+        var run = RunForPrompt(entry.PromptId);
+        if (run is not null) run.LastPreviewAt = entry.CreatedAt;
+        _trace.TraceEvent("history.live_preview.set", workflowId);
+        TraceDisplayChange(workflowId, "set_live_preview");
+        return entry;
+    }
+
+    public OutputEntry AddOutput(
+        string workflowId,
+        int textureId,
+        int width,
+        int height,
+        string filename,
+        string? promptId = null,
+        string? nodeId = null,
+        byte[]? imageBytes = null)
+    {
+        var state = EnsureWorkflow(workflowId);
+        var resolvedPromptId = promptId ?? state.ActivePromptId;
+        var entry = new OutputEntry
+        {
+            WorkflowId = workflowId,
+            PromptId   = resolvedPromptId,
+            NodeId     = nodeId,
+            Ordinal    = NextOrdinal(),
+            TextureId  = textureId,
+            Width      = width,
+            Height     = height,
+            Filename   = filename,
+            ImageBytes = imageBytes,
+        };
+        state.Outputs.Add(entry);
+        _entriesById[entry.Id] = entry;
+        _globalOutputIds.Add(entry.Id);
+        if (!string.IsNullOrEmpty(resolvedPromptId))
+        {
+            if (!_runsByPrompt.TryGetValue(resolvedPromptId, out var run))
+            {
+                run = new PromptRun
+                {
+                    PromptId      = resolvedPromptId,
+                    WorkflowId    = workflowId,
+                    Ordinal       = entry.Ordinal,
+                    WorkflowLabel = state.WorkflowLabel,
+                };
+                _runsByPrompt[resolvedPromptId] = run;
+            }
+            run.OutputIds.Add(entry.Id);
+            run.LastOutputAt = entry.CreatedAt;
+        }
+        if (state.Outputs.Count > _maxOutputs)
+        {
+            var evicted = state.Outputs[0];
+            state.Outputs.RemoveAt(0);
+            if (state.SelectedOutputId == evicted.Id) state.SelectedOutputId = null;
+            DropOutputEntry(evicted);
+        }
+        state.SelectedOutputId = entry.Id;
+        _selectedGlobalOutputId = entry.Id;
+        if (state.LivePreview is not null)
+        {
+            _entriesById.Remove(state.LivePreview.Id);
+            Release(state.LivePreview.TextureId);
+        }
+        state.LivePreview = null;
+        _trace.TraceEvent("history.entry.added", $"wf={workflowId} id={entry.Id}");
+        TraceSelectionChange(workflowId, "add_output");
+        TraceDisplayChange(workflowId, "add_output");
+        return entry;
+    }
+
+    public OutputEntry? SelectedOutput(string? workflowId)
+    {
+        var state = GetWorkflowState(workflowId);
+        if (state is null) return null;
+        if (!string.IsNullOrEmpty(state.SelectedOutputId))
+        {
+            foreach (var entry in state.Outputs)
+                if (entry.Id == state.SelectedOutputId) return entry;
+        }
+        return state.Outputs.Count > 0 ? state.Outputs[^1] : null;
+    }
+
+    public void SelectOutput(string? workflowId, string? outputId)
+    {
+        var state = GetWorkflowState(workflowId);
+        if (state is null) return;
+        var workflowKey = state.WorkflowId;
+        var prev = state.SelectedOutputId;
+        if (outputId is null)
+        {
+            if (prev is null) return;
+            state.SelectedOutputId = null;
+            TraceSelectionChange(workflowKey, "select_output");
+            TraceDisplayChange(workflowKey, "select_output");
+            return;
+        }
+        if (state.Outputs.Any(e => e.Id == outputId))
+        {
+            if (prev == outputId) return;
+            state.SelectedOutputId = outputId;
+            _selectedGlobalOutputId = outputId;
+            TraceSelectionChange(workflowKey, "select_output");
+            TraceDisplayChange(workflowKey, "select_output");
+        }
+    }
+
+    public List<OutputEntry> EntriesForWorkflow(string? workflowId)
+    {
+        var state = GetWorkflowState(workflowId);
+        if (state is null) return new List<OutputEntry>();
+        return new List<OutputEntry>(state.Outputs);
+    }
+
+    public List<OutputEntry> GetHistoryEntries(string? workflowId = null)
+    {
+        List<OutputEntry> entries;
+        if (!string.IsNullOrEmpty(workflowId))
+        {
+            entries = EntriesForWorkflow(workflowId);
+        }
+        else
+        {
+            entries = new List<OutputEntry>();
+            foreach (var id in _globalOutputIds)
+                if (_entriesById.TryGetValue(id, out var e)) entries.Add(e);
+        }
+        entries.Sort((a, b) => b.Ordinal.CompareTo(a.Ordinal));
+        return entries;
+    }
+
+    public OutputEntry? LatestOutputForNode(string? workflowId, string? nodeId)
+    {
+        if (string.IsNullOrEmpty(workflowId) || string.IsNullOrEmpty(nodeId)) return null;
+        var entries = EntriesForWorkflow(workflowId);
+        for (var i = entries.Count - 1; i >= 0; i--)
+            if (entries[i].NodeId == nodeId) return entries[i];
+        return null;
+    }
+
+    public OutputEntry? RemoveEntry(string? entryId)
+    {
+        var entry = GetEntryById(entryId);
+        if (entry is null) return null;
+        var state = GetWorkflowState(entry.WorkflowId);
+        if (state is not null)
+        {
+            state.Outputs = state.Outputs.Where(candidate => candidate.Id != entry.Id).ToList();
+            if (state.SelectedOutputId == entry.Id)
+                state.SelectedOutputId = state.Outputs.Count > 0 ? state.Outputs[^1].Id : null;
+        }
+        var run = RunForPrompt(entry.PromptId);
+        if (run is not null)
+            run.OutputIds = run.OutputIds.Where(id => id != entry.Id).ToList();
+        _trace.TraceEvent("history.entry.removed", entry.Id);
+        DropOutputEntry(entry);
+        SyncGlobalSelection();
+        TraceSelectionChange(entry.WorkflowId, "remove_entry");
+        TraceDisplayChange(entry.WorkflowId, "remove_entry");
+        return entry;
+    }
+
+    public List<OutputEntry> RemoveEntriesForPrompt(string? promptId)
+    {
+        if (string.IsNullOrEmpty(promptId)) return new List<OutputEntry>();
+        var doomed = _entriesById.Values.Where(e => e.PromptId == promptId).ToList();
+        foreach (var entry in doomed) RemoveEntry(entry.Id);
+        return doomed;
+    }
+
+    public OutputEntry? GetEntryById(string? entryId)
+    {
+        if (string.IsNullOrEmpty(entryId)) return null;
+        return _entriesById.GetValueOrDefault(entryId);
+    }
+
+    public PromptRun? RunForPrompt(string? promptId)
+    {
+        if (string.IsNullOrEmpty(promptId)) return null;
+        return _runsByPrompt.GetValueOrDefault(promptId);
+    }
+
+    public List<PromptRun> Runs(string? workflowId = null, ISet<string>? statuses = null)
+    {
+        IEnumerable<PromptRun> runs = _runsByPrompt.Values;
+        if (!string.IsNullOrEmpty(workflowId))
+            runs = runs.Where(run => run.WorkflowId == workflowId);
+        if (statuses is not null)
+            runs = runs.Where(run => statuses.Contains(run.Status));
+        return runs
+            .OrderByDescending(r => r.FinishedAt ?? r.LastOutputAt ?? r.StartedAt ?? r.QueuedAt)
+            .ToList();
+    }
+
+    public OutputEntry? GetSelectedHistoryEntry(string? workflowId = null)
+    {
+        if (!string.IsNullOrEmpty(workflowId)) return SelectedOutput(workflowId);
+        var hit = GetEntryById(_selectedGlobalOutputId);
+        if (hit is not null) return hit;
+        if (_globalOutputIds.Count > 0) return GetEntryById(_globalOutputIds[^1]);
+        return null;
+    }
+
+    public OutputEntry? SelectHistoryEntry(string? entryId)
+    {
+        var entry = GetEntryById(entryId);
+        if (entry is null) return null;
+        SelectOutput(entry.WorkflowId, entry.Id);
+        _selectedGlobalOutputId = entry.Id;
+        return entry;
+    }
+
+    public OutputEntry? SelectRelativeHistoryEntry(int step, string? workflowId = null)
+    {
+        var entries = GetHistoryEntries(workflowId);
+        if (entries.Count == 0) return null;
+        var current = GetSelectedHistoryEntry(workflowId);
+        if (current is null) return SelectHistoryEntry(entries[0].Id);
+        var index = entries.FindIndex(e => e.Id == current.Id);
+        if (index < 0) return SelectHistoryEntry(entries[0].Id);
+        var target = entries[Math.Max(0, Math.Min(entries.Count - 1, index + step))];
+        return SelectHistoryEntry(target.Id);
+    }
+
+    public OutputEntry? GetDisplayEntry(string? workflowId)
+    {
+        var state = GetWorkflowState(workflowId);
+        if (state is null) return null;
+        if (state.LivePreview is not null) return state.LivePreview;
+        return SelectedOutput(workflowId);
+    }
+
+    void Release(int textureId)
+    {
+        if (_releaseTexture is null || textureId == 0) return;
+        _releaseTexture(textureId);
+    }
+
+    void DropOutputEntry(OutputEntry entry)
+    {
+        _entriesById.Remove(entry.Id);
+        _globalOutputIds.Remove(entry.Id);
+        Release(entry.TextureId);
+    }
+
+    void SyncGlobalSelection()
+    {
+        if (_selectedGlobalOutputId is not null && _entriesById.ContainsKey(_selectedGlobalOutputId))
+            return;
+        _selectedGlobalOutputId = _globalOutputIds.Count > 0 ? _globalOutputIds[^1] : null;
+    }
+
+    static double UnixNow() => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;
+}

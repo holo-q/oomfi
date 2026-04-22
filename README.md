@@ -5,7 +5,7 @@ ComfyUI frontend built on vibekit. Parity port of the Python oomfi at
 
 | Python | C# |
 |---|---|
-| `oomfi/app.py` + `app_*.py` partial mixins | `Oomfi.App/OomfiApp.cs` + partial classes |
+| `oomfi/app.py` + `app_*.py` partial mixins | `Oomfi/OomfiApp.cs` + partial classes |
 | `oomfi/client/` | `Oomfi.Client` project |
 | `oomfi/graph/` | `Oomfi.Graph` project |
 | `oomfi/gui/` | `Oomfi.Gui` project |
@@ -28,7 +28,7 @@ Stop at oomfi for now. Discore integration can happen post-parity.
    if any existing Python ComfyUI SDK is worth wrapping; else direct HTTP.
 2. `Oomfi.Graph` second — workflow model, node registry, serialization.
 3. `Oomfi.Gui` third — the node editor, properties, gallery, queue.
-4. `Oomfi.App` last — composition root.
+4. `Oomfi` last — composition root.
 
 ## Non-trivial ports
 
