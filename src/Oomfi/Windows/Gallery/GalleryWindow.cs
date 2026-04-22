@@ -13,7 +13,7 @@ namespace Oomfi;
 /// OomfiApp (W14) for .Prefs / .Workspace / .WindowSet, and vibekit's
 /// BaseWindow docking/layout machinery.
 /// </summary>
-public sealed class GalleryWindow : BaseWindow
+public sealed class GalleryWindow : BaseWindow<OomfiApp>
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.gallery");
 

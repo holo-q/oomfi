@@ -42,7 +42,7 @@ namespace Oomfi;
 /// Vibekit.Canvas.CanvasWindowBase, UndoStack host-side wiring, PaletteProvider,
 /// GizmoManager, and the workspace tab bridge land.
 /// </summary>
-public sealed class NodesWindow : BaseWindow
+public sealed class NodesWindow : BaseWindow<OomfiApp>
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.nodes.editor");
     private static readonly TraceLogger _windowTrace = TraceLogger.Get("oomfi.nodes.editor.window");
@@ -407,11 +407,10 @@ public sealed class NodesWindow : BaseWindow
     private NodeEditorWidget? EnsureActiveWidget(string reason)
     {
         if (_widget is not null) return _widget;
-        if (App is not OomfiApp app) return null;
-        var workflowId = app.Workspace.ActiveId;
+        var workflowId = App.Workspace.ActiveId;
         if (workflowId is null) return null;
         _trace.TraceEvent("workflow.window.rebind", $"reason={reason} workflow_id={workflowId}");
-        app.Workspace.Activate(workflowId);
+        App.Workspace.Activate(workflowId);
         return _widget;
     }
 
@@ -571,10 +570,10 @@ public sealed class NodesWindow : BaseWindow
     private void OnNodeRename(string nodeId, string currentTitle)
     {
         var widget = _widget;
-        if (widget is null || App is not OomfiApp app) return;
+        if (widget is null) return;
         _pendingNodeRename = (widget.Model, nodeId, currentTitle);
         _trace.TraceEvent("nodes.rename.request", $"node_id={nodeId} current_title={currentTitle}");
-        var wnd = new Vibekit.Platform.Windows.DialogWindow(app);
+        var wnd = new Vibekit.Platform.Windows.DialogWindow(App);
         wnd.Setup(
             title: "Rename Node",
             message: "Type a new title for this node.",
@@ -583,14 +582,14 @@ public sealed class NodesWindow : BaseWindow
             onCancel: CancelNodeRename,
             initialValue: currentTitle,
             inputHint: "node title");
-        app.OpenWindow(wnd);
+        App.OpenWindow(wnd);
     }
 
     private void OnNodeInfo(string nodeId)
     {
         _trace.TraceEvent("nodes.info.open", $"node_id={nodeId}");
-        if (App is OomfiApp app && app.WindowSet.Properties is not null)
-            app.OpenWindow(app.WindowSet.Properties);
+        if (App.WindowSet.Properties is not null)
+            App.OpenWindow(App.WindowSet.Properties);
     }
 
     private void CancelNodeRename(Vibekit.Platform.Windows.BaseWindow _)

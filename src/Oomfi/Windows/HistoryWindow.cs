@@ -12,17 +12,15 @@ public sealed record HistoryWindowConfig(
     string ShiftAction = "show_on_bench");
 
 /// <summary>Global-first output history with workflow drill-down.</summary>
-public sealed class HistoryWindow : BaseWindow, ILayoutAwareWindow
+public sealed class HistoryWindow : BaseWindow<OomfiApp>, ILayoutAwareWindow
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.history");
 
-    private readonly OomfiApp _app;
     private readonly HistorySurfaceContext _ctx;
     private HistoryWindowConfig _layout = new();
 
     public HistoryWindow(OomfiApp app) : base(app, "History")
     {
-        _app = app;
         _ctx = new HistorySurfaceContext(
             outputHistory: ResolveOutputHistory(app),
             workspace: app.Workspace,
@@ -49,7 +47,7 @@ public sealed class HistoryWindow : BaseWindow, ILayoutAwareWindow
             primaryAction: PrimaryAction,
             shiftAction: ShiftAction,
             emptyMessage: empty,
-            onFallbackAction: _app.Net.DeleteHistoryEntry);
+            onFallbackAction: App.Net.DeleteHistoryEntry);
     }
 
     // `new` hides BaseWindow.CaptureLayoutState (JsonObject shape) for the

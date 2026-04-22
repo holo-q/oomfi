@@ -24,7 +24,7 @@ namespace Oomfi;
 ///   │ [thumb] [thumb] [thumb] ... │
 ///   └─────────────────────────────┘
 /// </summary>
-public sealed class PreviewWindow : BaseWindow
+public sealed class PreviewWindow : BaseWindow<OomfiApp>
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.preview");
 

@@ -4,7 +4,7 @@ namespace Oomfi;
 /// Server-backed model library with direct assign-into-node actions.
 /// Browsable list of server models with selected-node assignment affordances.
 /// </summary>
-public sealed class ModelBrowserWindow : BaseWindow
+public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
 {
     private readonly ModelCatalog _catalog;
     private readonly Func<WorkflowGraph?> _activeWorkflow;

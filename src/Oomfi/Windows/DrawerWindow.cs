@@ -13,7 +13,7 @@ namespace Oomfi;
 /// maintains independent multiline editor state (cursor, selection, undo)
 /// while sharing the same ComfyUI widget vocabulary.
 /// </summary>
-public sealed class DrawerWindow : BaseWindow
+public sealed class DrawerWindow : BaseWindow<OomfiApp>
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.drawer");
 

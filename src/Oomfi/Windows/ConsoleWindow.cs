@@ -15,7 +15,7 @@ namespace Oomfi;
 /// Handlers match WSListener's semantic event kwargs exactly (see
 /// ws_listener.py ListenerEvent docstrings for the contract).
 /// </summary>
-public sealed class ConsoleWindow : BaseWindow
+public sealed class ConsoleWindow : BaseWindow<OomfiApp>
 {
     private const int MaxEntries = 500;
 

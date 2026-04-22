@@ -22,16 +22,14 @@ namespace Oomfi;
 /// rendering — the surface owns multiline editor state and the typed widget
 /// dispatch vocabulary.
 /// </summary>
-public sealed class PropertiesWindow : BaseWindow
+public sealed class PropertiesWindow : BaseWindow<OomfiApp>
 {
     private static readonly TraceLogger trace = TraceLogger.Get("oomfi.properties");
 
-    private readonly OomfiApp _app;
     private readonly ParamSurface _params;
 
     public PropertiesWindow(OomfiApp app) : base(app, "Properties")
     {
-        _app = app;
         _params = new ParamSurface("Properties",
             workflowScopeFn: () => app.ActiveWorkflowId);
     }
@@ -41,7 +39,7 @@ public sealed class PropertiesWindow : BaseWindow
         _params.BeginFrame();
         try
         {
-            var editor = _app.WindowSet.Editor;
+            var editor = App.WindowSet.Editor;
             var widget = editor?.ActiveWidget;
             if (widget is null)
             {
@@ -49,7 +47,7 @@ public sealed class PropertiesWindow : BaseWindow
                 return;
             }
 
-            var workflow = _app.Workflow;
+            var workflow = App.Workflow;
             if (workflow is null)
             {
                 ImGui.TextDisabled("No workflow loaded");
@@ -133,14 +131,14 @@ public sealed class PropertiesWindow : BaseWindow
 
     private void GuiBrowseButton(PinDef pin)
     {
-        var browser = _app.WindowSet.ModelBrowser;
+        var browser = App.WindowSet.ModelBrowser;
         if (browser is null || !ComfyParamSurfaceHelpers.LooksLikeModelParam(pin))
             return;
 
         ImGui.SameLine();
         if (!ImGui.SmallButton("Browse")) return;
         browser.RequestRefreshIfStale();
-        _app.OpenWindow(browser);
+        App.OpenWindow(browser);
         trace.TraceEffect("properties.model_browser", $"pin={pin.Name}");
     }
 }

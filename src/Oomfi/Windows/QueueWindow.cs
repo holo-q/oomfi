@@ -1,7 +1,7 @@
 namespace Oomfi;
 
 /// <summary>Execution queue display with task management and server visibility.</summary>
-public sealed class QueueWindow : BaseWindow
+public sealed class QueueWindow : BaseWindow<OomfiApp>
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.queue");
 

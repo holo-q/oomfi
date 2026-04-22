@@ -14,7 +14,7 @@ namespace Oomfi;
 /// this window and keep the <see cref="RunnerGizmo"/> visible; both
 /// surfaces present the same affordances.
 /// </summary>
-public sealed class RunnerWindow : BaseWindow
+public sealed class RunnerWindow : BaseWindow<OomfiApp>
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.runner");
 
