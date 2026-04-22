@@ -1,3 +1,5 @@
+using Vibekit.Platform.Theme;
+
 namespace Oomfi;
 
 /// <summary>
@@ -15,6 +17,8 @@ public sealed class OmfiTheme
     private const int DarkMode  = 0;
     private const int LightMode = 1;
 
+    private static readonly TraceLogger trace = TraceLogger.Get("oomfi.theme");
+
     private readonly PrefsRegistry _prefs;
     private readonly Func<object?> _getRenderer;
 
@@ -26,14 +30,18 @@ public sealed class OmfiTheme
 
     private OmfiThemePrefs ThemePrefs() => _prefs.Get<OmfiThemePrefs>();
 
-    public void Apply() => Theme.ApplyTheme(ThemePrefs(), renderer: _getRenderer());
-
-    public string Signature()
+    public void Apply()
     {
-        // TODO[integration]: get_theme_signature lives on vibekit.
-        var tp = ThemePrefs();
-        return $"{tp.Mode}:{tp.FollowSystemTheme}:{tp.Brightness:F2}";
+        var prefs = ThemePrefs();
+        var adapter = new ThemePrefsAdapter(prefs);
+        var renderer = _getRenderer();
+        trace.TraceEvent("theme.runtime.apply", HoloqTheme.GetThemeSignature(adapter));
+        HoloqTheme.ApplyHoloqTheme(adapter);
+        HoloqTheme.ApplyHoloqImplotTheme(adapter);
+        Theme.SyncCanvasChecker(renderer);
     }
+
+    public string Signature() => HoloqTheme.GetThemeSignature(new ThemePrefsAdapter(ThemePrefs()));
 
     public void ApplyAndSave()
     {
@@ -52,10 +60,7 @@ public sealed class OmfiTheme
 
     public int GetEffectiveMode()
     {
-        // TODO[integration]: resolve_effective_theme_mode belongs to vibekit.
-        // Fallback: pinned mode wins when follow_system_theme is false.
-        var prefs = ThemePrefs();
-        return prefs.FollowSystemTheme ? DarkMode : prefs.Mode;
+        return (int)HoloqTheme.ResolveEffectiveThemeMode(new ThemePrefsAdapter(ThemePrefs()));
     }
 
     public string GetModeIcon()
@@ -77,6 +82,34 @@ public sealed class OmfiTheme
         var opposite = current == "light" ? "dark" : "light";
         return $"Click to switch to {opposite} mode. " +
             "Full controls live in Edit > Preferences > Appearance.";
+    }
+
+    private sealed class ThemePrefsAdapter : IThemePrefs
+    {
+        private readonly OmfiThemePrefs prefs;
+
+        public ThemePrefsAdapter(OmfiThemePrefs prefs)
+        {
+            this.prefs = prefs;
+        }
+
+        public Vec4 Accent => ToVec4(prefs.Accent, new Vec4(0.80f, 0.16f, 0.16f, 1.00f));
+        public Vec4 AccentBg => ToVec4(prefs.AccentBg, new Vec4(0.61f, 0.23f, 0.23f, 1.00f));
+        public float Brightness => prefs.Brightness;
+        public ThemeMode Mode => prefs.Mode == LightMode ? ThemeMode.Light : ThemeMode.Dark;
+        public bool FollowSystemTheme => prefs.FollowSystemTheme;
+        public int NodeSelectionHighlightMode => prefs.NodeSelectionHighlightMode;
+        public Vec4 NodeSelectionHighlightColor =>
+            ToVec4(prefs.NodeSelectionHighlightColor, new Vec4(1f, 1f, 1f, 1f));
+        public int NodeContextHighlightMode => prefs.NodeContextHighlightMode;
+        public Vec4 NodeContextHighlightColor =>
+            ToVec4(prefs.NodeContextHighlightColor, new Vec4(1f, 1f, 1f, 1f));
+
+        private static Vec4 ToVec4(float[] values, Vec4 fallback)
+        {
+            if (values.Length != 4) return fallback;
+            return new Vec4(values[0], values[1], values[2], values[3]);
+        }
     }
 }
 
