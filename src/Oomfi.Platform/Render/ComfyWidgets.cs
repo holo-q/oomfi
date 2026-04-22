@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Vibekit.Core.Widgets;
 
 namespace Oomfi.Platform;
 
@@ -58,12 +59,39 @@ public static class ComfyWidgets
     /// path. Keeping the transform here avoids fragmenting prompt behavior
     /// across UI surfaces.
     ///
-    /// TODO[integration]: TextEditorState (vibekit widgets, W1-W11).
     /// </summary>
-    public static bool ApplyPromptEditorShortcut(object editor)
+    public static bool ApplyPromptEditorShortcut(TextEditorState editor)
     {
-        _ = editor;
-        return false; // TODO[integration]
+        if (!editor.HasSelection) return false;
+        if (!ImGui.IsKeyDown(ImGuiKey.ModCtrl)) return false;
+
+        var delta = 0.0f;
+        if (ImGui.IsKeyPressed(ImGuiKey.UpArrow, false))
+            delta = PromptWeightStep;
+        else if (ImGui.IsKeyPressed(ImGuiKey.DownArrow, false))
+            delta = -PromptWeightStep;
+        if (MathF.Abs(delta) <= 1e-9f) return false;
+
+        var transformed = TransformPromptSelection(
+            editor.Text,
+            editor.SelectionStart,
+            editor.SelectionEnd,
+            delta);
+        if (transformed is null) return false;
+
+        var (newText, newStart, newEnd) = transformed.Value;
+        var changed = editor.ApplyTextState(
+            newText,
+            cursor: newEnd,
+            anchor: newStart,
+            recordUndo: true);
+        if (changed)
+        {
+            _trace.TraceEvent(
+                "prompt.weight.transform",
+                $"start={newStart} end={newEnd} delta={delta:0.00} result_chars={newEnd - newStart}");
+        }
+        return changed;
     }
 
     // ── Value coercion ──────────────────────────────────────────────────
@@ -107,8 +135,37 @@ public static class ComfyWidgets
     /// <summary>Return normalized dynamic-combo option metadata from a pin.</summary>
     public static IReadOnlyList<DynamicComboOption> GetDynamicComboOptions(object pin)
     {
-        _ = pin;
-        return []; // TODO[integration]: PinDef.Metadata (W9)
+        if (pin is not PinDef p ||
+            p.Metadata is null ||
+            !p.Metadata.TryGetValue("dynamic_combo_options", out var raw) ||
+            raw is null)
+            return [];
+
+        if (raw is IReadOnlyList<DynamicComboOption> typed) return typed;
+
+        var options = new List<DynamicComboOption>();
+        if (raw is IEnumerable<Dictionary<string, object?>> dicts)
+        {
+            foreach (var item in dicts)
+                if (TryReadOption(item, out var option)) options.Add(option);
+            return options;
+        }
+        if (raw is IEnumerable<object?> objects)
+        {
+            foreach (var item in objects)
+            {
+                if (item is Dictionary<string, object?> dict && TryReadOption(dict, out var option))
+                    options.Add(option);
+                else if (item is JsonElement element && TryReadOption(element, out var jsonOption))
+                    options.Add(jsonOption);
+            }
+        }
+        else if (raw is JsonElement { ValueKind: JsonValueKind.Array } array)
+        {
+            foreach (var item in array.EnumerateArray())
+                if (TryReadOption(item, out var option)) options.Add(option);
+        }
+        return options;
     }
 
     /// <summary>Resolve the active dynamic-combo branch, defaulting to the first option.</summary>
@@ -123,12 +180,59 @@ public static class ComfyWidgets
     }
 
     /// <summary>Return child widget pins for the active dynamic-combo branch.</summary>
-    public static IReadOnlyList<object> DynamicComboInputs(object pin, object? value)
+    public static IReadOnlyList<PinDef> DynamicComboInputs(object pin, object? value)
     {
         var o = ResolveDynamicComboOption(pin, value);
         return o?.Inputs ?? [];
     }
+
+    private static bool TryReadOption(Dictionary<string, object?> dict, out DynamicComboOption option)
+    {
+        var key = dict.TryGetValue("key", out var rawKey) ? rawKey?.ToString() ?? string.Empty : string.Empty;
+        var inputs = ReadInputList(dict.TryGetValue("inputs", out var rawInputs) ? rawInputs : null);
+        option = new DynamicComboOption(key, inputs);
+        return !string.IsNullOrEmpty(key);
+    }
+
+    private static bool TryReadOption(JsonElement element, out DynamicComboOption option)
+    {
+        option = new DynamicComboOption(string.Empty, []);
+        if (element.ValueKind != JsonValueKind.Object) return false;
+
+        var key = element.TryGetProperty("key", out var keyElement)
+            ? keyElement.ToString()
+            : string.Empty;
+        var inputs = element.TryGetProperty("inputs", out var inputsElement)
+            ? ReadInputList(inputsElement)
+            : [];
+        option = new DynamicComboOption(key, inputs);
+        return !string.IsNullOrEmpty(key);
+    }
+
+    private static IReadOnlyList<PinDef> ReadInputList(object? raw)
+    {
+        if (raw is null) return [];
+        if (raw is IReadOnlyList<PinDef> typed) return typed;
+        if (raw is ImmutableArray<PinDef> immutable) return immutable;
+
+        var result = new List<PinDef>();
+        if (raw is IEnumerable<PinDef> pins)
+        {
+            foreach (var child in pins) result.Add(child);
+            return result;
+        }
+        if (raw is IEnumerable<object?> objects)
+            foreach (var child in objects)
+                if (child is PinDef p) result.Add(p);
+        return result;
+    }
+
+    private static IReadOnlyList<PinDef> ReadInputList(JsonElement raw)
+    {
+        _ = raw;
+        return [];
+    }
 }
 
 /// <summary>One branch of a dynamic-combo widget (key + child pins).</summary>
-public sealed record DynamicComboOption(string Key, IReadOnlyList<object> Inputs);
+public sealed record DynamicComboOption(string Key, IReadOnlyList<PinDef> Inputs);
