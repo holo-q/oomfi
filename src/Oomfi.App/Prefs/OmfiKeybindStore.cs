@@ -1,4 +1,4 @@
-namespace Oomfi.Prefs;
+namespace Oomfi.App;
 
 /// <summary>
 /// Bridges keybind defaults (from <c>omfi_keys.py</c> / <c>node_keys.py</c>)

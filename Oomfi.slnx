@@ -1,9 +1,4 @@
 <Solution>
-  <Folder Name="/App/">
-    <Project Path="src/Oomfi.App/Oomfi.App.csproj" />
-  </Folder>
-  <Folder Name="/Core/">
-    <Project Path="src/Oomfi.Platform/Oomfi.Platform.csproj" />
-    <Project Path="src/Oomfi.Prefs/Oomfi.Prefs.csproj" />
-  </Folder>
+  <Project Path="src/Oomfi.App/Oomfi.App.csproj" />
+  <Project Path="src/Oomfi.Platform/Oomfi.Platform.csproj" />
 </Solution>

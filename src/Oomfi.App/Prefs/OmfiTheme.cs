@@ -1,4 +1,4 @@
-namespace Oomfi.Prefs;
+namespace Oomfi.App;
 
 /// <summary>
 /// Own the live theme runtime lane for oomfi.

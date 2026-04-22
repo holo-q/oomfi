@@ -1,6 +1,6 @@
-using Oomfi.Prefs.Tabs;
 
-namespace Oomfi.Prefs;
+
+namespace Oomfi.App;
 
 /// <summary>
 /// Oomfi preferences definitions — tabs and reset behavior only.

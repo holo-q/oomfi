@@ -7,7 +7,7 @@
 using Oomfi.Platform;
 using Vibekit.Nodes;
 
-namespace Oomfi.Prefs;
+namespace Oomfi.App;
 
 /// <summary>
 /// Durable workspace session payload — the projection of every open

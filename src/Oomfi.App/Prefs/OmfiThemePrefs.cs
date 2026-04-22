@@ -1,4 +1,4 @@
-namespace Oomfi.Prefs;
+namespace Oomfi.App;
 
 /// <summary>
 /// oomfi-flavored theme preferences. Extends the generic vibekit theme

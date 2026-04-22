@@ -1,4 +1,4 @@
-namespace Oomfi.Prefs.Tabs;
+namespace Oomfi.App;
 
 /// <summary>
 /// ComfyUI server preferences.

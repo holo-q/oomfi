@@ -1,4 +1,4 @@
-namespace Oomfi.Prefs.Tabs;
+namespace Oomfi.App;
 
 /// <summary>
 /// Node editor preferences — live-applied on change.

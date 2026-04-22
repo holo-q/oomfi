@@ -1,4 +1,4 @@
-namespace Oomfi.Prefs;
+namespace Oomfi.App;
 
 /// <summary>
 /// ComfyUI server connection preferences. Port of Python

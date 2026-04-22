@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace Oomfi.Prefs.Tabs;
+namespace Oomfi.App;
 
 /// <summary>
 /// Theme preferences — live-applied on change.

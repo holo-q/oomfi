@@ -18,10 +18,10 @@
     <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Tracing\Vibekit.Tracing.csproj" />
     <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Platform\Vibekit.Platform.csproj" />
     <!--
-      Gui + Session merged in-tree (Windows/, Chrome/, Session/). Only the
-      embeddable comfy SPI + the still-pending Prefs port live as siblings.
+      Gui + Session + Prefs all merged in-tree (Windows/, Chrome/,
+      Session/, Prefs/). Only the embeddable comfy SPI remains a sibling
+      — the app is self-contained.
     -->
     <ProjectReference Include="..\Oomfi.Platform\Oomfi.Platform.csproj" />
-    <ProjectReference Include="..\Oomfi.Prefs\Oomfi.Prefs.csproj" />
   </ItemGroup>
 </Project>

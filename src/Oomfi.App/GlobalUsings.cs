@@ -18,6 +18,11 @@ global using ImGuiNET;
 global using Vibekit.Core;
 global using Vibekit.Nodes;
 global using Vibekit.Tracing;
+// Absorbed from the dissolved Oomfi.Prefs GlobalUsings — Prefs tabs use
+// IPrefTab from Vibekit.Platform.Preferences and PrefsRegistry from
+// Vibekit.Platform.Storage.
+global using Vibekit.Platform.Preferences;
+global using Vibekit.Platform.Storage;
 
 // Platform SPI — NodeRegistry, WorkflowGraph, Comfy DTOs, render delegate.
 global using Oomfi.Platform;

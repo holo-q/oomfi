@@ -1,4 +1,4 @@
-namespace Oomfi.Prefs;
+namespace Oomfi.App;
 
 /// <summary>
 /// oomfi theme — color palette and style configuration.

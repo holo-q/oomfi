@@ -1,4 +1,4 @@
-namespace Oomfi.Prefs;
+namespace Oomfi.App;
 
 /// <summary>
 /// Node-editor preferences. Port of Python <c>oomfi.prefs.editor_prefs.EditorPrefs</c>.

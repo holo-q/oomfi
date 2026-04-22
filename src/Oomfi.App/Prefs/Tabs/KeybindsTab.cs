@@ -1,4 +1,4 @@
-namespace Oomfi.Prefs.Tabs;
+namespace Oomfi.App;
 
 /// <summary>
 /// Keybinds preferences tab (thin wrapper around vibekit's KeybindsGUI).

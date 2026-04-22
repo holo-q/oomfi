@@ -1,4 +1,4 @@
-namespace Oomfi.Prefs.Tabs;
+namespace Oomfi.App;
 
 /// <summary>
 /// Performance preferences — FPS and rendering settings.
