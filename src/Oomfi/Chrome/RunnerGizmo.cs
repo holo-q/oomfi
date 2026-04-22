@@ -1,3 +1,5 @@
+using Vibekit.Canvas;
+
 namespace Oomfi;
 
 /// <summary>
@@ -16,22 +18,28 @@ namespace Oomfi;
 /// compatible alias <c>RunnerGizmo = NodesTopToolbarGizmo</c>. Ported as
 /// <see cref="RunnerGizmo"/> since that's the public binding name.
 /// </summary>
-public class RunnerGizmo
+public class RunnerGizmo : Gizmo
 {
-    public const string GizmoId = "runner";
-    public const string GizmoLabel = "Nodes Top Toolbar";
+    public const string Id = "runner";
+    private const string Label = "Nodes Top Toolbar";
     private const float RowHeightPx = 34.0f;
     private const float BarStripPx = 12.0f;
     private const float CompactWidthPx = 520.0f;
 
-    private object? _server;                 // TODO[integration]: AppNet (W14)
+    private AppNet? _server;
     private NodesWindow? _editor;
     private bool _compact;
     private bool _showProgress = true;
 
+    public override string GizmoId => Id;
+    public override string GizmoLabel => Label;
+    public override string GizmoIcon => NodeToolsGui.NodeToolsPanelIcon;
+    public override GizmoAnchor GizmoAnchor => GizmoAnchor.TopBar;
+    public override bool DefaultVisible => true;
+
     public void Bind(object server, NodesWindow? editor = null)
     {
-        _server = server;
+        if (server is AppNet appNet) _server = appNet;
         if (editor is not null) _editor = editor;
     }
 
@@ -39,11 +47,25 @@ public class RunnerGizmo
     {
         var editor = _editor;
         if (editor is null) return false;
-        // TODO[integration]: editor.ToolsLayout() == 'floating'
-        return false;
+        return editor.GetTopToolbarMode() == TopToolbarMode.Floating;
     }
 
-    public bool GuiConfig()
+    public override GizmoSize? Measure(GizmoContext ctx)
+    {
+        var server = _server;
+        var hasRunner = server is not null;
+        var hasNodeTools = ShowNodeToolsSection();
+        if (!hasRunner && !hasNodeTools) return null;
+
+        var width = MathF.Max(1.0f, ctx.FrameSize.X - ctx.Pad * 2) / MathF.Max(ctx.ScaleX, 1e-6f);
+        var heightPx = RowHeightPx;
+        if (hasRunner && _showProgress && server is not null &&
+            GuiRunnerPanel.ProgressVisible(server.ExecutionView()))
+            heightPx += BarStripPx;
+        return new GizmoSize(width, heightPx / MathF.Max(ctx.ScaleY, 1e-6f));
+    }
+
+    public override bool GuiConfig()
     {
         var changed = false;
         if (ImGui.Checkbox("Compact layout", ref _compact)) changed = true;
@@ -51,21 +73,54 @@ public class RunnerGizmo
         return changed;
     }
 
-    public IReadOnlyDictionary<string, object> GetConfig() => new Dictionary<string, object>
+    public override Dictionary<string, object> GetConfig() => new()
     {
         ["compact"] = _compact,
         ["show_progress"] = _showProgress,
     };
 
-    public void SetConfig(IReadOnlyDictionary<string, object> data)
+    public override void SetConfig(IReadOnlyDictionary<string, object> data)
     {
         if (data.TryGetValue("compact", out var c) && c is bool cb) _compact = cb;
         if (data.TryGetValue("show_progress", out var p) && p is bool pb) _showProgress = pb;
     }
 
-    public void Draw(object ctx)
+    public override void Draw(GizmoContext ctx)
     {
-        // TODO[integration]: floating_toolbar_strip + gui_nodes_top_toolbar_strip
+        var server = _server;
+        var editor = _editor;
+        var showNodeTools = ShowNodeToolsSection();
+        if (server is null && !showNodeTools) return;
+
+        var widthPx = MathF.Max(64.0f, (ctx.Right - ctx.Left) * ctx.ScaleX);
+        var compact = _compact || widthPx < CompactWidthPx;
+        var view = server?.ExecutionView();
+
+        using var opened = FloatingGizmoWindow.OpenFloatingHostWindow(
+            windowId: $"##nodes_top_toolbar_{GetHashCode()}",
+            pos: ctx.ToScreen(ctx.Left, ctx.Top),
+            widthPx: widthPx,
+            minWidthPx: 64.0f,
+            drawChrome: null,
+            displayFront: false,
+            displayFrontOnAppearing: true);
+        if (!opened.Opened) return;
+
+        if (showNodeTools)
+        {
+            NodeToolsGui.GuiPanel(
+                editor?.ActiveWidget,
+                editor?.ShowPalette ?? false,
+                editor is null ? _ => { } : editor.SetPaletteVisible);
+        }
+
+        if (server is not null && view is not null)
+        {
+            if (showNodeTools) ImGui.SameLine();
+            GuiRunnerPanel.GuiToolbarSection(server, view, compact);
+            if (_showProgress)
+                GuiRunnerPanel.GuiProgressStrip(view);
+        }
     }
 }
 
