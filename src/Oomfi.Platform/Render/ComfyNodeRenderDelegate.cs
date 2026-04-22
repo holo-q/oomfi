@@ -2,7 +2,7 @@ namespace Oomfi.Platform;
 
 /// <summary>
 /// ComfyUI's visual for nodes — the primary node-render delegate used by
-/// <see cref="Windows.Nodes.NodeEditorWindow"/>'s NodeEditorWidget.
+/// <see cref="Oomfi.NodesWindow"/>'s NodeEditorWidget.
 ///
 /// Implements <c>INodeRenderDelegate</c> from Vibekit.Nodes (W9). The
 /// delegate is stateless w.r.t. the per-frame render cycle but caches

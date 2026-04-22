@@ -25,11 +25,11 @@ public class RunnerGizmo
     private const float CompactWidthPx = 520.0f;
 
     private object? _server;                 // TODO[integration]: AppNet (W14)
-    private NodeEditorWindow? _editor;
+    private NodesWindow? _editor;
     private bool _compact;
     private bool _showProgress = true;
 
-    public void Bind(object server, NodeEditorWindow? editor = null)
+    public void Bind(object server, NodesWindow? editor = null)
     {
         _server = server;
         if (editor is not null) _editor = editor;
