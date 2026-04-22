@@ -137,15 +137,19 @@ public sealed class AppWorkspace
         var origin = nameOrigin ?? WorkflowNameOrigin.Default;
         var resolvedBirthName = string.IsNullOrEmpty(birthName) ? name : birthName;
         var undoable = new UndoStack();
-        var tab = new WorkflowTab(
-            Id: tabId ?? Guid.NewGuid().ToString("N")[..8],
-            Name: name,
-            BirthName: resolvedBirthName,
-            NameOrigin: origin,
-            Workflow: workflow,
-            Undoable: undoable,
-            SavePath: savePath,
-            EditorSession: editorSession);
+        // WorkflowTab uses plain {get; set;} properties, not positional ctor.
+        // Object-initializer form matches the C# idiom for this DTO shape.
+        var tab = new WorkflowTab
+        {
+            Id = tabId ?? Guid.NewGuid().ToString("N")[..8],
+            Name = name,
+            BirthName = resolvedBirthName,
+            NameOrigin = origin,
+            Workflow = workflow,
+            Undoable = undoable,
+            SavePath = savePath,
+            EditorSession = editorSession,
+        };
         _tabs.Add(tab);
         _outputHistory.EnsureWorkflow(tab.Id, workflowLabel: tab.Name);
         if (tab.NameOrigin == WorkflowNameOrigin.Default)

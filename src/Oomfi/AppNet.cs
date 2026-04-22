@@ -214,7 +214,7 @@ public sealed class AppNet
         _nodeImages.ClearState();
     }
 
-    void OnServerConnected(ListenerEventArgs _)
+    void OnServerConnected(ListenerEventArgs args)
     {
         // Task.Run's return-type inference picks the lambda's last expression;
         // INotifier.Push returns string, so we discard it explicitly to keep
@@ -228,7 +228,7 @@ public sealed class AppNet
         });
     }
 
-    void OnServerReconnected(ListenerEventArgs _)
+    void OnServerReconnected(ListenerEventArgs args)
     {
         _ = Task.Run(async () =>
         {
@@ -237,13 +237,13 @@ public sealed class AppNet
         });
     }
 
-    void OnServerDisconnected(ListenerEventArgs _)
+    void OnServerDisconnected(ListenerEventArgs args)
     {
         ClearState();
         _notifier?.Push("Disconnected from ComfyUI", 4.0);
     }
 
-    void OnServerReconnecting(ListenerEventArgs _)
+    void OnServerReconnecting(ListenerEventArgs args)
     {
         ClearState();
         _notifier?.Push("Reconnecting to ComfyUI…", 3.0);
