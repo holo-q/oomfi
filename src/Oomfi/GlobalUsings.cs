@@ -32,6 +32,14 @@ global using Oomfi.Platform;
 // Windows/OmfiBaseWindow.cs for the rationale and integration TODO.
 global using BaseWindow = Oomfi.OmfiBaseWindow;
 
+// Prefs-tab helpers (EditorTab._commit_logged_pref_edit) pass the
+// row_*-returned result around under the oomfi-local name ``PrefEditResult``.
+// Python has no distinct type — it's the same EditResult returned by the
+// vibekit row widgets. Alias keeps EditorTab.cs readable without inventing
+// a parallel record; if a true oomfi-specific variant is ever needed, the
+// alias gets replaced by a real class and call sites stay stable.
+global using PrefEditResult = Vibekit.Platform.Preferences.EditResult;
+
 // Math aliases matching the vibekit convention.
 global using Vec2 = System.Numerics.Vector2;
 global using Vec3 = System.Numerics.Vector3;

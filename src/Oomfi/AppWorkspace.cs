@@ -33,7 +33,12 @@ public sealed class AppWorkspace
     readonly Dictionary<string, int> _tabVersions = [];
 
     /// <summary>Persisted session capture/restore actor.</summary>
-    public WorkflowSession Session { get; }
+    //
+    // Post-merge rename: the Python class ``WorkflowSession`` was folded into
+    // the unified session actor now named ``WorkspaceSession`` (see
+    // Session/WorkspaceSession.cs). The live multi-workflow workspace still
+    // holds the subordinate persistence actor here.
+    public WorkspaceSession Session { get; }
 
     public AppWorkspace(
         NodeRegistry registry,
@@ -51,7 +56,7 @@ public sealed class AppWorkspace
         _windowset = windowset;
         _notifier = notifier;
         _startupLoad = startupLoad;
-        Session = new WorkflowSession(this, registry, prefs, windowset);
+        Session = new WorkspaceSession(this, registry, prefs, windowset);
     }
 
     /// <summary>Keep workspace tab activation on the current delegate.</summary>
