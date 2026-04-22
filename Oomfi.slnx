@@ -4,10 +4,6 @@
   </Folder>
   <Folder Name="/Core/">
     <Project Path="src/Oomfi.Platform/Oomfi.Platform.csproj" />
-    <Project Path="src/Oomfi.Session/Oomfi.Session.csproj" />
     <Project Path="src/Oomfi.Prefs/Oomfi.Prefs.csproj" />
-  </Folder>
-  <Folder Name="/Gui/">
-    <Project Path="src/Oomfi.Gui/Oomfi.Gui.csproj" />
   </Folder>
 </Solution>

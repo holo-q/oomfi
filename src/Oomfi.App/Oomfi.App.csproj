@@ -3,17 +3,25 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>oomfi</AssemblyName>
     <RootNamespace>Oomfi.App</RootNamespace>
+    <!--
+      Post-consolidation: Oomfi.App absorbs the Gui windows + Session
+      persistence. The port-era shell fields haven't been fully wired yet;
+      inherit the same NoWarn from the dissolved projects so the skeleton
+      compiles.
+    -->
+    <NoWarn>$(NoWarn);CS0169;CS0414;CS0649</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Core\Vibekit.Core.csproj" />
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Canvas\Vibekit.Canvas.csproj" />
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Nodes\Vibekit.Nodes.csproj" />
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Tracing\Vibekit.Tracing.csproj" />
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Platform\Vibekit.Platform.csproj" />
     <!--
-      Post-consolidation (phase 1): Client+Graph folded into Oomfi.Platform,
-      the embeddable comfy SPI. App still has a transient Gui ref until
-      Phase 2 merges Oomfi.Gui windows into Oomfi.App/Windows/.
+      Gui + Session merged in-tree (Windows/, Chrome/, Session/). Only the
+      embeddable comfy SPI + the still-pending Prefs port live as siblings.
     -->
     <ProjectReference Include="..\Oomfi.Platform\Oomfi.Platform.csproj" />
-    <ProjectReference Include="..\Oomfi.Gui\Oomfi.Gui.csproj" />
-    <ProjectReference Include="..\Oomfi.Session\Oomfi.Session.csproj" />
     <ProjectReference Include="..\Oomfi.Prefs\Oomfi.Prefs.csproj" />
   </ItemGroup>
 </Project>
