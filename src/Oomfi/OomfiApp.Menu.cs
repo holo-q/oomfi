@@ -155,9 +155,11 @@ public partial class OomfiApp
     public void CopyAppearancePresetLiteral()
     {
         TraceMenuAction("dev.copy_appearance_preset_literal");
-        // TODO[integration]: format_theme_prefs_python lives in theme_prefs.py
-        // — Oomfi.Prefs.ThemePrefs.FormatAsCSharp() or similar pending.
-        var text = Oomfi.Prefs.ThemePrefs.FormatAsCSharp(Prefs.Get<OmfiThemePrefs>());
+        // Post-merge, the ThemePrefs formatter lives on OmfiThemePrefs itself
+        // (static). Was Oomfi.Prefs.ThemePrefs.FormatAsCSharp in the Python
+        // layout — the Oomfi.Prefs namespace disappeared with the Gui+Prefs
+        // merge, but the static call target is the same type.
+        var text = OmfiThemePrefs.FormatAsCSharp(Prefs.Get<OmfiThemePrefs>());
         ImGui.SetClipboardText(text);
         _notifier?.Push("Copied appearance preset literal to clipboard", 2.0);
     }

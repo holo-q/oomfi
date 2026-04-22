@@ -569,8 +569,13 @@ public partial class OomfiApp : AppKit
     /// </summary>
     public object? SetupFonts()
     {
-        // TODO[integration]: InstallOomfiFonts lives in Oomfi.Prefs.Theme.
-        (_font, _fontBold, _nodeFontSource) = Oomfi.Prefs.Theme.InstallOomfiFonts(/* impl */ null!);
+        // TODO[integration]: InstallOomfiFonts once OmfiTheme ports its font
+        // loader surface — was in Oomfi.Prefs.Theme before the Gui+Prefs
+        // merge collapsed the namespace. Stubbed to null so bootstrap runs;
+        // AppKit's font path kicks in until fonts are wired.
+        _font = null;
+        _fontBold = null;
+        _nodeFontSource = null;
         return _nodeFontSource;
     }
 
