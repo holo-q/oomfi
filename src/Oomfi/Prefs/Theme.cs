@@ -20,7 +20,7 @@ namespace Oomfi;
 ///
 /// Port of Python <c>oomfi.prefs.theme</c>.
 /// </summary>
-public static class Theme
+public static unsafe class Theme
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.theme");
 

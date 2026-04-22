@@ -395,8 +395,9 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         _layoutState = NodesWindowLayoutState.FromConfig(raw);
         _showPalette = _layoutState.ShowPalette;
         _layoutEditorSessions.Clear();
-        foreach (var (tabId, state) in _layoutState.EditorSessions)
-            _layoutEditorSessions[tabId] = state;
+        if (_layoutState.EditorSessions is not null)
+            foreach (var (tabId, state) in _layoutState.EditorSessions)
+                _layoutEditorSessions[tabId] = state;
         if (_widget is not null &&
             !string.IsNullOrEmpty(_activeTabId) &&
             _layoutEditorSessions.TryGetValue(_activeTabId, out var activeState))
