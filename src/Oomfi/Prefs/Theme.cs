@@ -1,3 +1,7 @@
+using System.Reflection;
+using Vibekit.Core.Render;
+using Vibekit.Platform.Theme;
+
 namespace Oomfi;
 
 /// <summary>
@@ -67,9 +71,9 @@ public static class Theme
     public static void SyncCanvasChecker(object? renderer)
     {
         if (renderer is null) return;
-        // TODO[integration]: call renderer.SetCanvasCheckerColors /
-        // SetCanvasCheckerContrastRange once those methods are exposed on
-        // the concrete Vibekit renderer type.
+        var palette = HoloqTheme.ResolveActiveThemePalette();
+        Invoke(renderer, "SetCanvasCheckerColors", palette[PaletteSlot.BgChild], palette[PaletteSlot.BgFrame]);
+        Invoke(renderer, "SetCanvasCheckerContrastRange", 0f, 1f);
     }
 
     /// <summary>
@@ -85,11 +89,9 @@ public static class Theme
                 from: _lastThemeApplyState ?? "<init>", to: state);
             _lastThemeApplyState = state;
         }
-        // TODO[integration]: apply_holoq_theme + apply_holoq_implot_theme
-        // are ported by W4 on the vibekit side. Call them here by the
-        // expected names once visible.
-        // ApplyHoloqTheme(themePrefs);
-        // ApplyHoloqImplotTheme(themePrefs);
+        var adapter = new ThemePrefsAdapter(themePrefs);
+        HoloqTheme.ApplyHoloqTheme(adapter);
+        HoloqTheme.ApplyHoloqImplotTheme(adapter);
         SyncCanvasChecker(renderer);
     }
 
@@ -106,9 +108,66 @@ public static class Theme
     public static (object? Font, object? FontBold, object? NodeFontSource)
         InstallOomfiFonts(object impl)
     {
-        // TODO[integration]: InstallFontPairWithIcons lives on vibekit's
-        // font bootstrap. Return nulls until wired; callers tolerate
-        // null font_source.
-        return (null, null, null);
+        var assets = Path.Combine(AppContext.BaseDirectory, "gui", "assets");
+        var regular = Path.Combine(assets, "NotoSans.ttf");
+        var bold = Path.Combine(assets, "NotoSans_Condensed-ExtraBold.ttf");
+        var icons = Path.Combine(assets, "Font_Awesome_6_Free-Solid-900.otf");
+
+        if (File.Exists(regular))
+        {
+            var pair = Fonts.InstallFontPairWithIcons(
+                impl,
+                regularFontPath: regular,
+                regularFontSize: 16f,
+                boldFontPath: File.Exists(bold) ? bold : null,
+                iconPath: File.Exists(icons) ? icons : null,
+                iconSize: 14f);
+            _trace.TraceEvent("fonts.loaded", $"NotoSans 16px assets={assets}");
+            return (pair.Regular, pair.Bold, pair.Regular);
+        }
+
+        _trace.TraceEvent("fonts.assets_missing", assets);
+        var io = ImGui.GetIO();
+        io.Fonts.Clear();
+        var font = io.Fonts.AddFontDefault();
+        var handle = font.NativePtr is null ? IntPtr.Zero : (IntPtr)font.NativePtr;
+        Fonts.RebuildFontAtlas(impl);
+        return (handle, handle, handle);
+    }
+
+    private static void Invoke(object target, string name, params object[] args)
+    {
+        var method = target.GetType().GetMethod(
+            name,
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        method?.Invoke(target, args);
+    }
+
+    private sealed class ThemePrefsAdapter : IThemePrefs
+    {
+        private readonly OmfiThemePrefs prefs;
+
+        public ThemePrefsAdapter(OmfiThemePrefs prefs)
+        {
+            this.prefs = prefs;
+        }
+
+        public Vec4 Accent => ToVec4(prefs.Accent, new Vec4(0.80f, 0.16f, 0.16f, 1.00f));
+        public Vec4 AccentBg => ToVec4(prefs.AccentBg, new Vec4(0.61f, 0.23f, 0.23f, 1.00f));
+        public float Brightness => prefs.Brightness;
+        public ThemeMode Mode => prefs.Mode == 1 ? ThemeMode.Light : ThemeMode.Dark;
+        public bool FollowSystemTheme => prefs.FollowSystemTheme;
+        public int NodeSelectionHighlightMode => prefs.NodeSelectionHighlightMode;
+        public Vec4 NodeSelectionHighlightColor =>
+            ToVec4(prefs.NodeSelectionHighlightColor, new Vec4(1f, 1f, 1f, 1f));
+        public int NodeContextHighlightMode => prefs.NodeContextHighlightMode;
+        public Vec4 NodeContextHighlightColor =>
+            ToVec4(prefs.NodeContextHighlightColor, new Vec4(1f, 1f, 1f, 1f));
+
+        private static Vec4 ToVec4(float[] values, Vec4 fallback)
+        {
+            if (values.Length != 4) return fallback;
+            return new Vec4(values[0], values[1], values[2], values[3]);
+        }
     }
 }
