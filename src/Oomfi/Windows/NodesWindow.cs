@@ -45,6 +45,16 @@ namespace Oomfi;
 public sealed class NodesWindow : BaseWindow
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.nodes.editor");
+    private static readonly TraceLogger _windowTrace = TraceLogger.Get("oomfi.nodes.editor.window");
+
+    private static readonly IReadOnlyDictionary<string, float> WindowEditorTraceThresholds =
+        new Dictionary<string, float>
+        {
+            ["nodes.editor"]         = 20.0f,
+            ["nodes.editor.toolbar"] = 4.0f,
+            ["nodes.editor.palette"] = 6.0f,
+            ["nodes.editor.canvas"]  = 20.0f,
+        };
 
     // Palette sidebar width -- wide enough for long ComfyUI node names
     // like 'KSamplerAdvanced' without truncation.
@@ -77,9 +87,16 @@ public sealed class NodesWindow : BaseWindow
     // while app-session tab state remains the restart fallback.
     private readonly Dictionary<string, EditorSessionState> _layoutEditorSessions = new();
 
+    // The C# outer window still uses OmfiBaseWindow, not CanvasWindowBase, so
+    // the gizmo actor store lives here until the canvas-host bridge lands.
+    private readonly Dictionary<string, object> _canvasGizmos = new()
+    {
+        [RunnerGizmo.GizmoId] = new RunnerGizmo(),
+        [QueueGizmo.GizmoId] = new QueueGizmo(),
+    };
+
     // --- Node rename dialog binding -----------------------------------------
-    // TODO[integration]: DialogWindow + NodeGraphBase.SetNodeTitle hook.
-    private (object Model, string NodeId, string CurrentTitle)? _pendingNodeRename;
+    private (INodeGraph Model, string NodeId, string CurrentTitle)? _pendingNodeRename;
 
     /// <summary>
     /// Gallery drag-to-load callback -- wired by OomfiApp to load a workflow
@@ -123,8 +140,8 @@ public sealed class NodesWindow : BaseWindow
         set
         {
             _fontSource = value;
-            // TODO[integration]: NodeEditorWidget.FontSource setter once the
-            // widget exposes it.
+            if (_widget is not null)
+                _widget.FontSource = value;
         }
     }
 
@@ -192,21 +209,26 @@ public sealed class NodesWindow : BaseWindow
         {
             if (!string.IsNullOrEmpty(_activeTabId) && _activeTabId != tabId)
             {
-                // TODO[integration]: _widget.SnapshotState() — stash outgoing.
-                // _tabSessions[_activeTabId] = _widget.SnapshotState();
+                _tabSessions[_activeTabId] = _widget.SnapshotState();
             }
-            // TODO[integration]: _widget.Model / .Undo / .Delegate setters.
-            // if (!ReferenceEquals(_widget.Model, model)) { _widget.Model = model; modelReplaced = true; }
-            // _widget.Undo = undo;
-            // if (_delegate is not null) _widget.Delegate = _delegate;
+            if (!ReferenceEquals(_widget.Model, model))
+            {
+                _widget.Model = model;
+                modelReplaced = true;
+            }
+            _widget.Undo = undo;
+            if (_delegate is not null) _widget.Delegate = _delegate;
+            _widget.FontSource = _fontSource;
         }
 
         if ((created || modelReplaced) && rState is not null)
         {
-            // TODO[integration]: _widget.RestoreState(rState);
+            _widget.RestoreState(rState);
         }
 
         _activeTabId = tabId;
+        _widget.OnNodeRenameReq = OnNodeRename;
+        _widget.OnNodeInfoReq = OnNodeInfo;
         _catTree = BuildCategoryTree(model);
 
         _trace.TraceEvent(
@@ -237,7 +259,7 @@ public sealed class NodesWindow : BaseWindow
         _layoutEditorSessions.Remove(tabId);
         if (_activeTabId == tabId)
         {
-            // TODO[integration]: _widget?.Destroy();
+            _widget?.Destroy();
             _widget = null;
             _activeTabId = "";
         }
@@ -248,7 +270,7 @@ public sealed class NodesWindow : BaseWindow
     public void RebindDelegate(INodeRenderDelegate? @delegate)
     {
         _delegate = @delegate;
-        // TODO[integration]: _widget.Delegate = @delegate once the setter lands.
+        if (_widget is not null) _widget.Delegate = @delegate;
         _trace.TraceEvent(
             "workflow.window.delegate_rebound",
             $"delegate_type={@delegate?.GetType().Name ?? "null"} active_tab={_activeTabId}");
@@ -264,7 +286,7 @@ public sealed class NodesWindow : BaseWindow
         var states = new Dictionary<string, EditorSessionState>(_tabSessions);
         if (_widget is not null && !string.IsNullOrEmpty(_activeTabId))
         {
-            // TODO[integration]: states[_activeTabId] = _widget.SnapshotState();
+            states[_activeTabId] = _widget.SnapshotState();
         }
         return states;
     }
@@ -278,10 +300,17 @@ public sealed class NodesWindow : BaseWindow
     /// </summary>
     public bool BindCanvasGizmo(string gizmoId, params object[] args)
     {
-        _ = gizmoId;
-        _ = args;
-        // TODO[integration]: CanvasWindowBase.gizmo_mgr._gizmos[gizmoId].bind(*args)
-        return false;
+        if (!_canvasGizmos.TryGetValue(gizmoId, out var gizmo))
+        {
+            // TODO[integration]: python node_editor_window.py:420-436 reads
+            // CanvasWindow.gizmo_mgr._gizmos. The node_tools gizmo does not
+            // exist in the C# host store yet, so unresolved ids stay false.
+            return false;
+        }
+        var bind = gizmo.GetType().GetMethod("Bind");
+        if (bind is null) return false;
+        bind.Invoke(gizmo, args);
+        return true;
     }
 
     /// <summary>
@@ -300,14 +329,59 @@ public sealed class NodesWindow : BaseWindow
 
     public override void GuiInside()
     {
-        // TODO[integration]: full port needs:
-        //   - CanvasWindowBase.gui_gizmo_button()
-        //   - _gui_settings_button() + _gui_canvas_transform_button()
-        //   - top-toolbar routing via CanvasChromeRouting
-        //   - palette sidebar (_gui_palette) + editor canvas (_gui_editor_canvas)
-        //   - gallery drop target invisible button
-        //   - floating gizmo host deferred to GuiAfterWindow()
-        ImGui.TextDisabled("NodesWindow -- editor canvas pending integration.");
+        var routing = GetCanvasChromeRouting();
+        using (_windowTrace.TraceSpan(
+                   "nodes.editor.window",
+                   category: "nodes.editor",
+                   thresholdMs: WindowEditorTraceThresholds["nodes.editor"],
+                   ("palette_visible", _showPalette),
+                   ("top_toolbar_mode", routing.TopToolbarMode),
+                   ("queue_placement", routing.QueuePlacement)))
+        {
+            GuiSettingsButton();
+            ImGui.SameLine();
+            GuiCanvasTransformButton();
+            if (routing.TopToolbarMode == TopToolbarMode.Inline)
+            {
+                using (_windowTrace.TraceSpan(
+                           "nodes.editor.toolbar",
+                           category: "nodes.editor.toolbar",
+                           thresholdMs: WindowEditorTraceThresholds["nodes.editor.toolbar"]))
+                    GuiTopToolbar();
+            }
+
+            var widget = EnsureActiveWidget("render");
+            if (_showPalette && widget is not null)
+            {
+                var avail = ImGui.GetContentRegionAvail();
+                var paletteWidth = MathF.Min(PaletteWidth, avail.X * 0.4f);
+                using (_windowTrace.TraceSpan(
+                           "nodes.editor.palette",
+                           category: "nodes.editor.palette",
+                           thresholdMs: WindowEditorTraceThresholds["nodes.editor.palette"],
+                           ("width", paletteWidth)))
+                {
+                    ImGui.BeginChild("palette", new Vec2(paletteWidth, avail.Y), ImGuiChildFlags.Borders);
+                    GuiPalette();
+                    ImGui.EndChild();
+                }
+
+                ImGui.SameLine();
+                using (_windowTrace.TraceSpan(
+                           "nodes.editor.canvas",
+                           category: "nodes.editor.canvas",
+                           thresholdMs: WindowEditorTraceThresholds["nodes.editor.canvas"]))
+                    GuiEditorCanvas(widget, "editor");
+            }
+            else
+            {
+                using (_windowTrace.TraceSpan(
+                           "nodes.editor.canvas",
+                           category: "nodes.editor.canvas",
+                           thresholdMs: WindowEditorTraceThresholds["nodes.editor.canvas"]))
+                    GuiEditorCanvas(widget, "editor_full");
+            }
+        }
     }
 
     // ── Palette category tree ──────────────────────────────────────────────
@@ -322,11 +396,237 @@ public sealed class NodesWindow : BaseWindow
     private static CategoryNode BuildCategoryTree(WorkflowGraph model)
     {
         var root = new CategoryNode();
-        // TODO[integration]: iterate model.GetAllTypes() once NodeGraphBase
-        // exposes the type catalog accessor on the C# side. The Python code
-        // reads tdef.category and splits on '/'.
-        _ = model;
+        foreach (var tdef in model.GetAllTypes())
+        {
+            var node = root;
+            if (!string.IsNullOrEmpty(tdef.Category))
+            {
+                var parts = tdef.Category.Split('/');
+                foreach (var rawPart in parts)
+                {
+                    if (string.IsNullOrEmpty(rawPart)) continue;
+                    if (!node.Children.TryGetValue(rawPart, out var child))
+                    {
+                        child = new CategoryNode();
+                        node.Children[rawPart] = child;
+                    }
+                    node = child;
+                }
+            }
+            node.Types.Add(tdef);
+        }
         return root;
+    }
+
+    private NodeEditorWidget? EnsureActiveWidget(string reason)
+    {
+        if (_widget is not null) return _widget;
+        if (AppObj is not OomfiApp app) return null;
+        var workflowId = app.Workspace.ActiveId;
+        if (workflowId is null) return null;
+        _trace.TraceEvent("workflow.window.rebind", $"reason={reason} workflow_id={workflowId}");
+        app.Workspace.Activate(workflowId);
+        return _widget;
+    }
+
+    private void GuiTopToolbar()
+    {
+        NodeToolsGui.GuiTitle();
+        ImGui.SameLine();
+        NodeToolsGui.GuiPanel(_widget, _showPalette, SetPaletteVisible);
+        ImGui.Separator();
+    }
+
+    private void GuiSettingsButton()
+    {
+        if (ImGui.SmallButton("Settings"))
+            ImGui.OpenPopup("##nodes_window_settings");
+        if (ImGui.BeginPopup("##nodes_window_settings"))
+        {
+            ImGui.TextDisabled("Top toolbar");
+            var routing = GetCanvasChromeRouting();
+            ImGui.RadioButton("Inline in window", routing.TopToolbarMode == TopToolbarMode.Inline);
+            ImGui.RadioButton("Floating over canvas", routing.TopToolbarMode == TopToolbarMode.Floating);
+            ImGui.RadioButton("Hidden", routing.TopToolbarMode == TopToolbarMode.Off);
+            ImGui.Separator();
+            ImGui.TextDisabled($"Queue placement: {routing.QueuePlacement}");
+            // TODO[integration]: python node_editor_window.py:856 persists
+            // routing via app.update_layout_window_config; C# app bridge is
+            // not exposed yet, so this popup is read-only for now.
+            ImGui.EndPopup();
+        }
+    }
+
+    private void GuiCanvasTransformButton()
+    {
+        ImGui.BeginDisabled(_widget is null);
+        if (ImGui.SmallButton("View"))
+            _widget?.NavigateToContent(0.0f);
+        ImGui.EndDisabled();
+    }
+
+    private void GuiEditorCanvas(NodeEditorWidget? widget, string childId)
+    {
+        ImGui.BeginChild(childId, new Vec2(0.0f, 0.0f));
+        if (widget is not null)
+        {
+            widget.Gui();
+            GuiGalleryDropTarget();
+        }
+        else
+        {
+            var avail = ImGui.GetContentRegionAvail();
+            ImGui.Dummy(new Vec2(MathF.Max(1.0f, avail.X), MathF.Max(1.0f, avail.Y)));
+            DrawEditorOverlay("No workflow loaded", "Connect to ComfyUI or open a workflow to start editing.");
+        }
+        ImGui.EndChild();
+    }
+
+    private void DrawEditorOverlay(string title, string detail)
+    {
+        var drawList = ImGui.GetWindowDrawList();
+        var windowPos = ImGui.GetWindowPos();
+        var windowSize = ImGui.GetWindowSize();
+        if (windowSize.X <= 1.0f || windowSize.Y <= 1.0f) return;
+
+        var titleSize = ImGui.CalcTextSize(title);
+        var detailSize = ImGui.CalcTextSize(detail);
+        var boxW = MathF.Min(windowSize.X - 24.0f, MathF.Max(titleSize.X, detailSize.X) + 44.0f);
+        var boxH = titleSize.Y + detailSize.Y + 30.0f;
+        if (boxW <= 1.0f || boxH <= 1.0f) return;
+
+        var boxMin = new Vec2(windowPos.X + (windowSize.X - boxW) * 0.5f, windowPos.Y + (windowSize.Y - boxH) * 0.5f);
+        var boxMax = new Vec2(boxMin.X + boxW, boxMin.Y + boxH);
+        drawList.AddRectFilled(boxMin, boxMax, ImGui.GetColorU32(new Vec4(0.08f, 0.06f, 0.07f, 0.84f)), 8.0f);
+        drawList.AddRect(boxMin, boxMax, ImGui.GetColorU32(new Vec4(1.0f, 1.0f, 1.0f, 0.18f)), 8.0f);
+        drawList.AddText(new Vec2(boxMin.X + (boxW - titleSize.X) * 0.5f, boxMin.Y + 8.0f),
+            ImGui.GetColorU32(new Vec4(1.0f, 1.0f, 1.0f, 0.94f)), title);
+        drawList.AddText(new Vec2(boxMin.X + (boxW - detailSize.X) * 0.5f, boxMin.Y + titleSize.Y + 14.0f),
+            ImGui.GetColorU32(new Vec4(1.0f, 1.0f, 1.0f, 0.68f)), detail);
+    }
+
+    private void GuiGalleryDropTarget()
+    {
+        ImGui.SetCursorPos(new Vec2(0.0f, 0.0f));
+        ImGui.SetNextItemAllowOverlap();
+        ImGui.InvisibleButton("##gallery_drop", ImGui.GetWindowSize());
+        // TODO[integration]: python node_editor_window.py:962 consumes the
+        // GALLERY_PNG drag payload. The C# DnD payload bridge is not exposed
+        // in ImGui.NET app code yet, so OnGalleryDrop remains wired but idle.
+    }
+
+    private void GuiPalette()
+    {
+        ImGui.SetNextItemWidth(-1.0f);
+        ImGui.InputTextWithHint("##palette_search", "Search nodes...", ref _searchText, 256);
+        ImGui.Separator();
+
+        var widget = _widget;
+        if (widget is null || widget.Model is null)
+        {
+            ImGui.TextDisabled("No workflow loaded");
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(_searchText)) GuiPaletteSearch(widget.Model);
+        else GuiPaletteTree();
+    }
+
+    private void GuiPaletteSearch(INodeGraph model)
+    {
+        var query = _searchText.ToLowerInvariant();
+        var count = 0;
+        foreach (var tdef in model.GetAllTypes())
+        {
+            var label = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
+            if (!label.ToLowerInvariant().Contains(query) && !tdef.TypeId.ToLowerInvariant().Contains(query))
+                continue;
+            if (ImGui.Selectable($"{label}##search_{tdef.TypeId}", false))
+                AddNode(tdef.TypeId);
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip($"{tdef.TypeId}\n{tdef.Category}");
+            count++;
+        }
+        if (count == 0) ImGui.TextDisabled("No matching nodes");
+    }
+
+    private void GuiPaletteTree()
+    {
+        if (_catTree is null) return;
+        GuiCatNode(_catTree);
+    }
+
+    private void GuiCatNode(CategoryNode node)
+    {
+        foreach (var (name, child) in node.Children)
+        {
+            if (ImGui.TreeNode(name))
+            {
+                GuiCatNode(child);
+                ImGui.TreePop();
+            }
+        }
+        foreach (var tdef in node.Types)
+        {
+            var label = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
+            if (ImGui.Selectable($"{label}##cat_{tdef.TypeId}", false))
+                AddNode(tdef.TypeId);
+            if (ImGui.IsItemHovered() && !string.IsNullOrEmpty(tdef.Description))
+                ImGui.SetTooltip(tdef.Description);
+        }
+    }
+
+    private void AddNode(string typeId)
+    {
+        var model = _widget?.Model;
+        model?.AddNode(typeId, new Vec2(400.0f, 300.0f));
+    }
+
+    private void OnNodeRename(string nodeId, string currentTitle)
+    {
+        var widget = _widget;
+        if (widget is null || AppObj is not OomfiApp app) return;
+        _pendingNodeRename = (widget.Model, nodeId, currentTitle);
+        _trace.TraceEvent("nodes.rename.request", $"node_id={nodeId} current_title={currentTitle}");
+        var wnd = new Vibekit.Platform.Windows.DialogWindow(app);
+        wnd.Setup(
+            title: "Rename Node",
+            message: "Type a new title for this node.",
+            dialogType: Vibekit.Platform.Windows.DialogType.Input,
+            onConfirm: ConfirmNodeRename,
+            onCancel: CancelNodeRename,
+            initialValue: currentTitle,
+            inputHint: "node title");
+        app.OpenWindow(wnd);
+    }
+
+    private void OnNodeInfo(string nodeId)
+    {
+        _trace.TraceEvent("nodes.info.open", $"node_id={nodeId}");
+        if (AppObj is OomfiApp app && app.WindowSet.Properties is not null)
+            app.OpenWindow(app.WindowSet.Properties);
+    }
+
+    private void CancelNodeRename(Vibekit.Platform.Windows.BaseWindow _)
+    {
+        if (_pendingNodeRename is not null)
+            _trace.TraceEvent("nodes.rename.cancel", $"active_tab={_activeTabId}");
+        _pendingNodeRename = null;
+    }
+
+    private void ConfirmNodeRename(Vibekit.Platform.Windows.BaseWindow _, object? value)
+    {
+        var pending = _pendingNodeRename;
+        _pendingNodeRename = null;
+        if (pending is null) return;
+        var newTitle = (value as string ?? "").Trim();
+        if (newTitle == (pending.Value.CurrentTitle ?? "").Trim()) return;
+        pending.Value.Model.SetNodeTitle(pending.Value.NodeId, newTitle);
+        var resolvedTitle = string.IsNullOrEmpty(newTitle) ? "default title" : newTitle;
+        _trace.TraceTransition(
+            "nodes.rename",
+            from: string.IsNullOrEmpty(pending.Value.CurrentTitle) ? "none" : pending.Value.CurrentTitle,
+            to: resolvedTitle);
     }
 
     /// <summary>
@@ -358,13 +658,13 @@ public sealed class NodesWindow : BaseWindow
         _trace.TraceEvent(
             "nodes.window.opened",
             $"active_tab={_activeTabId} has_widget={_widget is not null} palette={_showPalette}");
-        // TODO[integration]: _ensure_active_widget(reason="window_open")
+        EnsureActiveWidget("window_open");
     }
 
     /// <summary>Explicit teardown -- call on app exit.</summary>
     public void Destroy()
     {
-        // TODO[integration]: _widget?.Destroy();
+        _widget?.Destroy();
         _widget = null;
         _tabSessions.Clear();
         _activeTabId = "";
