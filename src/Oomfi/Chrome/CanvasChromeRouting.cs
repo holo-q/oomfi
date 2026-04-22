@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace Oomfi;
 
 /// <summary>
@@ -19,6 +21,18 @@ public sealed record CanvasChromeRouting(TopToolbarMode TopToolbarMode, QueuePla
             rawTopToolbarMode = raw.TryGetValue("tools_layout", out var v2) ? v2 : "floating";
         var top = CoerceTopToolbarMode(rawTopToolbarMode);
         var queue = CoerceQueuePlacement(raw.TryGetValue("queue_placement", out var q) ? q : "card");
+        if (top == TopToolbarMode.Off && queue == QueuePlacement.Toolbar)
+            queue = QueuePlacement.Card;
+        return new CanvasChromeRouting(top, queue);
+    }
+
+    public static CanvasChromeRouting FromLayoutConfig(JsonObject raw)
+    {
+        var rawTopToolbarMode = ReadString(raw, "top_toolbar_mode");
+        if (rawTopToolbarMode is null)
+            rawTopToolbarMode = ReadString(raw, "tools_layout") ?? "floating";
+        var top = CoerceTopToolbarMode(rawTopToolbarMode);
+        var queue = CoerceQueuePlacement(ReadString(raw, "queue_placement") ?? "card");
         if (top == TopToolbarMode.Off && queue == QueuePlacement.Toolbar)
             queue = QueuePlacement.Card;
         return new CanvasChromeRouting(top, queue);
@@ -47,4 +61,12 @@ public sealed record CanvasChromeRouting(TopToolbarMode TopToolbarMode, QueuePla
         TopToolbarMode.Off => "off",
         _ => "floating",
     };
+
+    private static string? ReadString(JsonObject raw, string key)
+    {
+        if (!raw.TryGetPropertyValue(key, out var value) || value is null) return null;
+        return value.GetValueKind() == JsonValueKind.String
+            ? value.GetValue<string>()
+            : value.ToString();
+    }
 }

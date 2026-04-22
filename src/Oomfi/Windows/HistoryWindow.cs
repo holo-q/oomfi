@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Vibekit.Platform.Layout;
 
 namespace Oomfi;
@@ -12,7 +13,7 @@ public sealed record HistoryWindowConfig(
     string ShiftAction = "show_on_bench");
 
 /// <summary>Global-first output history with workflow drill-down.</summary>
-public sealed class HistoryWindow : BaseWindow<OomfiApp>, ILayoutAwareWindow
+public sealed class HistoryWindow : BaseWindow<OomfiApp>
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.history");
 
@@ -50,10 +51,7 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>, ILayoutAwareWindow
             onFallbackAction: App.Net.DeleteHistoryEntry);
     }
 
-    // `new` hides BaseWindow.CaptureLayoutState (JsonObject shape) for the
-    // ILayoutAwareWindow dict contract LayoutManager consumes today. TODO:
-    // unify the two shapes onto one JsonObject path in a follow-up.
-    public new IReadOnlyDictionary<string, object?>? CaptureLayoutState() => new Dictionary<string, object?>
+    public override JsonObject? CaptureLayoutState() => new()
     {
         ["scope"] = Scope,
         ["presentation"] = Presentation,
@@ -61,9 +59,17 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>, ILayoutAwareWindow
         ["shift_action"] = ShiftAction,
     };
 
-    public void RestoreLayoutState(IReadOnlyDictionary<string, object?> config)
+    public override object? DecodeLayoutState(JsonObject config) => DecodeHistoryWindowConfig(config);
+
+    public override void RestoreLayoutState(object? config)
     {
-        _layout = DecodeHistoryWindowConfig(config);
+        _layout = config switch
+        {
+            HistoryWindowConfig state => state,
+            JsonObject obj => DecodeHistoryWindowConfig(obj),
+            IReadOnlyDictionary<string, object?> legacy => DecodeHistoryWindowConfig(legacy),
+            _ => new HistoryWindowConfig(),
+        };
         _trace.TraceEvent("history.window.layout.restored",
             $"scope={Scope} presentation={Presentation} primary={PrimaryAction} shift={ShiftAction}");
     }
@@ -107,6 +113,27 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>, ILayoutAwareWindow
             ShiftAction: shiftAction);
     }
 
+    private static HistoryWindowConfig DecodeHistoryWindowConfig(JsonObject raw)
+    {
+        var scope = ReadString(raw, "scope", "global");
+        if (!Contains(HistorySurface.Scopes, scope)) scope = "global";
+
+        var presentation = ReadString(raw, "presentation", "table");
+        if (!Contains(HistorySurface.Presentations, presentation)) presentation = "table";
+
+        var primaryAction = ReadString(raw, "primary_action", "select_output");
+        if (!ContainsAction(primaryAction)) primaryAction = "select_output";
+
+        var shiftAction = ReadString(raw, "shift_action", "show_on_bench");
+        if (!ContainsAction(shiftAction)) shiftAction = "show_on_bench";
+
+        return new HistoryWindowConfig(
+            Scope: scope,
+            Presentation: presentation,
+            PrimaryAction: primaryAction,
+            ShiftAction: shiftAction);
+    }
+
     private static string ReadString(
         IReadOnlyDictionary<string, object?> raw,
         string key,
@@ -120,6 +147,15 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>, ILayoutAwareWindow
             return string.IsNullOrEmpty(text) ? fallback : text;
         }
         var converted = value.ToString();
+        return string.IsNullOrEmpty(converted) ? fallback : converted;
+    }
+
+    private static string ReadString(JsonObject raw, string key, string fallback)
+    {
+        if (!raw.TryGetPropertyValue(key, out var value) || value is null) return fallback;
+        var converted = value.GetValueKind() == JsonValueKind.String
+            ? value.GetValue<string>()
+            : value.ToString();
         return string.IsNullOrEmpty(converted) ? fallback : converted;
     }
 

@@ -91,9 +91,17 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
         ["show_node_meta"] = _layout.ShowNodeMeta,
     };
 
+    public override object? DecodeLayoutState(JsonObject config) => DecodeLayout(config);
+
     public override void RestoreLayoutState(object? config)
     {
-        _layout = DecodeLayout(config is JsonObject obj ? FromJsonObject(obj) : new Dictionary<string, object?>());
+        _layout = config switch
+        {
+            DrawerWindowConfig state => state,
+            JsonObject obj => DecodeLayout(obj),
+            IReadOnlyDictionary<string, object?> legacy => DecodeLayout(legacy),
+            _ => new DrawerWindowConfig(),
+        };
         _trace.TraceEvent("drawer.window.layout.restored",
             $"show_meta={_layout.ShowNodeMeta}");
     }
@@ -224,12 +232,13 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
         return new DrawerWindowConfig(bool.TryParse(value.ToString(), out var parsed) && parsed);
     }
 
-    private static Dictionary<string, object?> FromJsonObject(JsonObject obj)
+    private static DrawerWindowConfig DecodeLayout(JsonObject raw)
     {
-        var result = new Dictionary<string, object?>();
-        foreach (var (key, value) in obj)
-            result[key] = value is null ? null : JsonSerializer.Deserialize<object>(value.ToJsonString());
-        return result;
+        if (!raw.TryGetPropertyValue("show_node_meta", out var value) || value is null)
+            return new DrawerWindowConfig();
+        if (value.GetValueKind() == JsonValueKind.True) return new DrawerWindowConfig(true);
+        if (value.GetValueKind() == JsonValueKind.False) return new DrawerWindowConfig(false);
+        return new DrawerWindowConfig(bool.TryParse(value.ToString(), out var parsed) && parsed);
     }
 }
 

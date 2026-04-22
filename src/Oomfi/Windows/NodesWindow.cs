@@ -389,10 +389,17 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         };
     }
 
+    public override object? DecodeLayoutState(JsonObject config) => NodesWindowLayoutState.FromConfig(config);
+
     public override void RestoreLayoutState(object? config)
     {
-        var raw = config is JsonObject obj ? FromJsonObject(obj) : new Dictionary<string, object?>();
-        _layoutState = NodesWindowLayoutState.FromConfig(raw);
+        _layoutState = config switch
+        {
+            NodesWindowLayoutState state => state,
+            JsonObject obj => NodesWindowLayoutState.FromConfig(obj),
+            IReadOnlyDictionary<string, object?> legacy => NodesWindowLayoutState.FromConfig(legacy),
+            _ => new NodesWindowLayoutState(),
+        };
         _showPalette = _layoutState.ShowPalette;
         _layoutEditorSessions.Clear();
         if (_layoutState.EditorSessions is not null)
@@ -407,14 +414,6 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
             $"show_palette={_showPalette} tabs={_layoutEditorSessions.Count} " +
             $"active_tab={_activeTabId} top_toolbar={_layoutState.TopToolbarMode} " +
             $"queue={_layoutState.QueuePlacement}");
-    }
-
-    private static Dictionary<string, object?> FromJsonObject(JsonObject obj)
-    {
-        var result = new Dictionary<string, object?>();
-        foreach (var (key, value) in obj)
-            result[key] = value is null ? null : JsonSerializer.Deserialize<object>(value.ToJsonString());
-        return result;
     }
 
     // ── GUI ────────────────────────────────────────────────────────────────
@@ -841,12 +840,35 @@ public sealed record NodesWindowLayoutState(
             routing.QueuePlacement);
     }
 
+    public static NodesWindowLayoutState FromConfig(JsonObject raw)
+    {
+        var showPalette = ReadBool(raw, "show_palette", true);
+        var routing = CanvasChromeRouting.FromLayoutConfig(raw);
+        var sessions = new Dictionary<string, EditorSessionState>();
+        var rawSessions = raw.TryGetPropertyValue("editor_sessions", out var value) ? value : null;
+        foreach (var (tabId, payload) in ReadSessionPayloads(rawSessions))
+            sessions[tabId] = EditorSessionFromPayload(payload);
+        return new NodesWindowLayoutState(
+            showPalette,
+            sessions,
+            routing.TopToolbarMode,
+            routing.QueuePlacement);
+    }
+
     private static bool ReadBool(IReadOnlyDictionary<string, object?> raw, string key, bool fallback)
     {
         if (!raw.TryGetValue(key, out var value) || value is null) return fallback;
         if (value is bool b) return b;
         if (value is JsonElement { ValueKind: JsonValueKind.True }) return true;
         if (value is JsonElement { ValueKind: JsonValueKind.False }) return false;
+        return bool.TryParse(value.ToString(), out var parsed) ? parsed : fallback;
+    }
+
+    private static bool ReadBool(JsonObject raw, string key, bool fallback)
+    {
+        if (!raw.TryGetPropertyValue(key, out var value) || value is null) return fallback;
+        if (value.GetValueKind() == JsonValueKind.True) return true;
+        if (value.GetValueKind() == JsonValueKind.False) return false;
         return bool.TryParse(value.ToString(), out var parsed) ? parsed : fallback;
     }
 
@@ -863,6 +885,11 @@ public sealed record NodesWindowLayoutState(
             foreach (var property in obj.EnumerateObject())
                 yield return (property.Name, property.Value);
         }
+        if (raw is JsonObject jsonObject)
+        {
+            foreach (var (key, value) in jsonObject)
+                yield return (key, value);
+        }
     }
 
     private static EditorSessionState EditorSessionFromPayload(object? payload)
@@ -878,6 +905,12 @@ public sealed record NodesWindowLayoutState(
         {
             foreach (var property in obj.EnumerateObject())
                 dict[property.Name] = property.Value;
+            return EditorSessionState.FromDict(CoerceSessionDict(dict));
+        }
+        if (payload is JsonObject jsonObject)
+        {
+            foreach (var (key, value) in jsonObject)
+                if (value is not null) dict[key] = value;
             return EditorSessionState.FromDict(CoerceSessionDict(dict));
         }
         return new EditorSessionState();
