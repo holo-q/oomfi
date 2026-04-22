@@ -16,14 +16,19 @@ namespace Oomfi;
 /// </summary>
 public sealed class RunnerWindow : BaseWindow
 {
-    // TODO[integration]: AppNet, AppContext types (W14)
-    private object? _server;
+    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.runner");
+
+    private AppNet? _server;
 
     public RunnerWindow(object app) : base(app, "Runner")
     {
     }
 
-    public void BindServer(object server) => _server = server;
+    public void BindServer(AppNet server)
+    {
+        _server = server;
+        _trace.TraceEvent("runner.window.bound", $"address={server.Address}");
+    }
 
     public override void GuiInside()
     {
@@ -33,6 +38,10 @@ public sealed class RunnerWindow : BaseWindow
             ImGui.TextDisabled("Runner: server not bound");
             return;
         }
-        // TODO[integration]: gui_runner_panel(server, server.execution_view())
+        // TODO[integration]: GuiRunnerPanel.Gui is still partially stubbed in
+        // oomfi/src/Oomfi/Windows/GuiRunnerPanel.cs; this window now mirrors
+        // python runner_window.py by hosting that shared panel with a live
+        // AppNet + per-frame ServerExecutionView snapshot.
+        GuiRunnerPanel.Gui(server, server.ExecutionView());
     }
 }
