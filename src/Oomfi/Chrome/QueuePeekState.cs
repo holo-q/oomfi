@@ -17,7 +17,7 @@ public sealed record QueuePeekState(
     bool Executing,
     int QueueRemaining,
     string? PromptId,
-    object? Snapshot /* TODO[integration]: QueueStatus from Oomfi.Client (W12) */)
+    QueueStatus? Snapshot)
 {
     public bool Visible => Executing || QueueRemaining > 0;
 
@@ -53,10 +53,10 @@ public interface IQueueLiveView
 /// <summary>Queue listing + queue peek body for queue-oriented hosts.</summary>
 public static class QueuePeek
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.queue.peek");
+    private static readonly TraceLogger trace = TraceLogger.Get("oomfi.queue.peek");
 
     /// <summary>Build queue peek truth from live execution state + optional snapshot.</summary>
-    public static QueuePeekState BuildState(IQueueLiveView view, object? snapshot) =>
+    public static QueuePeekState BuildState(IQueueLiveView view, QueueStatus? snapshot) =>
         new(view.Executing, Math.Max(0, view.QueueRemaining), view.PromptId, snapshot);
 
     /// <summary>
@@ -68,10 +68,26 @@ public static class QueuePeek
     public static int CalcRowCount(QueuePeekState state, int maxPending)
     {
         if (!state.Visible) return 1;
-        // TODO[integration]: consult QueueStatus.Running/Pending when QueueStatus is ported.
+        var status = state.Snapshot;
         var rows = 0;
-        if (state.Executing) rows += 1 + 1;
-        if (state.QueuedCount > 0) rows += (rows > 0 ? 1 : 0) + 1 + 1;
+
+        if (state.Executing)
+        {
+            var runningRows = status is not null && status.Running.Count > 0
+                ? status.Running.Count
+                : 1;
+            rows += 1 + runningRows;
+        }
+
+        if (state.QueuedCount > 0)
+        {
+            if (rows > 0) rows += 1;
+            var pendingRows = status is not null && status.Pending.Count > 0
+                ? Math.Min(status.Pending.Count, maxPending)
+                : 1;
+            rows += 1 + pendingRows;
+        }
+
         return Math.Max(1, rows);
     }
 
@@ -85,11 +101,65 @@ public static class QueuePeek
                                     string emptyHint = "Queue is empty")
     {
         if (!state.Visible) { ImGui.TextDisabled(emptyHint); return; }
-        // TODO[integration]: full port needs QueueStatus / QueueItem from Oomfi.Client (W12).
+
+        var status = state.Snapshot;
+
+        if (state.Executing)
+        {
+            ImGui.TextDisabled("Running");
+            var running = status?.Running;
+            if (running is not null && running.Count > 0)
+            {
+                for (var i = 0; i < running.Count; i++)
+                {
+                    GuiQueueItem(
+                        running[i],
+                        running: true,
+                        workflowLabel,
+                        runForPrompt,
+                        onReveal,
+                        onRemove: null);
+                }
+            }
+            else
+            {
+                GuiLiveRunningItem(
+                    state.PromptId,
+                    workflowLabel,
+                    runForPrompt,
+                    onReveal);
+            }
+        }
+
+        if (state.QueuedCount > 0)
+        {
+            if (state.Executing) ImGui.Spacing();
+            var pending = status?.Pending;
+            if (pending is not null && pending.Count > 0)
+            {
+                ImGui.TextDisabled("Pending");
+                var limit = Math.Min(pending.Count, maxPending);
+                for (var i = 0; i < limit; i++)
+                {
+                    GuiQueueItem(
+                        pending[i],
+                        running: false,
+                        workflowLabel,
+                        runForPrompt,
+                        onReveal,
+                        onRemove);
+                }
+            }
+            else
+            {
+                ImGui.TextDisabled("Queue");
+                GuiLiveQueuedCount(state.QueuedCount, executing: state.Executing);
+            }
+        }
     }
 
     /// <summary>Render Running/Pending sections of a ComfyUI queue snapshot.</summary>
-    public static void GuiQueueListing(object? status,
+    public static void GuiQueueListing(QueueStatus? status,
                                        WorkflowLabelFn workflowLabel,
                                        WorkflowLabelLookup runForPrompt,
                                        Action<string>? onReveal = null,
@@ -98,6 +168,162 @@ public static class QueuePeek
                                        string emptyHint = "Queue is empty")
     {
         if (status is null) { ImGui.TextDisabled("Fetching queue snapshot..."); return; }
-        // TODO[integration]
+
+        if (status.Running.Count > 0)
+        {
+            ImGui.TextDisabled("Running");
+            for (var i = 0; i < status.Running.Count; i++)
+            {
+                GuiQueueItem(
+                    status.Running[i],
+                    running: true,
+                    workflowLabel,
+                    runForPrompt,
+                    onReveal,
+                    onRemove: null);
+            }
+        }
+
+        if (status.Pending.Count > 0)
+        {
+            if (status.Running.Count > 0) ImGui.Spacing();
+            ImGui.TextDisabled("Pending");
+            var limit = Math.Min(status.Pending.Count, maxPending);
+            for (var i = 0; i < limit; i++)
+            {
+                GuiQueueItem(
+                    status.Pending[i],
+                    running: false,
+                    workflowLabel,
+                    runForPrompt,
+                    onReveal,
+                    onRemove);
+            }
+        }
+        else if (status.Running.Count == 0)
+        {
+            ImGui.TextDisabled(emptyHint);
+        }
     }
+
+    private static void GuiLiveRunningItem(
+        string? promptId,
+        WorkflowLabelFn workflowLabel,
+        WorkflowLabelLookup runForPrompt,
+        Action<string>? onReveal)
+    {
+        var run = runForPrompt(promptId);
+        var workflowLabelText = "";
+        var statusText = "running";
+        if (run is not null)
+        {
+            workflowLabelText = !string.IsNullOrEmpty(run.WorkflowLabel)
+                ? run.WorkflowLabel
+                : workflowLabel(run.WorkflowId);
+            statusText = run.Status;
+        }
+
+        ImGui.Text(ShortPrompt(promptId, "current prompt"));
+        if (!string.IsNullOrEmpty(workflowLabelText))
+        {
+            ImGui.SameLine();
+            ImGui.TextDisabled(workflowLabelText);
+        }
+        ImGui.SameLine();
+        ImGui.TextDisabled(statusText);
+
+        if (onReveal is not null && !string.IsNullOrEmpty(promptId))
+        {
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Show"))
+            {
+                trace.TraceEvent(
+                    "queue.peek.reveal.clicked",
+                    $"prompt_id={promptId} workflow_id={run?.WorkflowId} " +
+                    $"workflow_label={NullIfEmpty(workflowLabelText)} status={statusText}");
+                onReveal(promptId);
+            }
+        }
+    }
+
+    private static void GuiLiveQueuedCount(int count, bool executing)
+    {
+        var noun = count == 1 ? "item" : "items";
+        var prefix = executing ? "more " : "";
+        ImGui.TextDisabled($"{count} {prefix}{noun} queued");
+    }
+
+    private static void GuiQueueItem(
+        QueueItem item,
+        bool running,
+        WorkflowLabelFn workflowLabel,
+        WorkflowLabelLookup runForPrompt,
+        Action<string>? onReveal,
+        Action<string>? onRemove)
+    {
+        ImGui.PushID(item.PromptId);
+        try
+        {
+            var run = runForPrompt(item.PromptId);
+            var workflowLabelText = "";
+            var statusText = running ? "running" : "queued";
+            if (run is not null)
+            {
+                workflowLabelText = !string.IsNullOrEmpty(run.WorkflowLabel)
+                    ? run.WorkflowLabel
+                    : workflowLabel(run.WorkflowId);
+                statusText = run.Status;
+            }
+
+            ImGui.Text($"#{item.Number}  {ShortPrompt(item.PromptId, "")}");
+            if (!string.IsNullOrEmpty(workflowLabelText))
+            {
+                ImGui.SameLine();
+                ImGui.TextDisabled(workflowLabelText);
+            }
+            ImGui.SameLine();
+            ImGui.TextDisabled(statusText);
+
+            if (onReveal is not null)
+            {
+                ImGui.SameLine();
+                if (ImGui.SmallButton("Show"))
+                {
+                    trace.TraceEvent(
+                        "queue.item.reveal.clicked",
+                        $"prompt_id={item.PromptId} prompt_number={item.Number} running={running} " +
+                        $"workflow_id={run?.WorkflowId} workflow_label={NullIfEmpty(workflowLabelText)} " +
+                        $"status={statusText}");
+                    onReveal(item.PromptId);
+                }
+            }
+
+            if (onRemove is not null)
+            {
+                ImGui.SameLine();
+                if (ImGui.SmallButton("Remove"))
+                {
+                    trace.TraceEvent(
+                        "queue.item.remove.clicked",
+                        $"prompt_id={item.PromptId} prompt_number={item.Number} running={running} " +
+                        $"workflow_id={run?.WorkflowId} workflow_label={NullIfEmpty(workflowLabelText)} " +
+                        $"status={statusText}");
+                    onRemove(item.PromptId);
+                }
+            }
+        }
+        finally
+        {
+            ImGui.PopID();
+        }
+    }
+
+    private static string ShortPrompt(string? promptId, string fallback)
+    {
+        if (string.IsNullOrEmpty(promptId)) return fallback;
+        return promptId.Length > 12 ? promptId[..12] : promptId;
+    }
+
+    private static string? NullIfEmpty(string value) =>
+        string.IsNullOrEmpty(value) ? null : value;
 }
