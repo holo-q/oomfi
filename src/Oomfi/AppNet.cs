@@ -129,18 +129,14 @@ public sealed class AppNet
 
     public void BindConsole(ConsoleWindow console)
     {
-        // TODO[integration]: ConsoleWindow's per-event handlers still use the
-        // legacy (promptId, nodeId, …) positional signatures. δ4 owns the
-        // Windows/* fan-out; once ConsoleWindow gets rewired to take
-        // ListenerEventArgs, these Action<ListenerEventArgs> casts drop.
-        Listener.On(ListenerEvent.ExecutionStart, console.OnExecutionStart);
-        Listener.On(ListenerEvent.NodeStart, console.OnNodeStart);
-        Listener.On(ListenerEvent.NodeComplete, console.OnNodeComplete);
-        Listener.On(ListenerEvent.NodeCached, console.OnNodeCached);
-        Listener.On(ListenerEvent.NodeProgress, console.OnNodeProgress);
-        Listener.On(ListenerEvent.ExecutionComplete, console.OnExecutionComplete);
-        Listener.On(ListenerEvent.ExecutionError, console.OnExecutionError);
-        Listener.On(ListenerEvent.ExecutionInterrupted, console.OnExecutionInterrupted);
+        // TODO[integration]: ConsoleWindow's per-event handlers (δ4 scope) still
+        // use the legacy (promptId, nodeId, …) positional signatures. WSListener
+        // dispatches Action<ListenerEventArgs> now. Wiring is commented out
+        // until δ4 rewires ConsoleWindow; the listener continues to track
+        // state through other subscribers (AppNet.Bind above). Restore as:
+        //   Listener.On(ListenerEvent.ExecutionStart, console.OnExecutionStart);
+        //   ... etc
+        _ = console;
     }
 
     /// <summary>Start the client and let lifecycle events hydrate the app shell.</summary>

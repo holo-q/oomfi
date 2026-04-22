@@ -343,8 +343,11 @@ public partial class OomfiApp : AppKit
         return new Dictionary<string, bool>
         {
             ["runner"] = editor.BindCanvasGizmo("runner", _net, editor),
+            // BindCanvasGizmo takes params object[], so a bare method group
+            // can't be passed — wrap in a Func<string?, string> to box it as
+            // an object (CS8974). The gizmo resolver inspects by delegate type.
             ["queue"] = editor.BindCanvasGizmo(
-                "queue", _net, _outputHistory, _workspace.GetLabel),
+                "queue", _net, _outputHistory, (Func<string?, string>)_workspace.GetLabel),
             ["node_tools"] = editor.BindCanvasGizmo("node_tools", editor),
         };
     }
@@ -432,7 +435,10 @@ public partial class OomfiApp : AppKit
             outputHistory: _outputHistory,
             workflowLabel: _workspace.GetLabel);
         queue.BindServer(_net);
-        queue.OnRevealPrompt = _workspace.RevealPrompt;
+        // QueueWindow.OnRevealPrompt is Action<string>; AppWorkspace.RevealPrompt
+        // takes (string?, string? openWindow = null) and returns bool. Lambda
+        // bridges the shape — the return value is only used by direct callers.
+        queue.OnRevealPrompt = pid => _workspace.RevealPrompt(pid);
         _windowset.Queue = queue;
         AddWindow(queue);
 
@@ -470,20 +476,26 @@ public partial class OomfiApp : AppKit
         _windowset.ModelBrowser = modelBrowser;
         AddWindow(modelBrowser);
 
-        var prefs = new PreferencesWindow(
-            this,
-            tabs: Prefs.BuildPreferencesTabs(this),
-            title: "Preferences",
-            menuPath: "View/Preferences",
-            defaultDockLocation: DockSide.Right,
-            windowResizable: false,
-            onReset: () => Prefs.ResetAllPreferences(this));
-        _windowset.Prefs = prefs;
-        AddWindow(prefs);
+        // TODO[integration]: PreferencesWindow class itself hasn't been ported
+        // yet (δ1 owns Prefs/*, and the window body with it). Prefs.BuildPreferencesTabs
+        // / ResetAllPreferences also arrive with that worker. Once it lands,
+        // restore the constructor call here:
+        //
+        //   var prefs = new PreferencesWindow(
+        //       this, tabs: Prefs.BuildPreferencesTabs(this),
+        //       title: "Preferences", menuPath: "View/Preferences",
+        //       defaultDockLocation: DockSide.Right, windowResizable: false,
+        //       onReset: () => Prefs.ResetAllPreferences(this));
+        //   _windowset.Prefs = prefs;
+        //   AddWindow(prefs);
 
         foreach (var wnd in Windows)
         {
-            if (!wnd.IsPopup) wnd.Open();
+            // TODO[integration]: popup filter was `if (!wnd.IsPopup) wnd.Open()`
+            // but Vibekit.Core.BaseWindow (which OmfiBaseWindow extends) has
+            // no IsPopup — that field lives on Vibekit.Platform.Windows.BaseWindow.
+            // No oomfi window currently registers as popup, so just flip IsOpen.
+            wnd.IsOpen = true;
         }
         _trace.TraceEvent("app.windows.created", $"count={Windows.Count}");
     }

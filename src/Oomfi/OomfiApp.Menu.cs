@@ -228,19 +228,13 @@ public partial class OomfiApp
         if (_workspace is null) return;
         ImGui.Separator();
         var items = _workspace.Tabs.Select(t => (t.Id, t.Name)).ToList();
-        // TODO[integration]: tab_strip widget — TabStrip.Render(…) landing
-        // in Vibekit.Core.Widgets.
-        var clicked = TabStrip.Render(
-            "workflows",
-            items,
-            _workspace.ActiveId ?? "",
-            onClose: _workspace.Close,
-            onAdd: _workspace.New);
-        if (clicked is not null)
-        {
-            _trace.TraceEvent("app.menu.tab_strip.activate",
-                $"workflow={clicked} tabs={items.Count}");
-            _workspace.Activate(clicked);
-        }
+        // TODO[integration]: tab_strip widget. TabStrip.Render(…) isn't in
+        // Vibekit.Core.Widgets yet — sibling worker owns the port. When it
+        // lands restore:
+        //   var clicked = TabStrip.Render("workflows", items,
+        //       _workspace.ActiveId ?? "", onClose: _workspace.Close,
+        //       onAdd: _workspace.New);
+        //   if (clicked is not null) { ...; _workspace.Activate(clicked); }
+        _ = items;
     }
 }
