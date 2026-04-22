@@ -18,7 +18,7 @@ namespace Oomfi;
 /// TODO move to vibekit and make into a proper Unity3D style inspector for an
 /// app-wide selection model.
 ///
-/// Composes a <see cref="Widgets.Nodes.ParamSurface"/> for the actual widget
+/// Composes a <see cref="ParamSurface"/> for the actual widget
 /// rendering — the surface owns multiline editor state and the typed widget
 /// dispatch vocabulary.
 /// </summary>

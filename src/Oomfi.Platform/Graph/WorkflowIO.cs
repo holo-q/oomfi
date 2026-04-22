@@ -1,3 +1,5 @@
+using Vibekit.Core.Util;
+
 namespace Oomfi.Platform;
 
 // TODO[integration]: NodeRegistry, ComfyNodeDef reside in Oomfi.Client.
@@ -109,8 +111,9 @@ public static class WorkflowIO
             foreach (var node in nodes)
             {
                 posDict[node.Id] = (node.Position.X, node.Position.Y);
-                if (node.Size is Size2 sz)
-                    szDict[node.Id] = (sz.Width, sz.Height);
+                // GraphNode.Size is Vec2? in pixel dims.
+                if (node.Size is { } sz)
+                    szDict[node.Id] = (sz.X, sz.Y);
             }
             positions = posDict.Count > 0 ? posDict : null;
             sizes     = szDict.Count > 0 ? szDict : null;

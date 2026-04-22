@@ -1,3 +1,5 @@
+using Vibekit.Core.Chrome;
+using Vibekit.Platform.Undo;
 using Vibekit.Tracing;
 
 // Port of oomfi/app_workspace.py — the live multi-workflow workspace.

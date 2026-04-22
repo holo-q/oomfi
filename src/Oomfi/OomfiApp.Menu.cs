@@ -1,4 +1,5 @@
 using ImGuiNET;
+using Vibekit.Platform.Menus;
 using Vibekit.Tracing;
 
 // Port of oomfi/app_menu_mixin.py — menu commands + workflow tab strip.
@@ -203,14 +204,9 @@ public partial class OomfiApp
         _workspace?.Undoable?.Redo();
     }
 
-    [MenuCommand("File/Quit", Icon = "power-off")]
-    public new void Quit()
-    {
-        TraceMenuAction("file.quit");
-        // Shadow OomfiApp.Quit() intentionally — the menu command name is
-        // the authority here. (The partial-class Quit method in the root
-        // file calls the same request_quit pathway.)
-    }
+    // File/Quit menu binding lives on the real Quit() in OomfiApp.cs —
+    // the App+Gui merge collapsed what used to be two classes into one
+    // partial, so the shadow is gone. One method, one command, one entry.
 
     // ── Enabled-when predicates used by MenuCommand attributes ───────────
 

@@ -1,3 +1,4 @@
+using Vibekit.Core.Chrome;
 using Vibekit.Tracing;
 
 // Port of oomfi/app_net.py — standalone collaborator that owns the live

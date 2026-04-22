@@ -1,4 +1,5 @@
 using ImGuiNET;
+using Vibekit.Core.Chrome;
 using Vibekit.Tracing;
 
 // Port of oomfi/app_dnd_handlers.py — DropRouter / file-drop classification.

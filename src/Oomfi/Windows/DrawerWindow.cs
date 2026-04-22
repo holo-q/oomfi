@@ -8,7 +8,7 @@ namespace Oomfi;
 /// can land on a coherent substrate before introducing more opinionated
 /// control surfaces.
 ///
-/// Composes a <see cref="Widgets.Nodes.ParamSurface"/> for parameter widget
+/// Composes a <see cref="ParamSurface"/> for parameter widget
 /// rendering — no longer inherits from PropertiesWindow. Each surface
 /// maintains independent multiline editor state (cursor, selection, undo)
 /// while sharing the same ComfyUI widget vocabulary.

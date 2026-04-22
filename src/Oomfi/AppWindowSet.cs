@@ -1,5 +1,8 @@
 // Port of oomfi/app_window_set.py — owns the app's long-lived window handles
 // plus expressive window surface used by other actors at runtime.
+
+using Vibekit.Platform.Undo;
+
 namespace Oomfi;
 
 /// <summary>

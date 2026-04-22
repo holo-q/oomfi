@@ -1,3 +1,6 @@
+using Vibekit.Core.Render;
+using Vibekit.Platform.Windows;
+
 namespace Oomfi;
 
 /// <summary>

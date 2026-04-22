@@ -1,3 +1,5 @@
+using Vibekit.Canvas;
+
 namespace Oomfi;
 
 /// <summary>

@@ -1,9 +1,14 @@
 using System.Text.Json;
-using Vibekit.Abstractions;
 using Vibekit.Core;
+using Vibekit.Core;
+using Vibekit.Core.Chrome;
+using Vibekit.Core.Render;
+using Vibekit.Platform.Layout;
 using Vibekit.Platform.Preferences;
 using Vibekit.Platform.Storage;
+using Vibekit.Platform.Windows;
 using Vibekit.Tracing;
+using DockSide = Vibekit.Core.DockSide;
 
 // Port of oomfi/app.py — `OmfiApp(AppEventHandlers, AppMenuMixin, AppKit)`.
 //
@@ -583,8 +588,10 @@ public partial class OomfiApp : AppKit
     // ════════════════════════════════════════════════════════════════════
 
     /// <summary>Signal the main loop to exit after the current frame.</summary>
+    [MenuCommand("File/Quit", Icon = "power-off")]
     public void Quit()
     {
+        TraceMenuAction("file.quit");
         // TODO[integration]: AppKit.RequestQuit() — rename from Python's
         // `request_quit` when that lands on AppKit.
         _trace.TraceEvent("app.quit", "requested");

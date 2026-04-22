@@ -1,4 +1,6 @@
+using Vibekit.Platform.Layout;
 using Vibekit.Tracing;
+using DockSide = Vibekit.Core.DockSide;
 
 // Port of oomfi/app_layouts.py — layout preset domain: blueprints, migration,
 // and per-layout window config.

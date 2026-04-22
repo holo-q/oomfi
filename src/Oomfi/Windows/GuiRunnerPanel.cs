@@ -6,8 +6,8 @@ namespace Oomfi;
 /// Mirrors the shape of ComfyUI's floating Actionbar (ComfyActionbar.vue +
 /// ComfyRunButton.vue): a split Run button with a mode dropdown, a batch
 /// count spinner, an Interrupt button, and an active-jobs chip, stacked
-/// over two inline progress rails. Hosts (<see cref="Windows.RunnerWindow"/>,
-/// <see cref="Windows.Nodes.RunnerGizmo"/>) pass a live AppNet + a
+/// over two inline progress rails. Hosts (<see cref="RunnerWindow"/>,
+/// <see cref="RunnerGizmo"/>) pass a live AppNet + a
 /// per-frame ServerExecutionView snapshot so the same function is reused
 /// across both surfaces.
 ///

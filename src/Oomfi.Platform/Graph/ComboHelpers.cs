@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Oomfi.Platform;
 
 // TODO[integration]: DynamicComboOptionDef, NodeInputDef, and
@@ -24,7 +26,7 @@ public static class ComboHelpers
     /// <summary>Populate defaults for the currently active dynamic-combo branch.</summary>
     public static void SeedDefaults(
         Dictionary<string, object?> inputs,
-        IReadOnlyList<DynamicComboOptionDef> options,
+        ImmutableArray<DynamicComboOptionDef> options,
         object? selected)
     {
         var option = NodeInputDefs.GetDynamicComboOption(options, selected);
@@ -35,7 +37,7 @@ public static class ComboHelpers
             if (dflt is not null && !inputs.ContainsKey(child.Name))
                 inputs[child.Name] = dflt;
             var nested = child.DynamicComboOptions;
-            if (nested is not null && nested.Count > 0)
+            if (!nested.IsDefaultOrEmpty)
             {
                 var nestedSelected = inputs.TryGetValue(child.Name, out var v) ? v : dflt;
                 SeedDefaults(inputs, nested, nestedSelected);
@@ -46,7 +48,7 @@ public static class ComboHelpers
     /// <summary>Drop params that belong only to inactive dynamic-combo branches.</summary>
     public static void PruneInactive(
         Dictionary<string, object?> inputs,
-        IReadOnlyList<DynamicComboOptionDef> options,
+        ImmutableArray<DynamicComboOptionDef> options,
         object? selected)
     {
         var option = NodeInputDefs.GetDynamicComboOption(options, selected);
@@ -57,7 +59,7 @@ public static class ComboHelpers
         {
             activeNames.Add(child.Name);
             var nested = child.DynamicComboOptions;
-            if (nested is not null && nested.Count > 0)
+            if (!nested.IsDefaultOrEmpty)
             {
                 var nestedSelected = inputs.TryGetValue(child.Name, out var v)
                     ? v
@@ -84,7 +86,7 @@ public static class ComboHelpers
         foreach (var inp in nodeInputs)
         {
             var dyn = inp.DynamicComboOptions;
-            if (dyn is null || dyn.Count == 0) continue;
+            if (dyn.IsDefaultOrEmpty) continue;
 
             var selected = inputs.TryGetValue(inp.Name, out var v)
                 ? v

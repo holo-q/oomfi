@@ -1,3 +1,6 @@
+using Vibekit.Core.Util;
+using Vibekit.Nodes.Ops;
+
 namespace Oomfi.Platform;
 
 // TODO[integration]: NodeRegistry, ComfyNodeDef, NodeInputDefs helpers
@@ -237,7 +240,7 @@ public sealed class WorkflowGraph : NodeGraphBase
     // NodeGraphModel — mutate
     // ────────────────────────────────────────────────────────────────────
 
-    public GraphNode? AddNode(string typeId, Vec2 position)
+    public override GraphNode? AddNode(string typeId, Vec2 position)
     {
         var cdef = _registry.Get(typeId);
         if (cdef is null)
@@ -318,7 +321,12 @@ public sealed class WorkflowGraph : NodeGraphBase
             if (!string.IsNullOrEmpty(node.Title))
                 entry["_meta"] = new Dictionary<string, object?> { ["title"] = node.Title };
 
-            var flagsDict = node.Flags?.ToDict() ?? new Dictionary<string, object?>();
+            // GraphNode.Flags is the Vibekit NodeFlags; project to the
+            // sparse-bool shape the comfy JSON expects via the Nodes helper.
+            var flagsDict = node.Flags is null
+                ? new Dictionary<string, object?>()
+                : OpsHelpers.FlagsToSparseBools(node.Flags)
+                    .ToDictionary(kv => kv.Key, kv => (object?)kv.Value);
             if (flagsDict.Count > 0) entry["flags"] = flagsDict;
 
             prompt[nid] = entry;
@@ -335,8 +343,9 @@ public sealed class WorkflowGraph : NodeGraphBase
         foreach (var (nid, node) in _graphNodes)
         {
             posData[nid] = new[] { node.Position.X, node.Position.Y };
-            if (node.Size is Size2 sz)
-                szData[nid] = new[] { sz.Width, sz.Height };
+            // GraphNode.Size is Vec2? (pixels); serialize as [w, h] pair.
+            if (node.Size is { } sz)
+                szData[nid] = new[] { sz.X, sz.Y };
         }
         data["_positions"] = posData;
         if (szData.Count > 0) data["_sizes"] = szData;

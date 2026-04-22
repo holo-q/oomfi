@@ -91,12 +91,12 @@ public static class TypeConversion
         var dynamicOptions = inp.DynamicComboOptions;
         if (inp.Combo is not null)
             options = new List<string>(inp.Combo);
-        else if (dynamicOptions is not null && dynamicOptions.Count > 0)
+        else if (!dynamicOptions.IsDefaultOrEmpty)
             options = dynamicOptions.Select(o => o.Key).ToList();
 
         // Residual metadata — only non-promoted domain-specific keys
         var residual = new Dictionary<string, object?> { ["required"] = inp.Required };
-        if (dynamicOptions is not null && dynamicOptions.Count > 0)
+        if (!dynamicOptions.IsDefaultOrEmpty)
             residual["dynamic_combo_options"] = DynamicComboMetadata(dynamicOptions);
         foreach (var k in new[] { "step", "round" })
             if (c.TryGetValue(k, out var kv))

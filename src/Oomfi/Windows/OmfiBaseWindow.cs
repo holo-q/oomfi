@@ -1,4 +1,4 @@
-using Vibekit.Abstractions;
+using Vibekit.Core;
 
 namespace Oomfi;
 
