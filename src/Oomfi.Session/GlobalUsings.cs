@@ -12,3 +12,6 @@ global using System.Threading;
 global using System.Threading.Tasks;
 global using Vibekit.Tracing;
 global using Vibekit.Nodes;
+// Session reaches WorkflowGraph, NodeRegistry, and Comfy DTOs through the
+// consolidated Oomfi.Platform SPI (Phase 1 of gui-is-app refactor).
+global using Oomfi.Platform;

@@ -1,0 +1,93 @@
+using Vibekit.Platform.Undo;
+
+namespace Oomfi.Platform;
+
+/// <summary>
+/// One open workflow tab.
+///
+/// <para>
+/// Each open workflow lives in its own tab. The tab bundles the graph
+/// model, undo wrapper, display name, and save path. The tab ID doubles
+/// as the NodeEditorWidget's <c>editor_id</c>, ensuring each tab gets
+/// independent editor state (positions, zoom, settings file).
+/// </para>
+///
+/// Direct port of Python <c>oomfi.graph.workflow_tab.WorkflowTab</c>.
+/// </summary>
+public sealed class WorkflowTab
+{
+    /// <summary>
+    /// Unique tab identifier (uuid4 hex[:8]). Also used as the
+    /// NodeEditorWidget <c>editor_id</c> for isolated canvas state.
+    /// </summary>
+    public string Id { get; set; } = ShortId();
+
+    /// <summary>Display name shown in the tab strip ("Workflow 1", filename, etc.)</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Original system-owned untitled name used when managed tabs need to
+    /// fall back after their graph no longer matches a naming policy.
+    /// </summary>
+    public string BirthName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Whether the tab label is still system-managed or has been claimed
+    /// by an explicit source such as file open/restore.
+    /// </summary>
+    public WorkflowNameOrigin NameOrigin { get; set; } = WorkflowNameOrigin.Explicit;
+
+    /// <summary>The graph model (ComfyUI workflow).</summary>
+    public WorkflowGraph? Workflow { get; set; }
+
+    // TODO[integration]: UndoStack lives in Vibekit.Platform.Undo (sibling worker).
+    /// <summary>Undo/redo wrapper around the workflow.</summary>
+    public UndoStack? Undoable { get; set; }
+
+    /// <summary>Last save/load path for this tab, or null if unsaved.</summary>
+    public string? SavePath { get; set; }
+
+    /// <summary>Persisted node editor camera/selection snapshot.</summary>
+    public EditorSessionState? EditorSession { get; set; }
+
+    /// <summary>
+    /// 8-char hex ID — short enough for display, unique enough for a session.
+    /// </summary>
+    public static string ShortId() => Guid.NewGuid().ToString("N").Substring(0, 8);
+}
+
+/// <summary>Helpers surrounding <see cref="WorkflowTab"/>.</summary>
+public static class WorkflowTabTrace
+{
+    /// <summary>Return a compact, log-friendly summary for one workflow tab.</summary>
+    public static Dictionary<string, object?> Fields(WorkflowTab? tab)
+    {
+        if (tab is null)
+        {
+            return new Dictionary<string, object?>
+            {
+                ["tab_id"]              = null,
+                ["workflow_id"]         = null,
+                ["tab_name"]            = null,
+                ["birth_name"]          = null,
+                ["name_origin"]         = null,
+                ["save_path"]           = null,
+                ["has_workflow"]        = false,
+                ["has_undoable"]        = false,
+                ["has_editor_session"]  = false,
+            };
+        }
+        return new Dictionary<string, object?>
+        {
+            ["tab_id"]              = tab.Id,
+            ["workflow_id"]         = tab.Id,
+            ["tab_name"]            = tab.Name,
+            ["birth_name"]          = string.IsNullOrEmpty(tab.BirthName) ? null : tab.BirthName,
+            ["name_origin"]         = tab.NameOrigin.ToSerial(),
+            ["save_path"]           = tab.SavePath,
+            ["has_workflow"]        = tab.Workflow is not null,
+            ["has_undoable"]        = tab.Undoable is not null,
+            ["has_editor_session"]  = tab.EditorSession is not null,
+        };
+    }
+}

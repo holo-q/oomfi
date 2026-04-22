@@ -3,8 +3,8 @@
 // ported by sibling workers. WorkspaceSession coordinates them on the main
 // thread; the interfaces here are shaped to match the Python contract so
 // integration is a pure reference swap.
-using Oomfi.Client;
-using Oomfi.Graph;
+using Oomfi.Platform;
+using Oomfi.Platform;
 using Oomfi.Prefs;
 
 namespace Oomfi.Session;

@@ -4,7 +4,7 @@
 // Prefs port. When the Prefs worker lands real types, these stubs should
 // be replaced in place (same namespace + same field names).
 
-using Oomfi.Graph;
+using Oomfi.Platform;
 using Vibekit.Nodes;
 
 namespace Oomfi.Prefs;

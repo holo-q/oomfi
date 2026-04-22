@@ -3,8 +3,7 @@
     <Project Path="src/Oomfi.App/Oomfi.App.csproj" />
   </Folder>
   <Folder Name="/Core/">
-    <Project Path="src/Oomfi.Client/Oomfi.Client.csproj" />
-    <Project Path="src/Oomfi.Graph/Oomfi.Graph.csproj" />
+    <Project Path="src/Oomfi.Platform/Oomfi.Platform.csproj" />
     <Project Path="src/Oomfi.Session/Oomfi.Session.csproj" />
     <Project Path="src/Oomfi.Prefs/Oomfi.Prefs.csproj" />
   </Folder>

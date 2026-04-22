@@ -1,0 +1,28 @@
+namespace Oomfi.Platform;
+
+/// <summary>
+/// Parsed <c>GET /queue</c> response.
+/// Port of <c>client/queue_status.py:QueueStatus</c>.
+/// </summary>
+public sealed class QueueStatus
+{
+    public List<QueueItem> Running { get; set; } = new();
+    public List<QueueItem> Pending { get; set; } = new();
+
+    public static QueueStatus FromRaw(IReadOnlyDictionary<string, object?> data)
+    {
+        static List<QueueItem> Parse(IReadOnlyDictionary<string, object?> d, string key)
+        {
+            if (!d.TryGetValue(key, out var v) || v is not IEnumerable<object?> list) return new();
+            var result = new List<QueueItem>();
+            foreach (var e in list)
+                if (e is IReadOnlyList<object?> tup) result.Add(QueueItem.FromRaw(tup));
+            return result;
+        }
+        return new QueueStatus
+        {
+            Running = Parse(data, "queue_running"),
+            Pending = Parse(data, "queue_pending"),
+        };
+    }
+}

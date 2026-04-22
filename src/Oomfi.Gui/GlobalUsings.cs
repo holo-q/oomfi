@@ -19,8 +19,10 @@ global using Vibekit.Tracing;
 // rationale and the integration TODO that retires this shim.
 global using BaseWindow = Oomfi.Gui.OmfiBaseWindow;
 
-global using Oomfi.Client;
-global using Oomfi.Graph;
+// Oomfi.Client + Oomfi.Graph collapsed into Oomfi.Platform during the
+// gui-is-app consolidation. Phase 2 will fold this whole project into
+// Oomfi.App and retire this GlobalUsings file.
+global using Oomfi.Platform;
 
 // Math aliases matching the vibekit convention.
 global using Vec2 = System.Numerics.Vector2;

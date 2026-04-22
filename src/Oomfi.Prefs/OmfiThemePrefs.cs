@@ -12,7 +12,7 @@ namespace Oomfi.Prefs;
 /// TODO[integration]: the actual vibekit <c>IThemePrefs</c> protocol
 /// specifies more palette fields (BG_CHILD, BG_FRAME, ACCENT_ACTIVE, …)
 /// than we have yet; these mirror the Python shape and will be expanded
-/// once <c>Vibekit.Abstractions.IThemePrefs</c> is finalized.
+/// once <c>Vibekit.Platform.IThemePrefs</c> is finalized.
 /// </summary>
 public sealed class OmfiThemePrefs
 {

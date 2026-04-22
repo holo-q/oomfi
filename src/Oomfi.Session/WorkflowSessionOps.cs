@@ -5,8 +5,8 @@
 // a Vibekit filesystem widget sibling port — for now this class exposes
 // the public API surface and leaves dialog invocation behind
 // NotImplementedException.
-using Oomfi.Client;
-using Oomfi.Graph;
+using Oomfi.Platform;
+using Oomfi.Platform;
 
 namespace Oomfi.Session;
 
