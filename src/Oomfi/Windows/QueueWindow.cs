@@ -3,34 +3,35 @@ namespace Oomfi;
 /// <summary>Execution queue display with task management and server visibility.</summary>
 public sealed class QueueWindow : BaseWindow
 {
+    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.queue");
+
     private static readonly Vec4 ColExecuting = new(0.2f, 0.8f, 0.2f, 1.0f);
     private static readonly Vec4 ColError = new(1.0f, 0.3f, 0.3f, 1.0f);
 
-    // TODO[integration]: AppNet, ServerExecutionView (W14), QueueStatus (W12),
-    //                    WorkflowOutputHistory (W14).
-    private object? _server;
-    private readonly object _outputHistory;
+    private AppNet? _server;
+    private readonly WorkflowOutputHistory _outputHistory;
     private readonly Func<string?, string> _workflowLabel;
-    private object? _pendingQueue;
+    private QueueStatus? _pendingQueue;
     private bool _pollInFlight;
     private double _lastPollAt;
 
     /// <summary>Optional callback when the user chooses to reveal a queued prompt's output.</summary>
     public Action<string>? OnRevealPrompt { get; set; }
 
-    public QueueWindow(object app, object outputHistory, Func<string?, string> workflowLabel)
+    public QueueWindow(object app, WorkflowOutputHistory outputHistory, Func<string?, string> workflowLabel)
         : base(app, "Queue")
     {
         _outputHistory = outputHistory;
         _workflowLabel = workflowLabel;
     }
 
-    public void BindServer(object server)
+    public void BindServer(AppNet server)
     {
         _server = server;
         _pendingQueue = null;
         _pollInFlight = false;
         _lastPollAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
+        _trace.TraceEvent("queue.window.bound", $"address={server.Address}");
     }
 
     public override void GuiInside()
@@ -41,6 +42,237 @@ public sealed class QueueWindow : BaseWindow
             ImGui.TextDisabled("Not connected");
             return;
         }
-        // TODO[integration]: port status/execution/error/queue/stats/controls sections
+        var view = server.ExecutionView();
+
+        PollQueue();
+        DrainQueue();
+
+        GuiStatusLine(view);
+        ImGui.Separator();
+
+        if (view.Executing) GuiExecution(view);
+        if (view.Error is not null) GuiError(view);
+
+        GuiQueue(server);
+        ImGui.Separator();
+        GuiStats(view);
+        GuiServerStats(server);
+        GuiControls();
+    }
+
+    private static void GuiStatusLine(ServerExecutionView view)
+    {
+        if (view.Reconnecting)
+        {
+            ImGui.TextColored(new Vec4(1.0f, 0.75f, 0.2f, 1.0f), "Reconnecting");
+        }
+        else if (!view.Connected)
+        {
+            ImGui.TextDisabled("Disconnected");
+        }
+        else if (view.Executing)
+        {
+            ImGui.TextColored(ColExecuting, "Executing");
+        }
+        else
+        {
+            ImGui.Text("Idle");
+        }
+        ImGui.SameLine();
+        ImGui.TextDisabled($"Queue: {view.QueueRemaining}");
+    }
+
+    private static void GuiExecution(ServerExecutionView view)
+    {
+        var promptId = view.PromptId;
+        if (!string.IsNullOrEmpty(promptId))
+        {
+            var shortId = promptId.Length > 16 ? $"{promptId[..12]}..." : promptId;
+            ImGui.Text($"Prompt: {shortId}");
+        }
+
+        if (!string.IsNullOrEmpty(view.NodeId))
+        {
+            ImGui.Text($"Node: {view.NodeId}");
+            var overlay = $"{view.ProgressValue}/{view.ProgressMax}";
+            ImGui.ProgressBar((float)view.Progress, new Vec2(-1, 0), overlay);
+        }
+        ImGui.Spacing();
+    }
+
+    private static void GuiError(ServerExecutionView view)
+    {
+        var err = view.Error;
+        if (err is null) return;
+        ImGui.Separator();
+        ImGui.TextColored(ColError, "Last Error:");
+        ImGui.TextWrapped($"{err.NodeType} ({err.NodeId}): {err.ExceptionMessage}");
+    }
+
+    private void GuiQueue(AppNet server)
+    {
+        GuiQueueListing(
+            server.QueueStatus,
+            onReveal: OnRevealPrompt,
+            onRemove: promptId => server.DeleteQueueItems([promptId]));
+    }
+
+    private static void GuiStats(ServerExecutionView view) =>
+        ImGui.Text($"Cached: {view.CachedCount}  Executed: {view.ExecutedCount}");
+
+    private static void GuiServerStats(AppNet server)
+    {
+        var stats = server.SystemStats;
+        if (stats is null) return;
+        ImGui.Separator();
+        ImGui.TextDisabled("Server");
+        if (!string.IsNullOrEmpty(stats.ComfyuiVersion))
+            ImGui.TextDisabled($"ComfyUI {stats.ComfyuiVersion}");
+        if (stats.Devices.Count == 0) return;
+        var device = stats.Devices[0];
+        var totalGib = device.VramTotal != 0 ? device.VramTotal / Math.Pow(1024, 3) : 0.0;
+        var usedGib = device.VramTotal != 0 ? device.VramUsed / Math.Pow(1024, 3) : 0.0;
+        ImGui.Text($"{device.Name}: {usedGib:F1} / {totalGib:F1} GiB");
+    }
+
+    private void GuiControls()
+    {
+        if (ImGui.Button("Clear Queue") && _server is not null)
+            _server.ClearQueue();
+        ImGui.SameLine();
+        if (ImGui.Button("Free Memory") && _server is not null)
+            _server.FreeMemory();
+        ImGui.SameLine();
+        if (ImGui.Button("Refresh"))
+        {
+            _lastPollAt = 0.0;
+            PollQueue(force: true);
+        }
+    }
+
+    private void GuiQueueListing(
+        QueueStatus? status,
+        Action<string>? onReveal,
+        Action<string>? onRemove,
+        int maxPending = 12,
+        string emptyHint = "Queue is empty")
+    {
+        if (status is null)
+        {
+            ImGui.TextDisabled("Fetching queue snapshot...");
+            return;
+        }
+
+        if (status.Running.Count > 0)
+        {
+            ImGui.TextDisabled("Running");
+            for (var i = 0; i < status.Running.Count; i++)
+            {
+                GuiQueueItem(status.Running[i], running: true, onReveal, onRemove: null);
+            }
+        }
+
+        if (status.Pending.Count > 0)
+        {
+            if (status.Running.Count > 0) ImGui.Spacing();
+            ImGui.TextDisabled("Pending");
+            var limit = Math.Min(status.Pending.Count, maxPending);
+            for (var i = 0; i < limit; i++)
+            {
+                GuiQueueItem(status.Pending[i], running: false, onReveal, onRemove);
+            }
+        }
+        else if (status.Running.Count == 0)
+        {
+            ImGui.TextDisabled(emptyHint);
+        }
+    }
+
+    private void GuiQueueItem(
+        QueueItem item,
+        bool running,
+        Action<string>? onReveal,
+        Action<string>? onRemove)
+    {
+        ImGui.PushID(item.PromptId);
+        try
+        {
+            var run = _outputHistory.RunForPrompt(item.PromptId);
+            var workflowLabel = "";
+            var statusText = running ? "running" : "queued";
+            if (run is not null)
+            {
+                workflowLabel = !string.IsNullOrEmpty(run.WorkflowLabel)
+                    ? run.WorkflowLabel
+                    : _workflowLabel(run.WorkflowId);
+                statusText = run.Status;
+            }
+
+            var promptShort = item.PromptId.Length > 12 ? item.PromptId[..12] : item.PromptId;
+            ImGui.Text($"#{item.Number}  {promptShort}");
+            if (!string.IsNullOrEmpty(workflowLabel))
+            {
+                ImGui.SameLine();
+                ImGui.TextDisabled(workflowLabel);
+            }
+            ImGui.SameLine();
+            ImGui.TextDisabled(statusText);
+
+            if (onReveal is not null)
+            {
+                ImGui.SameLine();
+                if (ImGui.SmallButton("Show"))
+                {
+                    _trace.TraceEvent("queue.item.reveal.clicked",
+                        $"prompt_id={item.PromptId} prompt_number={item.Number} running={running} " +
+                        $"workflow_id={run?.WorkflowId} status={statusText}");
+                    onReveal(item.PromptId);
+                }
+            }
+
+            if (onRemove is not null)
+            {
+                ImGui.SameLine();
+                if (ImGui.SmallButton("Remove"))
+                {
+                    _trace.TraceEvent("queue.item.remove.clicked",
+                        $"prompt_id={item.PromptId} prompt_number={item.Number} running={running} " +
+                        $"workflow_id={run?.WorkflowId} status={statusText}");
+                    onRemove(item.PromptId);
+                }
+            }
+        }
+        finally
+        {
+            ImGui.PopID();
+        }
+    }
+
+    private void PollQueue(bool force = false)
+    {
+        var server = _server;
+        if (server is null || !server.IsConnected || _pollInFlight) return;
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
+        if (!force && now - _lastPollAt < 1.0) return;
+        _pollInFlight = true;
+        _lastPollAt = now;
+        server.RequestQueueSnapshot(AcceptPolledQueue);
+    }
+
+    private void AcceptPolledQueue(QueueStatus queueStatus) => _pendingQueue = queueStatus;
+
+    private void DrainQueue()
+    {
+        if (_pendingQueue is null) return;
+        var server = _server;
+        if (server is null)
+        {
+            _pendingQueue = null;
+            _pollInFlight = false;
+            return;
+        }
+        server.SetSnapshot(_pendingQueue, server.SystemStats);
+        _pendingQueue = null;
+        _pollInFlight = false;
     }
 }
