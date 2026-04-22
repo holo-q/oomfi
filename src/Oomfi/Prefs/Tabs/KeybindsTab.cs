@@ -1,3 +1,6 @@
+using Vibekit.Platform.Chrome;
+using PlatformKeybindManager = Vibekit.Platform.Keybinds.KeybindManager;
+
 namespace Oomfi;
 
 /// <summary>
@@ -15,19 +18,14 @@ public sealed class KeybindsTab : IPrefTab
     public string TabIcon => "keyboard";
     public string TabLabel => "Keybinds";
 
-    // TODO[integration]: VibekitKeybindsGUI is the shared vibekit widget;
-    // OmfiKeybindsGUI subclasses it to customize chord formatting so
-    // compact aliases like "c-cr" stay readable in vim style while still
-    // rendering as "Ctrl+Enter" in the human-friendly styles.
-    private readonly object _gui;
+    private readonly KeybindsGuiWidget _gui;
 
     public KeybindsTab(
         OmfiKeybindStore store,
         IKeybindManager keybindManager,
         Action onReload)
     {
-        // TODO[integration]: build OmfiKeybindsGUI(store, keybindManager, onReload)
-        _gui = new object();
+        _gui = new KeybindsGuiWidget(store, ResolvePlatformKeybindManager(keybindManager), onReload);
     }
 
     public IReadOnlyList<PrefTabGroup> PrefGroups() => [
@@ -36,7 +34,13 @@ public sealed class KeybindsTab : IPrefTab
 
     public void Gui()
     {
-        // TODO[integration]: call _gui.Gui() once the vibekit KeybindsGUI
-        // widget lands.
+        _gui.Gui();
+    }
+
+    private static PlatformKeybindManager ResolvePlatformKeybindManager(IKeybindManager keybindManager)
+    {
+        return keybindManager as object is PlatformKeybindManager platform
+            ? platform
+            : new PlatformKeybindManager();
     }
 }
