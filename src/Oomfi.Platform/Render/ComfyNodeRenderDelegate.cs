@@ -17,17 +17,17 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.comfy.renderer");
 
-    private const float MultilineH = 80.0f;
+    private const float MultilineH           = 80.0f;
     private const float NodeImagePreviewMaxW = 160.0f;
     private const float NodeImagePreviewMaxH = 110.0f;
 
-    private static readonly Color4 MissingNodeBodyWash = new(0.55f, 0.12f, 0.10f, 0.13f);
-    private static readonly (string Text, Color4 Color) MissingNodeBadge = ("!", new Color4(0.90f, 0.34f, 0.28f, 1.0f));
+    private static readonly Color4                      MissingNodeBodyWash = new(0.55f, 0.12f, 0.10f, 0.13f);
+    private static readonly (string Text, Color4 Color) MissingNodeBadge    = ("!", new Color4(0.90f, 0.34f, 0.28f, 1.0f));
 
-    private readonly HashSet<string> missingNodeIds = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, (string Title, string Detail)> hoveredBodyBalloons = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, (NodeTypeDef TypeDef, NodeDragPolicy? Policy)> dragPolicyCache = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, (NodeTypeDef TypeDef, bool IsMissing)> missingTypeCache = new(StringComparer.Ordinal);
+    private readonly HashSet<string>                                                   missingNodeIds      = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (string Title, string Detail)>                 hoveredBodyBalloons = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (NodeTypeDef TypeDef, NodeDragPolicy? Policy)> dragPolicyCache     = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (NodeTypeDef TypeDef, bool IsMissing)>         missingTypeCache    = new(StringComparer.Ordinal);
 
     // Platform cannot reference the desktop Oomfi assembly. The Python
     // delegate keeps _app: OmfiApp; the C# platform seam keeps it object? and
@@ -342,7 +342,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
                 {
                     for (var i = 0; i < pin.Options.Count; i++)
                     {
-                        var item = pin.Options[i];
+                        var item     = pin.Options[i];
                         var selected = item == preview;
                         if (ImGui.Selectable(item, selected)) setParam(pin.Name, item);
                         if (selected) ImGui.SetItemDefaultFocus();
@@ -451,8 +451,8 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
             return;
         }
 
-        var nodeId = overlayHost.NodeId;
-        var hasMissing = missingNodeIds.Contains(nodeId);
+        var nodeId         = overlayHost.NodeId;
+        var hasMissing     = missingNodeIds.Contains(nodeId);
         var hasBodyBalloon = hoveredBodyBalloons.ContainsKey(nodeId);
         if (!hasMissing && !hasBodyBalloon) return;
 
@@ -552,10 +552,10 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         return current;
     }
 
-    private static object? InvokePath(object? root, string dottedPath, params object?[] args)
+    private static object? InvokePath(object? root, string dottedPath, params object?[] args) // TODO this is terrible stuff, eradicate this
     {
-        var lastDot = dottedPath.LastIndexOf('.');
-        var target = lastDot < 0 ? root : GetPath(root, dottedPath[..lastDot]);
+        var lastDot    = dottedPath.LastIndexOf('.');
+        var target     = lastDot < 0 ? root : GetPath(root, dottedPath[..lastDot]);
         var methodName = lastDot < 0 ? dottedPath : dottedPath[(lastDot + 1)..];
         if (target is null) return null;
         var methods = target.GetType().GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
@@ -569,20 +569,20 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         return null;
     }
 
-    private static int ReadInt(object source, params string[] names)
+    private static int ReadInt(object source, params string[] names) // TODO this is terrible stuff, eradicate this
     {
         var value = ReadMember(source, names);
         return value switch
         {
-            int i => i,
-            long l => (int)l,
-            float f => (int)f,
+            int i    => i,
+            long l   => (int)l,
+            float f  => (int)f,
             double d => (int)d,
-            _ => int.TryParse(value?.ToString(), out var parsed) ? parsed : 0,
+            _        => int.TryParse(value?.ToString(), out var parsed) ? parsed : 0,
         };
     }
 
-    private static string ReadString(object source, params string[] names)
+    private static string ReadString(object source, params string[] names) // TODO this is terrible stuff, eradicate this
         => ReadMember(source, names)?.ToString() ?? string.Empty;
 
     private static IntPtr ReadTextureId(object source, params string[] names)
@@ -593,17 +593,17 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         // explicitly for the object-boxed cases.
         return value switch
         {
-            IntPtr p => p,
+            IntPtr p  => p,
             UIntPtr p => (IntPtr)(long)(ulong)p,
-            int i => (IntPtr)i,
-            uint u => (IntPtr)u,
-            long l => (IntPtr)l,
-            ulong l => (IntPtr)(long)l,
-            _ => IntPtr.Zero,
+            int i     => (IntPtr)i,
+            uint u    => (IntPtr)u,
+            long l    => (IntPtr)l,
+            ulong l   => (IntPtr)(long)l,
+            _         => IntPtr.Zero,
         };
     }
 
-    private static object? ReadMember(object source, params string[] names)
+    private static object? ReadMember(object source, params string[] names) // TODO this is terrible stuff, eradicate this
     {
         for (var i = 0; i < names.Length; i++)
         {
