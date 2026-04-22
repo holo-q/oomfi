@@ -31,7 +31,7 @@ public sealed class ConsoleWindow : BaseWindow
     private bool _autoScroll = true;
     private string _filterText = "";
 
-    public ConsoleWindow(object app) : base(app, "Console")
+    public ConsoleWindow(OomfiApp app) : base(app, "Console")
     {
     }
 

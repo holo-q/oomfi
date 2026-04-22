@@ -105,7 +105,7 @@ public sealed class NodesWindow : BaseWindow
     /// </summary>
     public Action<int>? OnGalleryDrop { get; set; }
 
-    public NodesWindow(object app) : base(app, "Nodes")
+    public NodesWindow(OomfiApp app) : base(app, "Nodes")
     {
     }
 
@@ -407,7 +407,7 @@ public sealed class NodesWindow : BaseWindow
     private NodeEditorWidget? EnsureActiveWidget(string reason)
     {
         if (_widget is not null) return _widget;
-        if (AppObj is not OomfiApp app) return null;
+        if (App is not OomfiApp app) return null;
         var workflowId = app.Workspace.ActiveId;
         if (workflowId is null) return null;
         _trace.TraceEvent("workflow.window.rebind", $"reason={reason} workflow_id={workflowId}");
@@ -571,7 +571,7 @@ public sealed class NodesWindow : BaseWindow
     private void OnNodeRename(string nodeId, string currentTitle)
     {
         var widget = _widget;
-        if (widget is null || AppObj is not OomfiApp app) return;
+        if (widget is null || App is not OomfiApp app) return;
         _pendingNodeRename = (widget.Model, nodeId, currentTitle);
         _trace.TraceEvent("nodes.rename.request", $"node_id={nodeId} current_title={currentTitle}");
         var wnd = new Vibekit.Platform.Windows.DialogWindow(app);
@@ -589,7 +589,7 @@ public sealed class NodesWindow : BaseWindow
     private void OnNodeInfo(string nodeId)
     {
         _trace.TraceEvent("nodes.info.open", $"node_id={nodeId}");
-        if (AppObj is OomfiApp app && app.WindowSet.Properties is not null)
+        if (App is OomfiApp app && app.WindowSet.Properties is not null)
             app.OpenWindow(app.WindowSet.Properties);
     }
 
@@ -631,7 +631,7 @@ public sealed class NodesWindow : BaseWindow
     // ── Lifecycle ──────────────────────────────────────────────────────────
 
     /// <summary>Layout-close is not teardown; widget survives workspace hops.</summary>
-    public void GuiClosed()
+    public override void GuiClosed()
     {
         _trace.TraceEvent(
             "nodes.window.closed",
@@ -639,7 +639,7 @@ public sealed class NodesWindow : BaseWindow
     }
 
     /// <summary>Rebind the app's active workflow when the window comes back.</summary>
-    public void GuiOpened()
+    public override void GuiOpened()
     {
         _trace.TraceEvent(
             "nodes.window.opened",

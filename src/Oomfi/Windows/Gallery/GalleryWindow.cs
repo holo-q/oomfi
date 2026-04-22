@@ -24,7 +24,9 @@ public sealed class GalleryWindow : BaseWindow
     private string _currentDirectory = "";
 
     /// <summary>Per-instance view state — thumbnail size, sort order, filename visibility.</summary>
-    public GalleryWindowPrefs Prefs { get; } = new();
+    // `new` hides BaseWindow.Prefs (typed as WindowPrefs?) so we expose the
+    // concrete type without boxing or a cast on the hot path.
+    public new GalleryWindowPrefs Prefs { get; } = new();
 
     /// <summary>
     /// Drag-id → gallery entry map. Populated each frame as thumbnails are
@@ -41,7 +43,7 @@ public sealed class GalleryWindow : BaseWindow
     /// </summary>
     public Action<string>? OnLoadWorkflow { get; set; }
 
-    public GalleryWindow(object app) : base(app, "Gallery")
+    public GalleryWindow(OomfiApp app) : base(app, "Gallery")
     {
     }
 

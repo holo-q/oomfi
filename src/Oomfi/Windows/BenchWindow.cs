@@ -21,12 +21,10 @@ public sealed class BenchWindow : MediaCanvasWindow
     public override string Id => "Bench";
     public override string Title => "Bench";
 
-    public BenchWindow(object app)
+    public BenchWindow(OomfiApp app) : base(app, "Bench")
     {
-        if (app is not OomfiApp typedApp)
-            throw new ArgumentException("BenchWindow requires an OomfiApp instance.", nameof(app));
-        _app = typedApp;
-        _outputHistory = ResolveOutputHistory(typedApp);
+        _app = app;
+        _outputHistory = ResolveOutputHistory(app);
     }
 
     public override void GuiInside()

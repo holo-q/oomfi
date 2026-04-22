@@ -36,10 +36,11 @@ global using Vibekit.Platform.Storage;
 // Platform SPI — NodeRegistry, WorkflowGraph, Comfy DTOs, render delegate.
 global using Oomfi.Platform;
 
-// Oomfi-local BaseWindow shim — inherited by every OmfiApp window so the
-// port reads like the Python code: `class Foo : BaseWindow`. See
-// Windows/OmfiBaseWindow.cs for the rationale and integration TODO.
-global using BaseWindow = Oomfi.OmfiBaseWindow;
+// Oomfi windows inherit Platform.Windows.BaseWindow directly. The
+// short `BaseWindow` alias preserves the Python reading experience
+// (`class Foo : BaseWindow`) without the extra per-project shim. Ctor
+// pattern: `: base(app, "Title")` where app is an IAppContext.
+global using BaseWindow = Vibekit.Platform.Windows.BaseWindow;
 
 // Prefs-tab helpers (EditorTab._commit_logged_pref_edit) pass the
 // row_*-returned result around under the oomfi-local name ``PrefEditResult``.

@@ -30,7 +30,7 @@ public sealed class PreviewWindow : BaseWindow
 
     private string? _lastDisplaySignature;
 
-    public PreviewWindow(object app) : base(app, "Preview")
+    public PreviewWindow(OomfiApp app) : base(app, "Preview")
     {
     }
 

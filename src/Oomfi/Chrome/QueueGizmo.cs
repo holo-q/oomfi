@@ -56,7 +56,18 @@ public sealed class QueueGizmo
     {
         var liveServer = server;
         if (liveServer is null) return null;
-        return QueuePeek.BuildState(liveServer.ExecutionView(), liveServer.QueueStatus);
+        var view = liveServer.ExecutionView();
+        return QueuePeek.BuildState(new ExecViewAdapter(view), liveServer.QueueStatus);
+    }
+
+    // Structural adapter: ServerExecutionView lives in Oomfi.Platform and
+    // can't know about Oomfi.IQueueLiveView (dep flows the other way), so
+    // the queue gizmo bridges the two with this tiny record.
+    private sealed record ExecViewAdapter(ServerExecutionView V) : IQueueLiveView
+    {
+        public bool Executing => V.Executing;
+        public int QueueRemaining => V.QueueRemaining;
+        public string? PromptId => V.PromptId;
     }
 
     private float MeasureHeightPx(QueuePeekState? state)
@@ -92,7 +103,7 @@ public sealed class QueueGizmo
     }
 
     public IReadOnlyDictionary<string, object> GetConfig() =>
-        new() { ["max_pending"] = maxPending };
+        new Dictionary<string, object> { ["max_pending"] = maxPending };
 
     public void SetConfig(IReadOnlyDictionary<string, object> data)
     {

@@ -52,7 +52,10 @@ public sealed class HistoryWindow : BaseWindow, ILayoutAwareWindow
             onFallbackAction: _app.Net.DeleteHistoryEntry);
     }
 
-    public IReadOnlyDictionary<string, object?>? CaptureLayoutState() => new Dictionary<string, object?>
+    // `new` hides BaseWindow.CaptureLayoutState (JsonObject shape) for the
+    // ILayoutAwareWindow dict contract LayoutManager consumes today. TODO:
+    // unify the two shapes onto one JsonObject path in a follow-up.
+    public new IReadOnlyDictionary<string, object?>? CaptureLayoutState() => new Dictionary<string, object?>
     {
         ["scope"] = Scope,
         ["presentation"] = Presentation,

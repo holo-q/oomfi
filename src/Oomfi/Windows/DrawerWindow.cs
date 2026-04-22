@@ -21,7 +21,7 @@ public sealed class DrawerWindow : BaseWindow
     private string? _lastWorkflowTrace;
     private bool? _lastShowMetaTrace;
 
-    public DrawerWindow(object app) : base(app, "Drawer")
+    public DrawerWindow(OomfiApp app) : base(app, "Drawer")
     {
         _params = new ParamSurface("Drawer",
             // TODO[integration]: workflow_scope_fn closure over OomfiApp.ActiveWorkflowId

@@ -18,7 +18,7 @@ public sealed class QueueWindow : BaseWindow
     /// <summary>Optional callback when the user chooses to reveal a queued prompt's output.</summary>
     public Action<string>? OnRevealPrompt { get; set; }
 
-    public QueueWindow(object app, WorkflowOutputHistory outputHistory, Func<string?, string> workflowLabel)
+    public QueueWindow(OomfiApp app, WorkflowOutputHistory outputHistory, Func<string?, string> workflowLabel)
         : base(app, "Queue")
     {
         _outputHistory = outputHistory;

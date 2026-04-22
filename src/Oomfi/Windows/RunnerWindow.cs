@@ -20,7 +20,7 @@ public sealed class RunnerWindow : BaseWindow
 
     private AppNet? _server;
 
-    public RunnerWindow(object app) : base(app, "Runner")
+    public RunnerWindow(OomfiApp app) : base(app, "Runner")
     {
     }
 

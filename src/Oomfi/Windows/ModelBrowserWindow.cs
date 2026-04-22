@@ -20,7 +20,7 @@ public sealed class ModelBrowserWindow : BaseWindow
     private double _lastRefreshAt;
 
     public ModelBrowserWindow(
-        object app,
+        OomfiApp app,
         ModelCatalog catalog,
         Func<WorkflowGraph?> activeWorkflow,
         Func<string?> selectedNodeId)
