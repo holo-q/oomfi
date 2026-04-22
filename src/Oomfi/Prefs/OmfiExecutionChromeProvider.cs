@@ -1,0 +1,41 @@
+namespace Oomfi;
+
+/// <summary>
+/// Expose live ComfyUI execution progress in the centered status rail.
+///
+/// Oomfi has one truthful live execution scalar: the ComfyUI listener's
+/// current node progress. The top runner strip and the bottom status
+/// rail should project that signal through one vocabulary instead of
+/// drifting into two different "what does progress mean?" stories.
+///
+/// Port of Python <c>oomfi.gui.execution_progress.OmfiExecutionChromeProvider</c>.
+/// (Previously misnamed <c>OomfiExecutionChromeProvider</c> and misplaced
+/// under Oomfi.Platform — corrected here: class lives app-side because
+/// it renders into the oomfi-specific status rail, not the shared SPI.)
+///
+/// TODO[integration]: ChromeRailProvider interface, ChromeRailItem /
+/// ChromeRailStrip / ChromeRailSlot / ChromeRailAnchor, draw_progress_track.
+/// The concrete rail-item wiring (_items, _render, _width, _visible,
+/// _detail_label, _tooltip) depends on those types being available in
+/// Vibekit.Core.Chrome. For now the class exposes the minimum surface the
+/// app setup references: ctor, ProviderId, Priority, GetFrameSignature.
+/// </summary>
+public sealed class OmfiExecutionChromeProvider
+{
+    public const string ProviderId = "oomfi-execution-status";
+    public const int Priority = 5;
+
+    readonly Func<ServerExecutionView> _getView;
+
+    public OmfiExecutionChromeProvider(Func<ServerExecutionView> getView) =>
+        _getView = getView;
+
+    /// <summary>
+    /// Whether oomfi currently has live execution signal worth surfacing.
+    /// Port of Python <c>execution_progress_visible(view)</c>.
+    /// </summary>
+    public static bool IsVisible(ServerExecutionView view) =>
+        view.Executing || view.ActiveCount > 0;
+
+    public object? GetFrameSignature() => IsVisible(_getView());
+}

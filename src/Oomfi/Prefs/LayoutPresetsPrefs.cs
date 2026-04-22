@@ -8,7 +8,7 @@ namespace Oomfi;
 ///
 /// Port of Python <c>oomfi.prefs.layout_presets_prefs.LayoutPresetsPrefs</c>.
 /// </summary>
-public sealed class LayoutPresetsPrefs
+public sealed class LayoutPresetsPrefs : Prefs
 {
     public List<LayoutPreset> Items { get; set; } = [];
 }

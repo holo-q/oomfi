@@ -9,7 +9,7 @@ namespace Oomfi;
 /// through <c>Prefs.Get&lt;ServerConfig&gt;()</c> and persisted by
 /// vibekit's LocalStore.
 /// </summary>
-public sealed class ServerConfig
+public sealed class ServerConfig : Prefs
 {
     public string Address { get; set; } = "127.0.0.1:8188";
     public bool AutoConnect { get; set; } = true;

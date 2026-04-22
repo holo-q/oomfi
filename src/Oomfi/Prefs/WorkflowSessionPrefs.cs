@@ -13,7 +13,7 @@ namespace Oomfi;
 /// Durable workspace session payload — the projection of every open
 /// workflow tab into a form that can survive a restart.
 /// </summary>
-public sealed class WorkflowSessionPrefs : IEquatable<WorkflowSessionPrefs>
+public sealed class WorkflowSessionPrefs : Prefs, IEquatable<WorkflowSessionPrefs>
 {
     public string ActiveTabId { get; init; } = string.Empty;
     public int NextTabCounter { get; init; }
@@ -63,9 +63,16 @@ public sealed class WorkflowTabSessionPrefs : IEquatable<WorkflowTabSessionPrefs
 /// Active dock-layout preset selection. Stub for WorkspaceSession; actual
 /// section is owned by the real prefs worker.
 /// </summary>
-public sealed class ActiveLayoutPrefs
+public sealed class ActiveLayoutPrefs : Prefs
 {
-    public string Value { get; init; } = string.Empty;
+    // Python default is 'Nodes' — mirrors NODES_LAYOUT_NAME in app_layouts.
+    // Kept as a literal here to avoid a cycle: app_layouts imports this
+    // section for migrate_layout_prefs' signature.
+    //
+    // TODO[integration]: OomfiApp.Layouts assigns this property (CS8852);
+    // the init-only setter needs to become a regular setter when the
+    // layout migration code is folded into the integration pass.
+    public string Value { get; init; } = "Nodes";
 }
 
 /// <summary>
