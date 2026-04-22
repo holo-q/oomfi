@@ -1,0 +1,160 @@
+namespace Oomfi.Client.Net;
+
+/// <summary>
+/// Model catalog actor -- owns the ComfyUI model surface vocabulary.
+///
+/// Extracted from OmfiServer where it lived as a fully formed actor with zero
+/// shared state alongside connection lifecycle. The model catalog has its own
+/// type family, its own callsite community (ModelBrowserWindow), and its own
+/// fetch/assign verbs. Giving it a first-class home makes the authority map
+/// truthful: OmfiServer owns transport + execution, ModelCatalog owns the
+/// model index + assignment surface.
+///
+/// Lives in <c>Oomfi.Client.Net</c> (not <c>Oomfi.Client</c> root) because it
+/// is an orchestrator with a Notifier and async fetch loop, not a transport
+/// DTO. The root namespace stays focused on ComfyUI protocol types
+/// (request/response records, queue items, execution errors); <c>Net</c>
+/// holds the server-facing actors that coordinate those primitives.
+///
+/// Port of <c>net/model_catalog.py:ModelCatalog</c>.
+/// </summary>
+public sealed class ModelCatalog
+{
+    static readonly TraceLogger _trace = TraceLogger.Get("comfy.model_catalog");
+
+    // ── Section policy ────────────────────────────────────────────────────
+    static readonly ImmutableArray<ModelCatalogSection> _sections = ImmutableArray.Create(
+        new ModelCatalogSection("checkpoints", "Checkpoints"),
+        new ModelCatalogSection("loras", "LoRAs"),
+        new ModelCatalogSection("vae", "VAEs"),
+        new ModelCatalogSection("controlnet", "ControlNets"),
+        new ModelCatalogSection("clip", "CLIP"),
+        new ModelCatalogSection("clip_vision", "CLIP Vision"),
+        new ModelCatalogSection("diffusion_models", "Diffusion"),
+        new ModelCatalogSection("upscale_models", "Upscalers"),
+        new ModelCatalogSection("embeddings", "Embeddings")
+    );
+
+    readonly ComfyClient _client;
+    readonly INotifier? _notifier;
+
+    public ModelCatalog(ComfyClient client, INotifier? notifier)
+    {
+        _client = client;
+        _notifier = notifier;
+    }
+
+    public bool IsConnected => _client.IsConnected;
+
+    /// <summary>
+    /// Return the model catalog section policy.
+    ///
+    /// The model browser should not define what the ComfyUI-side model surface
+    /// is. That vocabulary belongs with the catalog actor that fetches and
+    /// refreshes it.
+    /// </summary>
+    public ImmutableArray<ModelCatalogSection> GetSections() => _sections;
+
+    public string? GetPinFolderHint(IPinDef pin)
+        => PinAcceptsModel(pin) ? ModelPinFolderHint(pin) : null;
+
+    // ── Pin heuristics ─────────────────────────────────────────────────────
+
+    static bool HasModelExtension(object? value)
+    {
+        if (value is not string s) return false;
+        var lo = s.ToLowerInvariant();
+        return lo.Contains(".ckpt") || lo.Contains(".pt") || lo.Contains(".pth")
+            || lo.Contains(".bin") || lo.Contains(".safetensors") || lo.Contains(".gguf");
+    }
+
+    static bool PinAcceptsModel(IPinDef pin)
+    {
+        var options = pin.Options;
+        var pinName = pin.Name.ToLowerInvariant();
+        var typeName = pin.TypeName.ToLowerInvariant();
+        if (options is not null && options.Take(8).Any(HasModelExtension)) return true;
+
+        var nameTokens = new[] { "model", "ckpt", "checkpoint", "lora", "vae", "control", "clip", "embedding", "upscale" };
+        if (nameTokens.Any(t => pinName.Contains(t))) return true;
+        var typeTokens = new[] { "model", "vae", "clip", "control" };
+        return typeTokens.Any(t => typeName.Contains(t));
+    }
+
+    static string? ModelPinFolderHint(IPinDef pin)
+    {
+        var lo = pin.Name.ToLowerInvariant();
+        if (lo.Contains("ckpt") || lo.Contains("checkpoint")) return "checkpoints";
+        if (lo.Contains("lora")) return "loras";
+        if (lo.Contains("vae")) return "vae";
+        if (lo.Contains("control")) return "controlnet";
+        if (lo.Contains("clip_vision") || lo.Contains("clip vision")) return "clip_vision";
+        if (lo.Contains("clip")) return "clip";
+        if (lo.Contains("upscale")) return "upscale_models";
+        if (lo.Contains("embed")) return "embeddings";
+        if (lo.Contains("diffusion") || lo.Contains("unet")) return "diffusion_models";
+        return null;
+    }
+
+    // ── Assignment surface ─────────────────────────────────────────────────
+
+    public List<ModelAssignmentTarget> QueryTargets(
+        IWorkflowGraph workflow, string nodeId, Func<IPinDef, bool> editable)
+    {
+        var node = workflow.GetNodes().FirstOrDefault(n => n.Id == nodeId);
+        if (node is null) return new();
+        var tdef = workflow.GetNodeType(node.TypeId);
+        if (tdef is null) return new();
+        var label = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
+        var targets = new List<ModelAssignmentTarget>();
+        foreach (var pin in tdef.Inputs)
+        {
+            if (!editable(pin)) continue;
+            var hint = GetPinFolderHint(pin);
+            if (hint is null) continue;
+            var val = (node.Params.TryGetValue(pin.Name, out var pv) ? pv : pin.Default)?.ToString() ?? "";
+            targets.Add(new ModelAssignmentTarget(
+                NodeId: node.Id,
+                NodeLabel: label,
+                PinName: pin.Name,
+                CurrentValue: val,
+                FolderHint: hint));
+        }
+        return targets;
+    }
+
+    public void Assign(IWorkflowGraph workflow, string nodeId, string pinName, string modelName)
+    {
+        workflow.SetNodeParam(nodeId, pinName, modelName);
+        _notifier?.Push($"Assigned {modelName} -> {pinName}", duration: 2.5);
+    }
+
+    public void RequestCatalog(Action<IReadOnlyDictionary<string, List<string>>> onLoaded)
+    {
+        if (!_client.IsConnected)
+        {
+            _trace.TraceEvent("model_catalog.fetch.aborted", "reason=disconnected");
+            onLoaded(new Dictionary<string, List<string>>());
+            return;
+        }
+        _trace.TraceEvent("model_catalog.fetch.requested", _client.Address);
+
+        var client = _client;
+        AsyncThread.Run(async () =>
+        {
+            var models = new Dictionary<string, List<string>>();
+            foreach (var section in _sections)
+            {
+                var list = section.Name == "embeddings"
+                    ? await client.GetEmbeddingsAsync()
+                    : await client.GetModelsAsync(section.Name);
+                list.Sort(StringComparer.Ordinal);
+                models[section.Name] = list;
+            }
+            var optionCount = models.Values.Sum(l => l.Count);
+            _trace.TraceEvent("model_catalog.fetch.loaded",
+                $"sections={models.Count} options={optionCount}");
+            onLoaded(models);
+        });
+    }
+}

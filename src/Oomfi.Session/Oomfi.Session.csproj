@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Oomfi.Session</AssemblyName>
+    <RootNamespace>Oomfi.Session</RootNamespace>
+    <Description>Session persistence -- workflows, state, history. Port of Python session/.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <!--
+      WorkspaceSession bridges live workspace tabs (Oomfi.Graph) and durable
+      prefs payloads (Oomfi.Prefs). WorkflowOutputHistory emits semantic
+      tracing events via Vibekit.Tracing through the global using.
+    -->
+    <ProjectReference Include="..\Oomfi.Graph\Oomfi.Graph.csproj" />
+    <ProjectReference Include="..\Oomfi.Prefs\Oomfi.Prefs.csproj" />
+    <ProjectReference Include="..\Oomfi.Client\Oomfi.Client.csproj" />
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Tracing\Vibekit.Tracing.csproj" />
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Nodes\Vibekit.Nodes.csproj" />
+  </ItemGroup>
+</Project>

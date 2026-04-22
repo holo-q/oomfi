@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/App/">
+    <Project Path="src/Oomfi.App/Oomfi.App.csproj" />
+  </Folder>
+  <Folder Name="/Core/">
+    <Project Path="src/Oomfi.Client/Oomfi.Client.csproj" />
+    <Project Path="src/Oomfi.Graph/Oomfi.Graph.csproj" />
+    <Project Path="src/Oomfi.Session/Oomfi.Session.csproj" />
+    <Project Path="src/Oomfi.Prefs/Oomfi.Prefs.csproj" />
+  </Folder>
+  <Folder Name="/Gui/">
+    <Project Path="src/Oomfi.Gui/Oomfi.Gui.csproj" />
+  </Folder>
+</Solution>

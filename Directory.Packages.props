@@ -1,0 +1,75 @@
+<Project>
+
+  <!--
+    Central Package Management. Versions pinned to actual latest from NuGet
+    as of 2026-04 scaffold. To refresh: `rk sync` (TODO: implement as one
+    command that bumps all entries to current latest stable).
+
+    Ecosystem adoption notes (verified against Python vibekit + oomfi usage):
+      - Hexa.NET.ImGui + ImPlot + Backends + FreeType cover 100% of what
+        Python vibekit actually imports from imgui-bundle.
+      - Node editor: WE ROLL OUR OWN (Vibekit.Nodes). Python vibekit already
+        eliminated thedmd/imgui-node-editor — see
+        imgui_vibekit/src/imgui_vibekit/widgets/nodes/ARCHITECTURE.md.
+      - Markdown: WE ROLL OUR OWN (item-emitting, delegate-ready).
+      - Font Awesome icons: we embed the font file + char constants ourselves.
+      - hello_imgui / immapp: Silk.NET + AppKit replaces the runner role.
+      - ImGuizmo, ImNodes (nelarius), immvision, pfd, imgui_color_text_edit:
+        not used by Python vibekit — dropped.
+  -->
+
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- imgui stack — start with ImGui.NET via Silk.NET's extension for
+         speed-to-first-pixel. Hexa.NET.ImGui can replace later if a
+         profile-driven reason appears. -->
+    <PackageVersion Include="ImGui.NET"                            Version="1.91.6.1" />
+    <PackageVersion Include="Silk.NET.OpenGL.Extensions.ImGui"     Version="2.23.0" />
+    <!-- Hexa.NET.* kept commented for future swap-back:
+         <PackageVersion Include="Hexa.NET.ImGui"          Version="2.2.9" />
+         <PackageVersion Include="Hexa.NET.ImPlot"         Version="2.2.9" />
+         <PackageVersion Include="Hexa.NET.ImGui.Backends" Version="1.0.18" />
+         <PackageVersion Include="Hexa.NET.FreeType"       Version="1.1.1" />
+         <PackageVersion Include="Hexa.NET.Utilities"      Version="2.2.12" /> -->
+
+    <!-- Graphics abstraction + windowing -->
+    <PackageVersion Include="Silk.NET"                Version="2.23.0" />
+    <PackageVersion Include="Silk.NET.Windowing"      Version="2.23.0" />
+    <PackageVersion Include="Silk.NET.Input"          Version="2.23.0" />
+    <PackageVersion Include="Silk.NET.OpenGL"         Version="2.23.0" />
+    <PackageVersion Include="Silk.NET.Vulkan"         Version="2.23.0" />
+    <PackageVersion Include="Silk.NET.Maths"          Version="2.23.0" />
+
+    <!-- Python interop (choose CSnakes first; Python.NET as fallback) -->
+    <PackageVersion Include="CSnakes.Runtime"         Version="1.2.1" />
+    <PackageVersion Include="Python.Runtime"          Version="2.7.9" />
+
+    <!-- HTTP / JSON / streaming -->
+    <PackageVersion Include="System.Net.Http.Json"    Version="10.0.7" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.7" />
+
+    <!-- Logging / DI / Config -->
+    <PackageVersion Include="Microsoft.Extensions.Logging"              Version="10.0.7" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.7" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Console"      Version="10.0.7" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection"  Version="10.0.7" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration"        Version="10.0.7" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Json"   Version="10.0.7" />
+
+    <!-- Tracing / diagnostics -->
+    <PackageVersion Include="System.Diagnostics.DiagnosticSource"       Version="10.0.7" />
+
+    <!-- Collections / primitives -->
+    <PackageVersion Include="System.IO.Hashing"                         Version="10.0.7" />
+    <PackageVersion Include="System.Collections.Immutable"              Version="10.0.7" />
+    <PackageVersion Include="System.Threading.Channels"                 Version="10.0.7" />
+
+    <!-- CLI entry points -->
+    <PackageVersion Include="System.CommandLine"                        Version="2.0.7" />
+  </ItemGroup>
+
+</Project>

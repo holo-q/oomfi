@@ -1,0 +1,41 @@
+<Project>
+
+  <!--
+    Repo-wide defaults. Each subproject (vibekit/, oomfi/, hoho/) inherits
+    these. Override per-project via that project's Directory.Build.props.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- Move fast — code warnings are errors, dead code is a bug.
+         NuGet restore warnings (NU1603 floor-version auto-bump, NU1701
+         compat hint) don't fail builds — they're routine during bumps. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WarningsNotAsErrors>CS1591;CS8618</WarningsNotAsErrors>
+    <NoWarn>$(NoWarn);NU1603;NU1701</NoWarn>
+
+    <!-- Analyzers -->
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest</AnalysisLevel>
+
+    <!-- Reproducible builds -->
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+
+    <!-- Reflection is permitted for plugin systems; keep but mark -->
+    <IsTrimmable>false</IsTrimmable>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+
+    <!-- Release-time-only: override in specific App projects if AOT desired -->
+    <PublishAot>false</PublishAot>
+
+    <!-- Ergonomics -->
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <AccelerateBuildsInVisualStudio>true</AccelerateBuildsInVisualStudio>
+  </PropertyGroup>
+
+</Project>

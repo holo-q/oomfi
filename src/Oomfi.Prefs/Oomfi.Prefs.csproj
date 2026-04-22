@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Oomfi.Prefs</AssemblyName>
+    <RootNamespace>Oomfi.Prefs</RootNamespace>
+    <Description>User preferences + settings store.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Abstractions\Vibekit.Abstractions.csproj" />
+    <!--
+      Tabs use IPrefTab from Vibekit.Platform.Preferences and PrefsRegistry
+      from Vibekit.Platform.Storage. Theme/OmfiTheme + keybind tab also need
+      Vibekit.Core for Notifier, IKeybindManager, and ImGui wrappers.
+    -->
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Platform\Vibekit.Platform.csproj" />
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Core\Vibekit.Core.csproj" />
+    <!--
+      Prefs session payloads reference EditorSessionState (Vibekit.Nodes) and
+      WorkflowNameOrigin (Oomfi.Graph). These interfaces are forward-declared
+      until the real Prefs port lands.
+    -->
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Nodes\Vibekit.Nodes.csproj" />
+    <ProjectReference Include="..\Oomfi.Graph\Oomfi.Graph.csproj" />
+  </ItemGroup>
+</Project>

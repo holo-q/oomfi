@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Oomfi.Gui</AssemblyName>
+    <RootNamespace>Oomfi.Gui</RootNamespace>
+    <Description>Windows, panels, render delegates — port of Python gui/.</Description>
+    <!--
+      Skeleton-port fields that aren't consumed yet (CS0169/CS0414/CS0649):
+      every window stores pending/last-signature state that becomes live once
+      the cross-worker dependencies (OomfiApp, AppNet, WorkflowGraph) land.
+      The integration pass should re-enable these once bodies are filled in.
+      See CONVENTIONS.md 'cross-worker coordination'.
+    -->
+    <NoWarn>$(NoWarn);CS0169;CS0414;CS0649</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Core\Vibekit.Core.csproj" />
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Nodes\Vibekit.Nodes.csproj" />
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Tracing\Vibekit.Tracing.csproj" />
+    <ProjectReference Include="..\Oomfi.Client\Oomfi.Client.csproj" />
+    <ProjectReference Include="..\Oomfi.Graph\Oomfi.Graph.csproj" />
+  </ItemGroup>
+</Project>
