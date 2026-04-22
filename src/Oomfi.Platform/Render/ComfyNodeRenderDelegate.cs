@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Runtime.InteropServices;
 using Vibekit.Canvas;
 using Vibekit.Core.Util;
@@ -30,30 +29,24 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
     private readonly Dictionary<string, (NodeTypeDef TypeDef, NodeDragPolicy? Policy)> dragPolicyCache     = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (NodeTypeDef TypeDef, bool IsMissing)>         missingTypeCache    = new(StringComparer.Ordinal);
 
-    // Platform cannot reference the desktop Oomfi assembly. The Python
-    // delegate keeps _app: OmfiApp; the C# platform seam keeps it object? and
-    // reaches optional app-owned services by reflection until an IOomfiHost
-    // contract lands.
-    private object? app;
+    private IComfyRenderHost? host;
 
     /// <summary>Bridge app-owned image/history actions into node-local chrome.</summary>
-    public void BindApp(object app)
+    public void BindApp(IComfyRenderHost host)
     {
-        this.app = app;
-        _trace.TraceEvent("comfy.delegate.bound", $"app={app.GetType().Name}");
+        this.host = host;
+        _trace.TraceEvent("comfy.delegate.bound", $"host={host.GetType().Name}");
     }
 
     public void RefreshPromptShortcutCapture()
     {
-        var widget = GetActiveEditorWidget();
-        InvokePath(widget, "Overlays._sync_shortcut_capture");
+        host?.SyncPromptShortcutCapture();
         _trace.TraceEvent("comfy.delegate.shortcut.refresh");
     }
 
     public void ReleasePromptShortcutCapture()
     {
-        var widget = GetActiveEditorWidget();
-        InvokePath(widget, "Overlays.release_shortcut_capture");
+        host?.ReleasePromptShortcutCapture();
         _trace.TraceEvent("comfy.delegate.shortcut.release");
     }
 
@@ -63,17 +56,10 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
 
     private NodeEditorWidget? GetActiveEditorWidget()
     {
-        var candidate = GetPath(app, "WindowSet.Editor.ActiveWidget")
-                        ?? GetPath(app, "windowset.editor.active_widget")
-                        ?? GetPath(app, "Windowset.Editor.ActiveWidget");
-        return candidate as NodeEditorWidget;
+        return host?.ActiveEditorWidget;
     }
 
-    private float GetActiveCanvasZoom()
-    {
-        var widget = GetActiveEditorWidget();
-        return widget is null ? 1.0f : widget.Canvas.Zoom;
-    }
+    private float GetActiveCanvasZoom() => host?.ActiveCanvasZoom ?? 1.0f;
 
     private bool IsMissing(NodeTypeDef? typeDef)
     {
@@ -130,9 +116,8 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         try
         {
             var dragId = AcceptIntPayload("GALLERY_PNG");
-            if (dragId is null || app is null) return false;
-            InvokePath(app, "NodeImages.AssignGalleryEntry", nodeId, pinName, dragId.Value);
-            InvokePath(app, "node_images.assign_gallery_entry", nodeId, pinName, dragId.Value);
+            if (dragId is null || host is null) return false;
+            host.AssignGalleryEntry(nodeId, pinName, dragId.Value);
             _trace.TraceEvent("comfy.delegate.gallery_drop", $"node={nodeId} pin={pinName} drag_id={dragId.Value}");
             return true;
         }
@@ -157,7 +142,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
 
     private void GuiLoadImageBody(GraphNode node, NodeTypeDef typeDef)
     {
-        if (app is null) return;
+        if (host is null) return;
         var pin = LoadImagePin(typeDef);
         if (pin is null) return;
 
@@ -202,7 +187,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         }
 
         if (ImGui.Button($"Upload##load_image_upload_{node.id}"))
-            InvokePath(app, "NodeImages.OpenPicker", node.id, pin.Name);
+            host.OpenNodeImagePicker(node.id, pin.Name);
         if (imagePath.Length > 0)
         {
             ImGui.SameLine();
@@ -212,7 +197,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
 
     private void GuiSaveImageBody(GraphNode node)
     {
-        if (app is null) return;
+        if (host is null) return;
 
         var entry = LatestOutputForNode(node.id);
         ImGui.Spacing();
@@ -657,125 +642,39 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
 
     private PreviewRecord? PreviewInfo(string imagePath, string folderType)
     {
-        var source = InvokePath(app, "NodeImages.Preview", imagePath, folderType)
-                     ?? InvokePath(app, "node_images.preview", imagePath, folderType);
+        var source = host?.PreviewNodeImage(imagePath, folderType);
         if (source is null) return null;
         return new PreviewRecord(
-            source,
-            ReadInt(source, "Width", "width"),
-            ReadInt(source, "Height", "height"),
-            ReadString(source, "Filename", "filename"),
-            ReadTextureId(source, "TextureId", "texture_id"));
+            source.Source,
+            source.Width,
+            source.Height,
+            source.Filename,
+            source.TextureId);
     }
 
     private void RequestPreview(string imagePath, string folderType)
     {
-        InvokePath(app, "NodeImages.RequestPreview", imagePath, folderType);
-        InvokePath(app, "node_images.request_preview", imagePath, folderType);
+        host?.RequestNodeImagePreview(imagePath, folderType);
     }
 
     private PreviewRecord? LatestOutputForNode(string nodeId)
     {
-        var workspaceId = GetPath(app, "Workspace.ActiveId")
-                          ?? GetPath(app, "workspace.active_id");
-        var source = InvokePath(app, "OutputHistory.LatestOutputForNode", workspaceId, nodeId)
-                     ?? InvokePath(app, "output_history.latest_output_for_node", workspaceId, nodeId);
+        var source = host?.LatestOutputForNode(nodeId);
         if (source is null) return null;
         return new PreviewRecord(
-            source,
-            ReadInt(source, "Width", "width"),
-            ReadInt(source, "Height", "height"),
-            ReadString(source, "Filename", "filename"),
-            ReadTextureId(source, "TextureId", "texture_id"));
+            source.Source,
+            source.Width,
+            source.Height,
+            source.Filename,
+            source.TextureId);
     }
 
     private void RevealOutputEntry(object entry, string target)
     {
-        InvokePath(app, "Workspace.RevealOutputEntry", entry, target);
-        InvokePath(app, "workspace.reveal_output_entry", entry, target);
-    }
-
-    private static object? GetPath(object? root, string dottedPath)
-    {
-        var current = root;
-        foreach (var part in dottedPath.Split('.'))
-        {
-            if (current is null) return null;
-            var type = current.GetType();
-            var prop = type.GetProperty(part, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.IgnoreCase);
-            if (prop is not null)
-            {
-                current = prop.GetValue(current);
-                continue;
-            }
-            var field = type.GetField(part, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.IgnoreCase);
-            current = field?.GetValue(current);
-        }
-        return current;
-    }
-
-    private static object? InvokePath(object? root, string dottedPath, params object?[] args)
-    {
-        var lastDot    = dottedPath.LastIndexOf('.');
-        var target     = lastDot < 0 ? root : GetPath(root, dottedPath[..lastDot]);
-        var methodName = lastDot < 0 ? dottedPath : dottedPath[(lastDot + 1)..];
-        if (target is null) return null;
-        var methods = target.GetType().GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-        for (var i = 0; i < methods.Length; i++)
-        {
-            var method = methods[i];
-            if (!string.Equals(method.Name, methodName, StringComparison.OrdinalIgnoreCase)) continue;
-            if (method.GetParameters().Length != args.Length) continue;
-            return method.Invoke(target, args);
-        }
-        return null;
-    }
-
-    private static int ReadInt(object source, params string[] names)
-    {
-        var value = ReadMember(source, names);
-        return value switch
-        {
-            int i    => i,
-            long l   => (int)l,
-            float f  => (int)f,
-            double d => (int)d,
-            _        => int.TryParse(value?.ToString(), out var parsed) ? parsed : 0,
-        };
-    }
-
-    private static string ReadString(object source, params string[] names)
-        => ReadMember(source, names)?.ToString() ?? string.Empty;
-
-    private static IntPtr ReadTextureId(object source, params string[] names)
-    {
-        var value = ReadMember(source, names);
-        // nint is an alias of IntPtr, nuint of UIntPtr — separate arms
-        // would be unreachable (CS8510). Cover the remaining integer widths
-        // explicitly for the object-boxed cases.
-        return value switch
-        {
-            IntPtr p  => p,
-            UIntPtr p => (IntPtr)(long)(ulong)p,
-            int i     => (IntPtr)i,
-            uint u    => (IntPtr)u,
-            long l    => (IntPtr)l,
-            ulong l   => (IntPtr)(long)l,
-            _         => IntPtr.Zero,
-        };
-    }
-
-    private static object? ReadMember(object source, params string[] names)
-    {
-        for (var i = 0; i < names.Length; i++)
-        {
-            var name = names[i];
-            var prop = source.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.IgnoreCase);
-            if (prop is not null) return prop.GetValue(source);
-            var field = source.GetType().GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.IgnoreCase);
-            if (field is not null) return field.GetValue(source);
-        }
-        return null;
+        if (host is null) return;
+        host.RevealOutputEntry(
+            new ComfyRenderImage(entry, 0, 0, string.Empty, IntPtr.Zero),
+            target);
     }
 
     private sealed record PreviewRecord(object Source, int Width, int Height, string Filename, IntPtr TextureId);

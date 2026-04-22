@@ -52,7 +52,7 @@ namespace Oomfi;
 ///   Connection flow: Server menu → Connect() → fetch /object_info →
 ///   hydrate registry → create WorkflowGraph → wire into NodesWindow.
 /// </summary>
-public partial class OomfiApp : AppKit, IAppPrefsHost
+public partial class OomfiApp : AppKit, IAppPrefsHost, IComfyRenderHost
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.app");
 
@@ -207,6 +207,61 @@ public partial class OomfiApp : AppKit, IAppPrefsHost
     }
 
     public string? ActiveWorkflowId => _workspace?.ActiveId;
+
+    public NodeEditorWidget? ActiveEditorWidget => _windowset?.Editor?.ActiveWidget;
+
+    public float ActiveCanvasZoom => ActiveEditorWidget?.Canvas.Zoom ?? 1.0f;
+
+    public NodeImageStore? NodeImages => _nodeImages;
+
+    public void SyncPromptShortcutCapture()
+    {
+        ActiveEditorWidget?.Overlays._sync_shortcut_capture();
+    }
+
+    public void ReleasePromptShortcutCapture() =>
+        ActiveEditorWidget?.Overlays.ReleaseShortcutCapture();
+
+    public void AssignGalleryEntry(string nodeId, string pinName, int dragId) =>
+        _nodeImages?.AssignGalleryEntry(nodeId, pinName, dragId);
+
+    public void OpenNodeImagePicker(string nodeId, string pinName) =>
+        _nodeImages?.OpenPicker(nodeId, pinName);
+
+    public ComfyRenderImage? PreviewNodeImage(string imagePath, string folderType)
+    {
+        var preview = _nodeImages?.Preview(imagePath, folderType);
+        return preview is null
+            ? null
+            : new ComfyRenderImage(
+                preview,
+                preview.Width,
+                preview.Height,
+                preview.ImagePath,
+                (IntPtr)preview.TextureId);
+    }
+
+    public void RequestNodeImagePreview(string imagePath, string folderType) =>
+        _nodeImages?.RequestPreview(imagePath, folderType);
+
+    public ComfyRenderImage? LatestOutputForNode(string nodeId)
+    {
+        var entry = _outputHistory?.LatestOutputForNode(_workspace?.ActiveId, nodeId);
+        return entry is null
+            ? null
+            : new ComfyRenderImage(
+                entry,
+                entry.Width,
+                entry.Height,
+                entry.Filename,
+                (IntPtr)entry.TextureId);
+    }
+
+    public void RevealOutputEntry(ComfyRenderImage output, string target)
+    {
+        if (output.Source is OutputEntry entry)
+            _workspace?.RevealOutputEntry(entry, target);
+    }
 
     /// <summary>
     /// Route gallery drag payload to file_ops for workflow-from-PNG opening.
