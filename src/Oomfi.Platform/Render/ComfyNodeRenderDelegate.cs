@@ -511,11 +511,15 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         {
             if (HasDynamicComboOptions(pin))
             {
-                state.CaptureActive = ComfyDynamicComboRender.GuiDynamicCombo(
-                    null,
+                if (overlayHost.Widget.Model is not INodeParamHost paramHost)
+                    return;
+                var ctx = ComfyParamSurfaceHelpers.CreateEditContext(
+                    paramHost,
                     state.NodeId,
+                    state.Params);
+                state.CaptureActive = ComfyDynamicComboRender.GuiDynamicCombo(
+                    ctx,
                     pin,
-                    state.Params,
                     overlayHost,
                     state.SetParam);
                 return;

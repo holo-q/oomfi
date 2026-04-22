@@ -172,26 +172,22 @@ public static class ComfyDynamicComboRender
 
     /// <summary>Render a dynamic-combo pin and its active branch's child pins.</summary>
     public static bool GuiDynamicCombo(
-        object? workflow,
-        string nodeId,
-        object pin,
-        Dictionary<string, object?> parameters,
+        ParamEditContext ctx,
+        PinDef parent,
         object? overlayHost = null,
         Action<string, object?>? setParam = null)
     {
         _ = overlayHost;
-        if (pin is not PinDef parent) return false;
 
         var options = DynamicComboOptions(parent);
         if (options.Count == 0) return false;
 
-        parameters.TryGetValue(parent.Name, out var currentValue);
-        currentValue ??= parent.Default;
+        var currentValue = ComfyParamSurface.ParamToObject(ctx.Parameters, parent.Name) ?? parent.Default;
         var preview = ResolveDynamicComboOption(parent, currentValue)?.Key;
         if (string.IsNullOrEmpty(preview)) preview = options[0].Key;
 
         var changed = false;
-        if (ImGui.BeginCombo($"##dyncombo_{nodeId}_{parent.Name}", preview))
+        if (ImGui.BeginCombo($"##dyncombo_{ctx.NodeId}_{parent.Name}", preview))
         {
             try
             {
@@ -214,12 +210,12 @@ public static class ComfyDynamicComboRender
         }
 
         if (changed)
-            CommitParam(workflow, nodeId, parent.Name, currentValue, parameters, setParam);
+            CommitParam(ctx, parent.Name, currentValue, setParam);
 
         var resolved = ResolvedDynamicComboBranch(parent, currentValue);
         _trace.TraceEvent(
             "nodes.editor.widget.dynamic_combo",
-            $"node={nodeId} pin={parent.Name} branch={resolved.Key} children={resolved.Children.Count}");
+            $"node={ctx.NodeId} pin={parent.Name} branch={resolved.Key} children={resolved.Children.Count}");
 
         for (var i = 0; i < resolved.Children.Count; i++)
         {
@@ -232,7 +228,7 @@ public static class ComfyDynamicComboRender
             ImGui.PushItemWidth(-1.0f);
             try
             {
-                RenderChildControl(workflow, nodeId, child, parameters, setParam);
+                RenderChildControl(ctx, child, setParam);
             }
             finally
             {
@@ -248,15 +244,12 @@ public static class ComfyDynamicComboRender
     }
 
     private static void RenderChildControl(
-        object? workflow,
-        string nodeId,
+        ParamEditContext ctx,
         PinDef pin,
-        Dictionary<string, object?> parameters,
         Action<string, object?>? setParam)
     {
-        parameters.TryGetValue(pin.Name, out var value);
-        value ??= pin.Default;
-        var wid = $"##dyncombo_{nodeId}_{pin.Name}";
+        var value = ComfyParamSurface.ParamToObject(ctx.Parameters, pin.Name) ?? pin.Default;
+        var wid = $"##dyncombo_{ctx.NodeId}_{pin.Name}";
 
         if (pin.Options is { Count: > 0 })
         {
@@ -270,7 +263,7 @@ public static class ComfyDynamicComboRender
                         var item = pin.Options[i];
                         var selected = item == preview;
                         if (ImGui.Selectable(item, selected))
-                            CommitParam(workflow, nodeId, pin.Name, item, parameters, setParam);
+                            CommitParam(ctx, pin.Name, item, setParam);
                         if (selected) ImGui.SetItemDefaultFocus();
                     }
                 }
@@ -290,7 +283,7 @@ public static class ComfyDynamicComboRender
                 var min = pin.MinValue ?? 0.0f;
                 var max = pin.MaxValue ?? 0.0f;
                 if (ImGui.DragFloat(wid, ref f, 0.05f, min, max))
-                    CommitParam(workflow, nodeId, pin.Name, f, parameters, setParam);
+                    CommitParam(ctx, pin.Name, f, setParam);
                 break;
             }
             case "INT":
@@ -299,14 +292,14 @@ public static class ComfyDynamicComboRender
                 var min = pin.MinValue ?? 0.0f;
                 var max = pin.MaxValue ?? 0.0f;
                 if (ImGui.DragFloat(wid, ref f, 1.0f, min, max, "%.0f"))
-                    CommitParam(workflow, nodeId, pin.Name, (int)MathF.Round(f), parameters, setParam);
+                    CommitParam(ctx, pin.Name, (int)MathF.Round(f), setParam);
                 break;
             }
             case "BOOLEAN":
             {
                 var b = value is bool bb && bb;
                 if (ImGui.Checkbox(wid, ref b))
-                    CommitParam(workflow, nodeId, pin.Name, b, parameters, setParam);
+                    CommitParam(ctx, pin.Name, b, setParam);
                 break;
             }
             case "STRING":
@@ -316,11 +309,11 @@ public static class ComfyDynamicComboRender
                 {
                     var h = pin.MultilineHeight is > 0.0f ? pin.MultilineHeight.Value : 80.0f;
                     if (ImGui.InputTextMultiline(wid, ref text, 4096, new Vec2(0.0f, h)))
-                        CommitParam(workflow, nodeId, pin.Name, text, parameters, setParam);
+                        CommitParam(ctx, pin.Name, text, setParam);
                 }
                 else if (ImGui.InputText(wid, ref text, 4096))
                 {
-                    CommitParam(workflow, nodeId, pin.Name, text, parameters, setParam);
+                    CommitParam(ctx, pin.Name, text, setParam);
                 }
                 break;
             }
@@ -331,26 +324,17 @@ public static class ComfyDynamicComboRender
     }
 
     private static void CommitParam(
-        object? workflow,
-        string nodeId,
+        ParamEditContext ctx,
         string key,
         object? value,
-        Dictionary<string, object?> parameters,
         Action<string, object?>? setParam)
     {
-        parameters[key] = value;
         if (setParam is not null)
         {
             setParam(key, value);
             return;
         }
-        if (workflow is INodeGraph graph)
-        {
-            graph.SetNodeParam(nodeId, key, value);
-            return;
-        }
-        workflow?.GetType().GetMethod("SetNodeParam", [typeof(string), typeof(string), typeof(object)])
-            ?.Invoke(workflow, [nodeId, key, value]);
+        ctx.Host.SetNodeParam(ctx.NodeId, key, ComfyParamSurfaceHelpers.ToComfyValue(value));
     }
 
     private static IReadOnlyList<DynamicComboOption> DynamicComboOptions(PinDef pin)
