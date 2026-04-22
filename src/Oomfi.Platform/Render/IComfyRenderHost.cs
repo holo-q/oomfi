@@ -7,7 +7,7 @@ namespace Oomfi.Platform;
 /// chrome asks for this narrow host contract instead of walking OomfiApp by
 /// dotted-path reflection.
 /// </summary>
-public interface IComfyRenderHost
+public interface IComfyRenderHost // TODO look at what we actually need from OomfiApp and provide those managers instead
 {
     NodeEditorWidget? ActiveEditorWidget { get; }
     float ActiveCanvasZoom { get; }

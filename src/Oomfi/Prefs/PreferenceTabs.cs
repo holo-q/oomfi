@@ -32,7 +32,7 @@ public static class PreferenceTabs
     /// The extension method <see cref="BuildPreferencesTabs"/> wraps this
     /// so the actual call site in <c>OomfiApp</c> stays typed.</para>
     /// </summary>
-    public static IReadOnlyList<IPrefTab> Build(IAppPrefsHost host) => [
+    public static IReadOnlyList<IPrefTab> Build(OomfiApp host) => [
         new AppearanceTab(
             theme: host.Prefs.Get<OmfiThemePrefs>(),
             onThemeChanged: host.Theme.ApplyAndSave,
@@ -52,7 +52,7 @@ public static class PreferenceTabs
     /// Reset oomfi prefs to factory defaults and reapply runtime side
     /// effects. Port of Python <c>reset_all_preferences</c>.
     /// </summary>
-    public static void ResetAll(IAppPrefsHost host)
+    public static void ResetAll(OomfiApp host)
     {
         host.Prefs.Save(new ServerConfig());
         host.Prefs.Save(new EditorPrefs());
@@ -64,20 +64,4 @@ public static class PreferenceTabs
         host.ReloadKeybinds();
         host.Theme.ApplyAndSave();
     }
-}
-
-/// <summary>
-/// Duck-typed surface that <see cref="PreferenceTabs.Build"/> needs from
-/// the live app. Keeping this as a thin interface avoids a circular
-/// reference between Oomfi and Oomfi.Prefs while preserving strong
-/// typing at the call site.
-/// </summary>
-public interface IAppPrefsHost
-{
-    PrefsRegistry Prefs { get; }
-    OmfiTheme Theme { get; }
-    Notifier Notifier { get; }
-    OmfiKeybindStore KeybindStore { get; }
-    IKeybindManager Keybinds { get; }
-    void ReloadKeybinds();
 }

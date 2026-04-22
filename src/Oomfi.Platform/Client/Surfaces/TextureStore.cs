@@ -12,14 +12,14 @@ public sealed class TextureStore
 {
     private static readonly TraceLogger trace = TraceLogger.Get("oomfi.textures");
 
-    private readonly object outputHistory;
-    private readonly Func<string?> activeWorkflowId;
-    private (string? PromptId, byte[] Data)? pendingPreview;
+    private readonly object                                                                 outputHistory; // TODO ewww
+    private readonly Func<string?>                                                          activeWorkflowId;
+    private          (string? PromptId, byte[] Data)?                                       pendingPreview;
     private readonly List<(string? PromptId, string? NodeId, byte[] Data, string Filename)> pendingImages = new();
 
     public TextureStore(object outputHistory, Func<string?> activeWorkflowId)
     {
-        this.outputHistory = outputHistory ?? throw new ArgumentNullException(nameof(outputHistory));
+        this.outputHistory    = outputHistory ?? throw new ArgumentNullException(nameof(outputHistory));
         this.activeWorkflowId = activeWorkflowId ?? throw new ArgumentNullException(nameof(activeWorkflowId));
     }
 
@@ -44,10 +44,10 @@ public sealed class TextureStore
             {
                 if (pendingPreview.HasValue)
                 {
-                    var (promptId, data) = pendingPreview.Value;
-                    pendingPreview = null;
+                    var (promptId, data)           = pendingPreview.Value;
+                    pendingPreview                 = null;
                     var (textureId, width, height) = TextureLoading.ConvertJpegToTexture(data);
-                    var workflowId = WorkflowForPrompt(promptId) ?? activeWorkflowId();
+                    var workflowId   = WorkflowForPrompt(promptId) ?? activeWorkflowId();
                     var activeNodeId = ActiveNodeForPrompt(promptId);
                     if (workflowId is not null)
                     {
@@ -112,7 +112,7 @@ public sealed class TextureStore
     {
         if (string.IsNullOrEmpty(promptId)) return null;
         var runForPrompt = outputHistory.GetType().GetMethod("RunForPrompt", [typeof(string)]);
-        var run = runForPrompt?.Invoke(outputHistory, [promptId]);
+        var run          = runForPrompt?.Invoke(outputHistory, [promptId]);
         if (run is null) return null;
         return run.GetType().GetProperty("ActiveNodeId")?.GetValue(run) as string;
     }

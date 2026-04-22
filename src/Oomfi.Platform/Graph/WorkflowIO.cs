@@ -218,7 +218,7 @@ public static class WorkflowIO
             new ComfyPromptDocument(prompt),
             positions.Count > 0 ? positions : null,
             sizes.Count > 0 ? sizes : null,
-            fallbacks.Count > 0 ? fallbacks : null);
+            fallbacks);
     }
 
     /// <summary>

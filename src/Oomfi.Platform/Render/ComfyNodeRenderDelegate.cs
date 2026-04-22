@@ -110,15 +110,15 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         return null;
     }
 
-    private bool AcceptGalleryImageDrop(string nodeId, string pinName)
+    private bool AcceptGalleryImageDrop(string nid, string pinName)
     {
         if (!ImGui.BeginDragDropTarget()) return false;
         try
         {
             var dragId = AcceptIntPayload("GALLERY_PNG");
             if (dragId is null || host is null) return false;
-            host.AssignGalleryEntry(nodeId, pinName, dragId.Value);
-            _trace.TraceEvent("comfy.delegate.gallery_drop", $"node={nodeId} pin={pinName} drag_id={dragId.Value}");
+            host.AssignGalleryEntry(nid, pinName, dragId.Value);
+            _trace.TraceEvent("comfy.delegate.gallery_drop", $"node={nid} pin={pinName} drag_id={dragId.Value}");
             return true;
         }
         finally
@@ -407,12 +407,12 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
             return;
         }
 
-        var nodeId         = overlayHost.NodeId;
-        var hasMissing     = missingNodeIds.Contains(nodeId);
-        var hasBodyBalloon = hoveredBodyBalloons.ContainsKey(nodeId);
+        var nid            = overlayHost.NodeId;
+        var hasMissing     = missingNodeIds.Contains(nid);
+        var hasBodyBalloon = hoveredBodyBalloons.ContainsKey(nid);
         if (!hasMissing && !hasBodyBalloon) return;
 
-        var state = overlayHost.Scene.Node(nodeId);
+        var state = overlayHost.Scene.Node(nid);
         if (state is null || state.bodyBounds.w <= 0.0f || state.bodyBounds.h <= 0.0f)
             return;
         var canvasClip = overlayHost.Canvas.View.GetScreenViewportRect();
@@ -425,16 +425,16 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
 
         if (hasMissing && overlayHost.IsNodeHovered())
         {
-            var node = overlayHost.Widget.Model.GetNode(nodeId);
+            var node = overlayHost.Widget.Model.GetNode(nid);
             var tdef = node is null ? null : overlayHost.Widget.Model.GetNodeType(node.typeId);
             if (tdef is not null && IsMissing(tdef))
-                DrawAnchoredBalloon(overlayHost, "Missing node type", MissingNodeOverlayDetail(tdef), BalloonVariant.Danger, bodyClip, canvasClip, $"##balloon_missing:{nodeId}");
+                DrawAnchoredBalloon(overlayHost, "Missing node type", MissingNodeOverlayDetail(tdef), BalloonVariant.Danger, bodyClip, canvasClip, $"##balloon_missing:{nid}");
         }
 
         if (hasBodyBalloon)
         {
-            var balloon = hoveredBodyBalloons[nodeId];
-            DrawAnchoredBalloon(overlayHost, balloon.Title, balloon.Detail, BalloonVariant.Info, bodyClip, canvasClip, $"##balloon_body:{nodeId}");
+            var balloon = hoveredBodyBalloons[nid];
+            DrawAnchoredBalloon(overlayHost, balloon.Title, balloon.Detail, BalloonVariant.Info, bodyClip, canvasClip, $"##balloon_body:{nid}");
         }
     }
 
@@ -580,7 +580,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
                     {
                         for (var i = 0; i < pin.Options.Count; i++)
                         {
-                            var item = pin.Options[i];
+                            var item     = pin.Options[i];
                             var selected = item == preview;
                             if (ImGui.Selectable(item, selected))
                                 setParam?.Invoke(pin.Name, item);
@@ -601,10 +601,10 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
     {
         var parts = key.Split(':');
         if (parts.Length < 3) return null;
-        var nodeId = parts[0];
+        var nodeId  = parts[0];
         var pinName = parts[1];
-        var widget = GetActiveEditorWidget();
-        var node = widget?.Model.GetNode(nodeId);
+        var widget  = GetActiveEditorWidget();
+        var node    = widget?.Model.GetNode(nodeId);
         if (node is null || widget is null) return null;
         var tdef = widget.Model.GetNodeType(node.typeId);
         if (tdef is null) return null;
@@ -661,9 +661,9 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         host?.RequestNodeImagePreview(imagePath, folderType);
     }
 
-    private PreviewRecord? LatestOutputForNode(string nodeId)
+    private PreviewRecord? LatestOutputForNode(string nid)
     {
-        var source = host?.LatestOutputForNode(nodeId);
+        var source = host?.LatestOutputForNode(nid);
         if (source is null) return null;
         return new PreviewRecord(
             source.Source,
