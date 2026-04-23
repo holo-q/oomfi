@@ -338,12 +338,20 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     public bool UpdateCanvasChromeRouting(object? mode = null, object? queuePlacement = null)
     {
         var current = GetCanvasChromeRouting();
-        var newMode = mode is null
-            ? current.TopToolbarMode
-            : CanvasChromeRouting.CoerceTopToolbarMode(mode);
-        var newQueue = queuePlacement is null
-            ? current.QueuePlacement
-            : CanvasChromeRouting.CoerceQueuePlacement(queuePlacement);
+        var newMode = mode switch
+        {
+            null => current.TopToolbarMode,
+            TopToolbarMode typed => typed,
+            string text => CanvasChromeRouting.CoerceTopToolbarMode(text),
+            _ => current.TopToolbarMode,
+        };
+        var newQueue = queuePlacement switch
+        {
+            null => current.QueuePlacement,
+            QueuePlacement typed => typed,
+            string text => CanvasChromeRouting.CoerceQueuePlacement(text),
+            _ => current.QueuePlacement,
+        };
         if (newMode == TopToolbarMode.Off && newQueue == QueuePlacement.Toolbar)
             newQueue = QueuePlacement.Card;
 
@@ -389,17 +397,11 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         };
     }
 
-    public override object? DecodeLayoutState(JsonObject config) => NodesWindowLayoutState.FromConfig(config);
+    public override ILayoutState? DecodeLayoutState(JsonObject config) => NodesWindowLayoutState.FromConfig(config);
 
-    public override void RestoreLayoutState(object? config)
+    public override void RestoreLayoutState(ILayoutState? state)
     {
-        _layoutState = config switch
-        {
-            NodesWindowLayoutState state => state,
-            JsonObject obj => NodesWindowLayoutState.FromConfig(obj),
-            IReadOnlyDictionary<string, object?> legacy => NodesWindowLayoutState.FromConfig(legacy),
-            _ => new NodesWindowLayoutState(),
-        };
+        _layoutState = state as NodesWindowLayoutState ?? new NodesWindowLayoutState();
         _showPalette = _layoutState.ShowPalette;
         _layoutEditorSessions.Clear();
         if (_layoutState.EditorSessions is not null)
@@ -723,7 +725,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         _pendingNodeRename = null;
     }
 
-    private void ConfirmNodeRename(Vibekit.Platform.Windows.BaseWindow _, object? value)
+    private void ConfirmNodeRename(Vibekit.Platform.Windows.BaseWindow _, string? value)
     {
         var pending = _pendingNodeRename;
         _pendingNodeRename = null;
@@ -823,21 +825,33 @@ public sealed record NodesWindowLayoutState(
     bool ShowPalette = true,
     IReadOnlyDictionary<string, EditorSessionState>? EditorSessions = null,
     TopToolbarMode TopToolbarMode = TopToolbarMode.Floating,
-    QueuePlacement QueuePlacement = QueuePlacement.Card)
+    QueuePlacement QueuePlacement = QueuePlacement.Card) : ILayoutState
 {
-    public static NodesWindowLayoutState FromConfig(IReadOnlyDictionary<string, object?> raw)
+    public JsonObject ToJsonObject()
     {
-        var showPalette = ReadBool(raw, "show_palette", true);
-        var routing = CanvasChromeRouting.FromLayoutConfig(raw);
-        var sessions = new Dictionary<string, EditorSessionState>();
-        var rawSessions = raw.TryGetValue("editor_sessions", out var value) ? value : null;
-        foreach (var (tabId, payload) in ReadSessionPayloads(rawSessions))
-            sessions[tabId] = EditorSessionFromPayload(payload);
-        return new NodesWindowLayoutState(
-            showPalette,
-            sessions,
-            routing.TopToolbarMode,
-            routing.QueuePlacement);
+        var editorSessions = new JsonObject();
+        if (EditorSessions is not null)
+        {
+            foreach (var (tabId, state) in EditorSessions)
+                editorSessions[tabId] = JsonSerializer.SerializeToNode(state.ToDict());
+        }
+
+        return new JsonObject
+        {
+            ["show_palette"] = ShowPalette,
+            ["top_toolbar_mode"] = CanvasChromeRouting.LegacyToolsLayout(TopToolbarMode) == "above"
+                ? "inline"
+                : CanvasChromeRouting.LegacyToolsLayout(TopToolbarMode),
+            ["queue_placement"] = QueuePlacement switch
+            {
+                QueuePlacement.Toolbar => "toolbar",
+                QueuePlacement.Card => "card",
+                QueuePlacement.Off => "off",
+                _ => "card",
+            },
+            ["tools_layout"] = CanvasChromeRouting.LegacyToolsLayout(TopToolbarMode),
+            ["editor_sessions"] = editorSessions,
+        };
     }
 
     public static NodesWindowLayoutState FromConfig(JsonObject raw)
@@ -855,128 +869,85 @@ public sealed record NodesWindowLayoutState(
             routing.QueuePlacement);
     }
 
-    private static bool ReadBool(IReadOnlyDictionary<string, object?> raw, string key, bool fallback)
-    {
-        if (!raw.TryGetValue(key, out var value) || value is null) return fallback;
-        if (value is bool b) return b;
-        if (value is JsonElement { ValueKind: JsonValueKind.True }) return true;
-        if (value is JsonElement { ValueKind: JsonValueKind.False }) return false;
-        return bool.TryParse(value.ToString(), out var parsed) ? parsed : fallback;
-    }
-
     private static bool ReadBool(JsonObject raw, string key, bool fallback)
     {
         if (!raw.TryGetPropertyValue(key, out var value) || value is null) return fallback;
-        if (value.GetValueKind() == JsonValueKind.True) return true;
-        if (value.GetValueKind() == JsonValueKind.False) return false;
-        return bool.TryParse(value.ToString(), out var parsed) ? parsed : fallback;
+        if (value is JsonValue jsonValue)
+        {
+            if (jsonValue.TryGetValue<bool>(out var parsedBool)) return parsedBool;
+            if (jsonValue.TryGetValue<string>(out var parsedString)
+                && bool.TryParse(parsedString, out var parsed))
+                return parsed;
+        }
+        return fallback;
     }
 
-    private static IEnumerable<(string TabId, object? Payload)> ReadSessionPayloads(object? raw)
+    private static IEnumerable<(string TabId, JsonNode? Payload)> ReadSessionPayloads(JsonNode? raw)
     {
-        if (raw is null) yield break;
-        if (raw is IReadOnlyDictionary<string, object?> dict)
-        {
-            foreach (var (key, value) in dict) yield return (key, value);
-            yield break;
-        }
-        if (raw is JsonElement { ValueKind: JsonValueKind.Object } obj)
-        {
-            foreach (var property in obj.EnumerateObject())
-                yield return (property.Name, property.Value);
-        }
-        if (raw is JsonObject jsonObject)
-        {
-            foreach (var (key, value) in jsonObject)
-                yield return (key, value);
-        }
+        if (raw is not JsonObject jsonObject) yield break;
+        foreach (var (key, value) in jsonObject)
+            yield return (key, value);
     }
 
-    private static EditorSessionState EditorSessionFromPayload(object? payload)
+    private static EditorSessionState EditorSessionFromPayload(JsonNode? payload)
     {
+        if (payload is not JsonObject raw) return new EditorSessionState();
+
         var dict = new Dictionary<string, object>();
-        if (payload is IReadOnlyDictionary<string, object?> rawDict)
-        {
-            foreach (var (key, value) in rawDict)
-                if (value is not null) dict[key] = value;
-            return EditorSessionState.FromDict(CoerceSessionDict(dict));
-        }
-        if (payload is JsonElement { ValueKind: JsonValueKind.Object } obj)
-        {
-            foreach (var property in obj.EnumerateObject())
-                dict[property.Name] = property.Value;
-            return EditorSessionState.FromDict(CoerceSessionDict(dict));
-        }
-        if (payload is JsonObject jsonObject)
-        {
-            foreach (var (key, value) in jsonObject)
-                if (value is not null) dict[key] = value;
-            return EditorSessionState.FromDict(CoerceSessionDict(dict));
-        }
-        return new EditorSessionState();
+        if (raw.TryGetPropertyValue("pan", out var pan))
+            dict["pan"] = ReadFloatList(pan);
+        if (raw.TryGetPropertyValue("zoom", out var zoom))
+            dict["zoom"] = ReadFloat(zoom, 1.0f);
+        if (raw.TryGetPropertyValue("selected_nodes", out var selectedNodes))
+            dict["selected_nodes"] = ReadStringList(selectedNodes);
+        if (raw.TryGetPropertyValue("selected_edges", out var selectedEdges))
+            dict["selected_edges"] = ReadStringList(selectedEdges);
+
+        return EditorSessionState.FromDict(dict);
     }
 
-    private static IReadOnlyDictionary<string, object> CoerceSessionDict(IReadOnlyDictionary<string, object> raw)
+    private static IReadOnlyList<float> ReadFloatList(JsonNode? value)
     {
-        var result = new Dictionary<string, object>();
-        foreach (var (key, value) in raw)
-        {
-            result[key] = key switch
-            {
-                "pan" => ReadFloatList(value),
-                "zoom" => ReadFloat(value, 1.0f),
-                "selected_nodes" => ReadStringList(value),
-                "selected_edges" => ReadStringList(value),
-                _ => value,
-            };
-        }
-        return result;
-    }
-
-    private static IReadOnlyList<float> ReadFloatList(object value)
-    {
-        if (value is IReadOnlyList<float> floats) return floats;
         var result = new List<float>();
-        if (value is JsonElement { ValueKind: JsonValueKind.Array } array)
-        {
-            foreach (var item in array.EnumerateArray())
-                if (item.TryGetSingle(out var f)) result.Add(f);
-            return result;
-        }
-        if (value is IEnumerable<object?> objects)
-        {
-            foreach (var item in objects)
-                result.Add(ReadFloat(item, 0.0f));
-        }
+        if (value is not JsonArray array) return result;
+        foreach (var item in array)
+            result.Add(ReadFloat(item, 0.0f));
         return result;
     }
 
-    private static float ReadFloat(object? value, float fallback)
+    private static float ReadFloat(JsonNode? value, float fallback)
     {
-        if (value is float f) return f;
-        if (value is double d) return (float)d;
-        if (value is int i) return i;
-        if (value is long l) return l;
-        if (value is JsonElement e && e.TryGetSingle(out var jf)) return jf;
-        return float.TryParse(value?.ToString(), out var parsed) ? parsed : fallback;
+        if (value is not JsonValue jsonValue) return fallback;
+        if (jsonValue.TryGetValue<float>(out var f)) return f;
+        if (jsonValue.TryGetValue<double>(out var d)) return (float)d;
+        if (jsonValue.TryGetValue<int>(out var i)) return i;
+        if (jsonValue.TryGetValue<long>(out var l)) return l;
+        if (jsonValue.TryGetValue<string>(out var s)
+            && float.TryParse(
+                s,
+                System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var parsed))
+            return parsed;
+        return fallback;
     }
 
-    private static IReadOnlyList<string> ReadStringList(object value)
+    private static IReadOnlyList<string> ReadStringList(JsonNode? value)
     {
-        if (value is IReadOnlyList<string> strings) return strings;
         var result = new List<string>();
-        if (value is JsonElement { ValueKind: JsonValueKind.Array } array)
+        if (value is not JsonArray array) return result;
+        foreach (var item in array)
         {
-            foreach (var item in array.EnumerateArray())
-            {
-                var text = item.ValueKind == JsonValueKind.String ? item.GetString() : item.ToString();
-                if (!string.IsNullOrEmpty(text)) result.Add(text);
-            }
-            return result;
+            var text = ReadString(item);
+            if (!string.IsNullOrEmpty(text)) result.Add(text);
         }
-        if (value is IEnumerable<object?> objects)
-            foreach (var item in objects)
-                if (!string.IsNullOrEmpty(item?.ToString())) result.Add(item.ToString()!);
         return result;
+    }
+
+    private static string? ReadString(JsonNode? value)
+    {
+        if (value is null) return null;
+        if (value is JsonValue jsonValue && jsonValue.TryGetValue<string>(out var s)) return s;
+        return value.ToString();
     }
 }
