@@ -22,7 +22,7 @@ namespace Oomfi;
 ///
 /// Direct port of Python <c>oomfi.session.workflow_output_history.WorkflowOutputHistory</c>.
 /// </summary>
-public sealed class WorkflowOutputHistory : IWorkflowOutputHistory
+public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHistorySurface
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.workflow_output_history");
 
@@ -44,6 +44,52 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory
     {
         _maxOutputs = Math.Max(1, maxOutputs);
         _releaseTexture = releaseTexture;
+    }
+
+    public IReadOnlyList<Oomfi.Platform.OutputEntry> Entries =>
+        GetHistoryEntries().Select(ToSurfaceEntry).ToList();
+
+    public Oomfi.Platform.OutputEntry? Selected
+    {
+        get
+        {
+            var entry = GetSelectedHistoryEntry();
+            return entry is null ? null : ToSurfaceEntry(entry);
+        }
+    }
+
+    public string? ActiveNodeForPrompt(string? promptId) =>
+        RunForPrompt(promptId)?.ActiveNodeId;
+
+    public void Select(Oomfi.Platform.OutputEntry entry) =>
+        SelectHistoryEntry(entry.Id);
+
+    public void Reveal(Oomfi.Platform.OutputEntry entry) =>
+        SelectHistoryEntry(entry.Id);
+
+    public void RecordLivePreview(
+        string workflowId,
+        int textureId,
+        int width,
+        int height,
+        string? promptId = null,
+        string? nodeId = null,
+        byte[]? imageBytes = null)
+    {
+        SetLivePreview(workflowId, textureId, width, height, promptId, nodeId, imageBytes);
+    }
+
+    public void RecordOutput(
+        string workflowId,
+        int textureId,
+        int width,
+        int height,
+        string filename,
+        string? promptId = null,
+        string? nodeId = null,
+        byte[]? imageBytes = null)
+    {
+        AddOutput(workflowId, textureId, width, height, filename, promptId, nodeId, imageBytes);
     }
 
     private int NextOrdinal() => ++_ordinal;
@@ -520,6 +566,23 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory
             return;
         _selectedGlobalOutputId = _globalOutputIds.Count > 0 ? _globalOutputIds[^1] : null;
     }
+
+    private static Oomfi.Platform.OutputEntry ToSurfaceEntry(OutputEntry entry) =>
+        new(
+            Id: entry.Id,
+            WorkflowId: entry.WorkflowId,
+            NodeId: entry.NodeId,
+            PromptId: entry.PromptId,
+            Label: string.IsNullOrEmpty(entry.Filename) ? null : entry.Filename,
+            CreatedAtUtc: DateTime.UnixEpoch.AddSeconds(entry.CreatedAt),
+            ImagePaths: string.IsNullOrEmpty(entry.Filename) ? [] : [entry.Filename],
+            Meta: null,
+            Ordinal: entry.Ordinal,
+            TextureId: entry.TextureId,
+            Width: entry.Width,
+            Height: entry.Height,
+            Filename: entry.Filename,
+            CreatedAt: entry.CreatedAt);
 
     private static double UnixNow() => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;
 }

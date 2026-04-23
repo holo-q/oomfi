@@ -13,7 +13,7 @@ namespace Oomfi;
 /// on the subordinate <see cref="Session"/> actor instead of being mixed
 /// into the live workspace authority.
 /// </summary>
-public sealed class AppWorkspace
+public sealed class AppWorkspace : IWorkflowWorkspace
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.app_workspace");
 
@@ -74,6 +74,46 @@ public sealed class AppWorkspace
     public string? ActiveId => _activeId.Length == 0 ? null : _activeId;
     public bool Bootstrapped => _bootstrapped;
     public WorkflowTab? Active => GetTab(_activeId);
+
+    IReadOnlyList<IWorkflowTab> IWorkflowWorkspace.Tabs => _tabs;
+    IWorkflowTab? IWorkflowWorkspace.Active => Active;
+    IWorkflowTab? IWorkflowWorkspace.FindById(string? workflowId) => GetTab(workflowId);
+
+    IWorkflowTab IWorkflowWorkspace.GetOrCreate(string workflowId, string? label)
+    {
+        var tab = GetTab(workflowId);
+        if (tab is not null) return tab;
+        var name = string.IsNullOrEmpty(label) ? workflowId : label;
+        return Create(
+            name,
+            new WorkflowGraph(_registry),
+            tabId: workflowId,
+            birthName: name,
+            nameOrigin: WorkflowNameOrigin.Default);
+    }
+
+    IWorkflowTab IWorkflowWorkspace.Create(string label, WorkflowGraph workflow) =>
+        Create(
+            label,
+            workflow,
+            birthName: label,
+            nameOrigin: WorkflowNameOrigin.Default);
+
+    string IWorkflowWorkspace.LabelFor(string? workflowId) => GetLabel(workflowId);
+
+    void IWorkflowWorkspace.Activate(IWorkflowTab tab) => Activate(tab.Id);
+
+    bool IWorkflowWorkspace.SelectOutputEntry(Oomfi.Platform.OutputEntry entry, bool focusWorkflow)
+    {
+        var concrete = _outputHistory.GetEntryById(entry.Id);
+        return concrete is not null && SelectOutputEntry(concrete, focusWorkflow);
+    }
+
+    bool IWorkflowWorkspace.RevealOutputEntry(Oomfi.Platform.OutputEntry entry, string target)
+    {
+        var concrete = _outputHistory.GetEntryById(entry.Id);
+        return concrete is not null && RevealOutputEntry(concrete, target);
+    }
 
     public WorkflowGraph? Workflow
     {

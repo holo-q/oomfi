@@ -12,12 +12,12 @@ public sealed class TextureStore
 {
     private static readonly TraceLogger trace = TraceLogger.Get("oomfi.textures");
 
-    private readonly object                                                                 outputHistory; // TODO ewww
+    private readonly IOutputHistorySurface                                                  outputHistory;
     private readonly Func<string?>                                                          activeWorkflowId;
     private          (string? PromptId, byte[] Data)?                                       pendingPreview;
     private readonly List<(string? PromptId, string? NodeId, byte[] Data, string Filename)> pendingImages = new();
 
-    public TextureStore(object outputHistory, Func<string?> activeWorkflowId)
+    public TextureStore(IOutputHistorySurface outputHistory, Func<string?> activeWorkflowId)
     {
         this.outputHistory    = outputHistory ?? throw new ArgumentNullException(nameof(outputHistory));
         this.activeWorkflowId = activeWorkflowId ?? throw new ArgumentNullException(nameof(activeWorkflowId));
@@ -100,22 +100,11 @@ public sealed class TextureStore
         }
     }
 
-    private string? WorkflowForPrompt(string? promptId)
-    {
-        if (string.IsNullOrEmpty(promptId)) return null;
-        var method = outputHistory.GetType().GetMethod("WorkflowForPrompt", [typeof(string)]);
-        if (method is null) return null;
-        return method.Invoke(outputHistory, [promptId]) as string;
-    }
+    private string? WorkflowForPrompt(string? promptId) =>
+        outputHistory.WorkflowForPrompt(promptId);
 
-    private string? ActiveNodeForPrompt(string? promptId)
-    {
-        if (string.IsNullOrEmpty(promptId)) return null;
-        var runForPrompt = outputHistory.GetType().GetMethod("RunForPrompt", [typeof(string)]);
-        var run          = runForPrompt?.Invoke(outputHistory, [promptId]);
-        if (run is null) return null;
-        return run.GetType().GetProperty("ActiveNodeId")?.GetValue(run) as string;
-    }
+    private string? ActiveNodeForPrompt(string? promptId) =>
+        outputHistory.ActiveNodeForPrompt(promptId);
 
     private void SetLivePreview(
         string workflowId,
@@ -126,10 +115,14 @@ public sealed class TextureStore
         int height,
         byte[] data)
     {
-        var method = outputHistory.GetType().GetMethod("SetLivePreview");
-        if (method is null)
-            throw MissingHistoryMethod("SetLivePreview");
-        method.Invoke(outputHistory, [workflowId, textureId, width, height, promptId, nodeId, data]);
+        outputHistory.RecordLivePreview(
+            workflowId,
+            textureId,
+            width,
+            height,
+            promptId,
+            nodeId,
+            data);
     }
 
     private void AddOutput(
@@ -142,15 +135,14 @@ public sealed class TextureStore
         string filename,
         byte[] data)
     {
-        var method = outputHistory.GetType().GetMethod("AddOutput");
-        if (method is null)
-            throw MissingHistoryMethod("AddOutput");
-        method.Invoke(outputHistory, [workflowId, textureId, width, height, filename, promptId, nodeId, data]);
+        outputHistory.RecordOutput(
+            workflowId,
+            textureId,
+            width,
+            height,
+            filename,
+            promptId,
+            nodeId,
+            data);
     }
-
-    private static InvalidOperationException MissingHistoryMethod(string methodName) =>
-        new(
-            "TextureStore requires an output history implementation with "
-            + $"{methodName}. Ensure the Oomfi app passes WorkflowOutputHistory "
-            + "from the media init hook.");
 }

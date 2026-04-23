@@ -105,7 +105,7 @@ public partial class OomfiApp
             registry: _registry,
             workspace: _workspace,
             activeWorkflowId: () => _workspace.ActiveId,
-            activeWorkflow: () => _workspace.Workflow,
+            activeWorkflow: () => _workspace.Active,
             selectedEditorNodeId: _windowset.GetSelectedEditorNodeId,
             resolveGalleryDragPath: _windowset.ResolveGalleryDragPath,
             server: null);

@@ -14,7 +14,7 @@ namespace Oomfi;
 /// That keeps server code together instead of smearing it across
 /// runtime/media/window modules.
 /// </summary>
-public sealed class AppNet
+public sealed class AppNet : IComfyMediaServer
 {
     private static readonly TraceLogger log = TraceLogger.Get("oomfi.app_net");
 
@@ -320,28 +320,31 @@ public sealed class AppNet
         return (imagePath[..idx], imagePath[(idx + 1)..]);
     }
 
-    public void RequestNodeImagePreview(string imagePath, string folderType = "input")
+    public Task<string?> RequestNodeImagePreview(
+        string imagePath,
+        string folderType = "input",
+        CancellationToken ct = default)
     {
         imagePath = (imagePath ?? "").Trim();
         if (imagePath.Length == 0 || !IsConnected)
         {
             log.TraceEvent("workflow.media.preview.aborted",
                 $"path={imagePath} folder={folderType} connected={IsConnected}");
-            return;
+            return Task.FromResult<string?>(null);
         }
         var (subfolder, filename) = SplitServerImagePath(imagePath);
         if (filename.Length == 0)
         {
             log.TraceEvent("workflow.media.preview.aborted",
                 $"path={imagePath} folder={folderType} reason=no_filename");
-            return;
+            return Task.FromResult<string?>(null);
         }
         log.TraceEvent("workflow.media.preview.requested",
             $"path={imagePath} folder={folderType}");
 
         _ = Task.Run(async () =>
         {
-            var data = await Client.GetImageAsync(filename, subfolder: subfolder, folderType: folderType);
+            var data = await Client.GetImageAsync(filename, subfolder: subfolder, folderType: folderType, ct: ct);
             if (data is not null && data.Length > 0)
             {
                 log.TraceEvent("workflow.media.preview.loaded",
@@ -355,18 +358,20 @@ public sealed class AppNet
                 _nodeImages.NotePreviewMissing(imagePath, folderType);
             }
         });
+        return Task.FromResult<string?>(imagePath);
     }
 
-    public void UploadNodeImageAssignment(
+    public Task<bool> UploadNodeImageAssignment(
         string workflowId,
         string nodeId,
         string pinName,
-        string sourcePath)
+        string sourcePath,
+        CancellationToken ct = default)
     {
         if (!IsConnected)
         {
             _notifier?.Push("Connect to ComfyUI before assigning images", 4.0);
-            return;
+            return Task.FromResult(false);
         }
         log.TraceEvent("workflow.media.assign_requested",
             $"workflow={workflowId} node={nodeId} pin={pinName} path={sourcePath}");
@@ -374,7 +379,7 @@ public sealed class AppNet
         _ = Task.Run(async () =>
         {
             byte[] data;
-            try { data = await File.ReadAllBytesAsync(sourcePath); }
+            try { data = await File.ReadAllBytesAsync(sourcePath, ct); }
             catch (IOException e)
             {
                 log.TraceEvent("workflow.media.read_failed",
@@ -383,7 +388,7 @@ public sealed class AppNet
                 return;
             }
             var uploadName = Path.GetFileName(sourcePath);
-            var response = await Client.UploadImageAsync(uploadName, data);
+            var response = await Client.UploadImageAsync(uploadName, data, ct: ct);
             if (response is null)
             {
                 log.TraceEvent("workflow.media.upload_failed",
@@ -399,6 +404,7 @@ public sealed class AppNet
                 $"workflow={workflowId} node={nodeId} pin={pinName} path={imagePath} folder={folderType}");
             _nodeImages.StageAssignment(workflowId, nodeId, pinName, imagePath, data, folderType);
         });
+        return Task.FromResult(true);
     }
 
     public void RequestQueueSnapshot(Action<QueueStatus> onLoaded) =>

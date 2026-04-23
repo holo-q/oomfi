@@ -14,7 +14,7 @@ namespace Oomfi.Platform;
 ///
 /// Direct port of Python <c>oomfi.graph.workflow_tab.WorkflowTab</c>.
 /// </summary>
-public sealed class WorkflowTab
+public sealed class WorkflowTab : IWorkflowTab
 {
     /// <summary>
     /// Unique tab identifier (uuid4 hex[:8]). Also used as the
@@ -24,6 +24,9 @@ public sealed class WorkflowTab
 
     /// <summary>Display name shown in the tab strip ("Workflow 1", filename, etc.)</summary>
     public string Name { get; set; } = string.Empty;
+
+    /// <summary>Contract-facing display label.</summary>
+    public string Label => Name;
 
     /// <summary>
     /// Original system-owned untitled name used when managed tabs need to

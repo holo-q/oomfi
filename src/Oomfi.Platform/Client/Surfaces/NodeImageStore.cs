@@ -18,14 +18,14 @@ public sealed class NodeImageStore
         ("All files", "*"),
     ];
 
-    private readonly object? notifier;
-    private readonly object registry;
-    private readonly object workspace;
+    private readonly INotifier? notifier;
+    private readonly NodeRegistry registry;
+    private readonly IWorkflowWorkspace workspace;
     private readonly Func<string?> activeWorkflowId;
-    private readonly Func<object?> activeWorkflow;
+    private readonly Func<IWorkflowTab?> activeWorkflow;
     private readonly Func<string?> selectedEditorNodeId;
     private readonly Func<int, string?> resolveGalleryDragPath;
-    private object? server;
+    private IComfyMediaServer? server;
 
     private readonly Dictionary<(string FolderType, string Path), NodeImagePreview> previews = new();
     private readonly HashSet<(string FolderType, string Path)> previewFetches = new();
@@ -36,14 +36,14 @@ public sealed class NodeImageStore
     private string? pendingPickerPath;
 
     public NodeImageStore(
-        object? notifier,
-        object registry,
-        object workspace,
+        INotifier? notifier,
+        NodeRegistry registry,
+        IWorkflowWorkspace workspace,
         Func<string?> activeWorkflowId,
-        Func<object?> activeWorkflow,
+        Func<IWorkflowTab?> activeWorkflow,
         Func<string?> selectedEditorNodeId,
         Func<int, string?> resolveGalleryDragPath,
-        object? server = null)
+        IComfyMediaServer? server = null)
     {
         this.notifier = notifier;
         this.registry = registry ?? throw new ArgumentNullException(nameof(registry));
@@ -55,7 +55,7 @@ public sealed class NodeImageStore
         this.server = server;
     }
 
-    public void BindServer(object server) => this.server = server;
+    public void BindServer(IComfyMediaServer server) => this.server = server;
 
     public void ClearState()
     {
@@ -83,7 +83,7 @@ public sealed class NodeImageStore
         if (previews.ContainsKey(key) || previewFetches.Contains(key) || previewMisses.Contains(key))
             return;
         previewFetches.Add(key);
-        Invoke(server, "RequestNodeImagePreview", [imagePath, folderType]);
+        _ = server.RequestNodeImagePreview(imagePath, folderType);
     }
 
     public void NotePreviewMissing(string imagePath, string folderType)
@@ -220,7 +220,7 @@ public sealed class NodeImageStore
 
     private (string WorkflowId, string NodeId, string PinName)? SelectedLoadImageTarget()
     {
-        var workflow = activeWorkflow() as WorkflowGraph;
+        var workflow = activeWorkflow()?.Workflow;
         var workflowId = activeWorkflowId();
         var nodeId = selectedEditorNodeId();
         if (workflow is null || workflowId is null || nodeId is null) return null;
@@ -236,19 +236,15 @@ public sealed class NodeImageStore
         if (selected is not null && !forceNewTab) return selected;
 
         var workflowId = activeWorkflowId();
-        var workflow = activeWorkflow() as WorkflowGraph;
-        object? tab = GetProperty(workspace, "Active");
+        var workflow = activeWorkflow()?.Workflow;
+        var tab = workspace.Active;
         if (workflow is null || workflowId is null || forceNewTab)
         {
             var name = Path.GetFileNameWithoutExtension(path);
-            if (string.IsNullOrEmpty(name))
-                name = Invoke(workspace, "GenerateNextName", []) as string ?? "Workflow";
-            tab = Invoke(
-                workspace,
-                "Create",
-                [name, new WorkflowGraph(Registry()), null, null, null, string.Empty, null]);
-            workflow = GetProperty(tab, "Workflow") as WorkflowGraph;
-            workflowId = GetProperty(tab, "Id") as string;
+            if (string.IsNullOrEmpty(name)) name = "Workflow";
+            tab = workspace.Create(name, new WorkflowGraph(registry));
+            workflow = tab.Workflow;
+            workflowId = tab.Id;
         }
         if (workflow is null || workflowId is null) return null;
 
@@ -270,15 +266,15 @@ public sealed class NodeImageStore
     private void RequestAssignment(string workflowId, string nodeId, string pinName, string sourcePath)
     {
         if (server is null) return;
-        Invoke(server, "UploadNodeImageAssignment", [workflowId, nodeId, pinName, sourcePath]);
+        _ = server.UploadNodeImageAssignment(workflowId, nodeId, pinName, sourcePath);
     }
 
     private void ApplyAssignment(PendingNodeImageAssignment assignment)
     {
-        var tab = Invoke(workspace, "GetTab", [assignment.WorkflowId]);
-        var model = GetProperty(tab, "Workflow") as WorkflowGraph;
+        var tab = workspace.FindById(assignment.WorkflowId);
+        var model = tab?.Workflow;
         if (model is null) return;
-        model.SetNodeParam(assignment.NodeId, assignment.PinName, assignment.ImagePath);
+        model.SetNodeParam(assignment.NodeId, assignment.PinName, new ComfyValue.Text(assignment.ImagePath));
         previewMisses.Remove((assignment.FolderType, assignment.ImagePath));
         pendingPreviews.Add(new PendingNodeImagePreview(
             assignment.ImagePath,
@@ -291,56 +287,8 @@ public sealed class NodeImageStore
         PushNotify($"Assigned {assignment.ImagePath} to {assignment.PinName}", 2.5);
     }
 
-    private NodeRegistry Registry()
-    {
-        if (registry is NodeRegistry typed) return typed;
-        throw new InvalidOperationException(
-            "NodeImageStore requires Oomfi.Platform.NodeRegistry at construction.");
-    }
-
     private void PushNotify(string message, double duration)
     {
-        if (notifier is null) return;
-        Invoke(notifier, "Push", [message, duration]);
-    }
-
-    private static object? GetProperty(object? target, string name)
-    {
-        if (target is null) return null;
-        return target.GetType().GetProperty(name)?.GetValue(target);
-    }
-
-    private static object? Invoke(object target, string methodName, object?[] args)
-    {
-        var methods = target.GetType().GetMethods();
-        for (var i = 0; i < methods.Length; i++)
-        {
-            var method = methods[i];
-            if (method.Name != methodName) continue;
-            var parameters = method.GetParameters();
-            if (parameters.Length < args.Length) continue;
-            var invokeArgs = new object?[parameters.Length];
-            var compatible = true;
-            for (var j = 0; j < parameters.Length; j++)
-            {
-                if (j < args.Length)
-                {
-                    invokeArgs[j] = args[j];
-                    continue;
-                }
-                if (parameters[j].HasDefaultValue)
-                {
-                    invokeArgs[j] = parameters[j].DefaultValue;
-                    continue;
-                }
-                compatible = false;
-                break;
-            }
-            if (!compatible) continue;
-            return method.Invoke(target, invokeArgs);
-        }
-        throw new InvalidOperationException(
-            $"NodeImageStore requires {target.GetType().Name}.{methodName}; "
-            + "ensure the Oomfi app media init hook passes the expected collaborator.");
+        notifier?.Push(message, duration);
     }
 }

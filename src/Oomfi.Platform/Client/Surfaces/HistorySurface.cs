@@ -7,11 +7,14 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class HistorySurfaceContext
 {
-    public object OutputHistory { get; }
-    public object Workspace { get; }
+    public IOutputHistorySurface OutputHistory { get; }
+    public IWorkflowWorkspace Workspace { get; }
     public Func<string?> ActiveWorkflowId { get; }
 
-    public HistorySurfaceContext(object outputHistory, object workspace, Func<string?> activeWorkflowId)
+    public HistorySurfaceContext(
+        IOutputHistorySurface outputHistory,
+        IWorkflowWorkspace workspace,
+        Func<string?> activeWorkflowId)
     {
         OutputHistory = outputHistory ?? throw new ArgumentNullException(nameof(outputHistory));
         Workspace = workspace ?? throw new ArgumentNullException(nameof(workspace));
@@ -49,17 +52,12 @@ public static class HistorySurface
     public const float StripThumbH = 88.0f;
     public const float TableThumbH = 40.0f;
 
-    public static IReadOnlyList<object> QueryEntries(HistorySurfaceContext ctx, string scope)
+    public static IReadOnlyList<OutputEntry> QueryEntries(HistorySurfaceContext ctx, string scope)
     {
         var workflowId = scope == "workflow" ? ctx.ActiveWorkflowId() : null;
-        var result = Invoke(ctx.OutputHistory, "GetHistoryEntries", [workflowId]);
-        var entries = new List<object>();
-        if (result is System.Collections.IEnumerable enumerable)
-        {
-            foreach (var entry in enumerable)
-                if (entry is not null) entries.Add(entry);
-        }
-        return entries;
+        return string.IsNullOrEmpty(workflowId)
+            ? ctx.OutputHistory.Entries
+            : ctx.OutputHistory.Entries.Where(entry => entry.WorkflowId == workflowId).ToList();
     }
 
     public static void GuiToolbar(
@@ -130,29 +128,26 @@ public static class HistorySurface
     private static void GuiStrip(
         HistorySurfaceContext ctx,
         string surfaceId,
-        IReadOnlyList<object> entries,
+        IReadOnlyList<OutputEntry> entries,
         string scope,
         string primaryAction,
         string shiftAction)
     {
-        var selected = GetSelectedHistoryEntry(ctx, scope);
-        var selectedId = PropString(selected, "Id");
+        var selected = GetSelectedHistoryEntry(ctx, scope, entries);
+        var selectedId = selected?.Id;
 
         ImGui.BeginChild($"{surfaceId}_strip", new Vec2(0, 0));
         for (var i = 0; i < entries.Count; i++)
         {
             var entry = entries[i];
-            var textureId = PropInt(entry, "TextureId");
-            var height = PropInt(entry, "Height");
-            if (textureId == 0 || height <= 0) continue;
+            if (entry.TextureId == 0 || entry.Height <= 0) continue;
             if (i > 0) ImGui.SameLine();
-            var width = PropInt(entry, "Width");
-            var thumbW = StripThumbH * (width / Math.Max(1.0f, height));
-            var isSelected = selectedId == PropString(entry, "Id");
+            var thumbW = StripThumbH * (entry.Width / Math.Max(1.0f, entry.Height));
+            var isSelected = selectedId == entry.Id;
             if (isSelected) ImGui.PushStyleColor(ImGuiCol.Button, new Vec4(1.0f, 1.0f, 1.0f, 0.18f));
             if (ImGui.ImageButton(
-                    $"##{surfaceId}_strip_{PropString(entry, "Id")}",
-                    new IntPtr(textureId),
+                    $"##{surfaceId}_strip_{entry.Id}",
+                    new IntPtr(entry.TextureId),
                     new Vec2(thumbW, StripThumbH)))
                 DispatchEntryAction(ctx, entry, primaryAction, shiftAction, surfaceId, "primary_click");
             if (isSelected) ImGui.PopStyleColor();
@@ -165,7 +160,7 @@ public static class HistorySurface
     private static void GuiTable(
         HistorySurfaceContext ctx,
         string surfaceId,
-        IReadOnlyList<object> entries,
+        IReadOnlyList<OutputEntry> entries,
         string scope,
         string primaryAction,
         string shiftAction,
@@ -186,32 +181,29 @@ public static class HistorySurface
         ImGui.TableSetupColumn("When", ImGuiTableColumnFlags.WidthFixed, 88.0f);
         ImGui.TableHeadersRow();
 
-        var selected = GetSelectedHistoryEntry(ctx, scope);
-        var selectedId = PropString(selected, "Id");
+        var selected = GetSelectedHistoryEntry(ctx, scope, entries);
+        var selectedId = selected?.Id;
 
         for (var i = 0; i < entries.Count; i++)
         {
             var entry = entries[i];
-            var entryId = PropString(entry, "Id") ?? string.Empty;
-            var workflowId = PropString(entry, "WorkflowId") ?? string.Empty;
-            var promptId = PropString(entry, "PromptId");
+            var entryId = entry.Id;
+            var workflowId = entry.WorkflowId;
+            var promptId = entry.PromptId;
             var workflowLabel = WorkspaceLabel(ctx, workflowId);
             var promptLabel = string.IsNullOrEmpty(promptId)
                 ? "-"
                 : promptId[..Math.Min(10, promptId.Length)];
-            var whenLabel = FormatAge(PropDouble(entry, "CreatedAt"));
+            var whenLabel = FormatAge(entry.CreatedAt);
 
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
-            var textureId = PropInt(entry, "TextureId");
-            var height = PropInt(entry, "Height");
-            if (textureId != 0 && height > 0)
+            if (entry.TextureId != 0 && entry.Height > 0)
             {
-                var width = PropInt(entry, "Width");
-                var thumbW = TableThumbH * (width / Math.Max(1.0f, height));
+                var thumbW = TableThumbH * (entry.Width / Math.Max(1.0f, entry.Height));
                 if (ImGui.ImageButton(
                         $"##{surfaceId}_thumb_{entryId}",
-                        new IntPtr(textureId),
+                        new IntPtr(entry.TextureId),
                         new Vec2(Math.Min(64.0f, thumbW), TableThumbH)))
                     DispatchEntryAction(ctx, entry, primaryAction, shiftAction, surfaceId, "primary_click");
             }
@@ -222,9 +214,8 @@ public static class HistorySurface
             GuiEntryContext(ctx, surfaceId, entry);
 
             ImGui.TableNextColumn();
-            var rowLabel = PropString(entry, "Filename");
-            if (string.IsNullOrEmpty(rowLabel))
-                rowLabel = $"{PropInt(entry, "Width")}x{PropInt(entry, "Height")}";
+            var rowLabel = entry.Filename;
+            if (string.IsNullOrEmpty(rowLabel)) rowLabel = $"{entry.Width}x{entry.Height}";
             if (ImGui.Selectable(rowLabel, selectedId == entryId, ImGuiSelectableFlags.SpanAllColumns))
                 DispatchEntryAction(ctx, entry, primaryAction, shiftAction, surfaceId, "primary_click");
             if (ImGui.IsItemHovered()) ImGui.SetTooltip(FormatEntryTooltip(ctx, entry));
@@ -234,7 +225,7 @@ public static class HistorySurface
             if (ImGui.SmallButton($"{workflowLabel}##{surfaceId}_wf_{entryId}"))
             {
                 TraceEntryAction(surfaceId, "workflow_column", "focus_workflow", entry);
-                Invoke(ctx.Workspace, "Activate", [workflowId]);
+                FocusWorkflow(ctx, entry.WorkflowId);
             }
             GuiEntryContext(ctx, surfaceId, entry);
 
@@ -270,35 +261,35 @@ public static class HistorySurface
         ImGui.EndTable();
     }
 
-    private static void GuiEntryContext(HistorySurfaceContext ctx, string surfaceId, object entry)
+    private static void GuiEntryContext(HistorySurfaceContext ctx, string surfaceId, OutputEntry entry)
     {
-        if (!ImGui.BeginPopupContextItem($"##{surfaceId}_ctx_{PropString(entry, "Id")}")) return;
+        if (!ImGui.BeginPopupContextItem($"##{surfaceId}_ctx_{entry.Id}")) return;
         if (ImGui.MenuItem("Select output"))
         {
             TraceEntryAction(surfaceId, "context_menu", "select_output", entry);
-            Invoke(ctx.Workspace, "SelectOutputEntry", [entry, true]);
+            ctx.Workspace.SelectOutputEntry(entry, true);
         }
         if (ImGui.MenuItem("Show on Bench"))
         {
             TraceEntryAction(surfaceId, "context_menu", "show_on_bench", entry);
-            Invoke(ctx.Workspace, "RevealOutputEntry", [entry, "bench"]);
+            ctx.Workspace.RevealOutputEntry(entry, "bench");
         }
         if (ImGui.MenuItem("Show on Preview"))
         {
             TraceEntryAction(surfaceId, "context_menu", "show_on_preview", entry);
-            Invoke(ctx.Workspace, "RevealOutputEntry", [entry, "preview"]);
+            ctx.Workspace.RevealOutputEntry(entry, "preview");
         }
         if (ImGui.MenuItem("Focus workflow"))
         {
             TraceEntryAction(surfaceId, "context_menu", "focus_workflow", entry);
-            Invoke(ctx.Workspace, "Activate", [PropString(entry, "WorkflowId")]);
+            FocusWorkflow(ctx, entry.WorkflowId);
         }
         ImGui.EndPopup();
     }
 
     private static void DispatchEntryAction(
         HistorySurfaceContext ctx,
-        object entry,
+        OutputEntry entry,
         string primaryAction,
         string shiftAction,
         string surfaceId,
@@ -308,44 +299,49 @@ public static class HistorySurface
         var action = shifted ? shiftAction : primaryAction;
         TraceEntryAction(surfaceId, source, action, entry, shifted);
         if (action == "select_output")
-            Invoke(ctx.Workspace, "SelectOutputEntry", [entry, true]);
+            ctx.Workspace.SelectOutputEntry(entry, true);
         else if (action == "show_on_bench")
-            Invoke(ctx.Workspace, "RevealOutputEntry", [entry, "bench"]);
+            ctx.Workspace.RevealOutputEntry(entry, "bench");
         else if (action == "show_on_preview")
-            Invoke(ctx.Workspace, "RevealOutputEntry", [entry, "preview"]);
+            ctx.Workspace.RevealOutputEntry(entry, "preview");
         else if (action == "focus_workflow")
-            Invoke(ctx.Workspace, "Activate", [PropString(entry, "WorkflowId")]);
+            FocusWorkflow(ctx, entry.WorkflowId);
     }
 
     private static void TraceEntryAction(
         string surfaceId,
         string source,
         string action,
-        object entry,
+        OutputEntry entry,
         bool? shifted = null)
     {
         var detail =
             $"surface_id={surfaceId} source={source} action={action} "
-            + $"entry_id={PropString(entry, "Id")} workflow_id={PropString(entry, "WorkflowId")} "
-            + $"prompt_id={PropString(entry, "PromptId")} node_id={PropString(entry, "NodeId")}";
+            + $"entry_id={entry.Id} workflow_id={entry.WorkflowId} "
+            + $"prompt_id={entry.PromptId} node_id={entry.NodeId}";
         if (shifted is not null) detail += $" shifted={shifted.Value}";
         trace.TraceEvent("history.entry.action", detail);
     }
 
-    private static object? GetSelectedHistoryEntry(HistorySurfaceContext ctx, string scope)
+    private static OutputEntry? GetSelectedHistoryEntry(
+        HistorySurfaceContext ctx,
+        string scope,
+        IReadOnlyList<OutputEntry> entries)
     {
-        var workflowId = scope == "workflow" ? ctx.ActiveWorkflowId() : null;
-        return Invoke(ctx.OutputHistory, "GetSelectedHistoryEntry", [workflowId]);
+        var selected = ctx.OutputHistory.Selected;
+        if (scope != "workflow") return selected;
+        return entries.FirstOrDefault(entry => selected is not null && entry.Id == selected.Id)
+            ?? entries.FirstOrDefault();
     }
 
-    private static string FormatEntryTooltip(HistorySurfaceContext ctx, object entry)
+    private static string FormatEntryTooltip(HistorySurfaceContext ctx, OutputEntry entry)
     {
-        var workflowLabel = WorkspaceLabel(ctx, PropString(entry, "WorkflowId"));
-        var promptId = PropString(entry, "PromptId");
+        var workflowLabel = WorkspaceLabel(ctx, entry.WorkflowId);
+        var promptId = entry.PromptId;
         var promptLabel = string.IsNullOrEmpty(promptId)
             ? "-"
             : promptId[..Math.Min(12, promptId.Length)];
-        var filename = PropString(entry, "Filename");
+        var filename = entry.Filename;
         if (string.IsNullOrEmpty(filename)) filename = "output";
         return $"{filename}\n{workflowLabel}\nPrompt {promptLabel}";
     }
@@ -359,10 +355,13 @@ public static class HistorySurface
         return $"{(int)Math.Floor(delta / 86400.0)}d";
     }
 
-    private static string WorkspaceLabel(HistorySurfaceContext ctx, string? workflowId)
+    private static string WorkspaceLabel(HistorySurfaceContext ctx, string? workflowId) =>
+        ctx.Workspace.LabelFor(workflowId);
+
+    private static void FocusWorkflow(HistorySurfaceContext ctx, string? workflowId)
     {
-        var value = Invoke(ctx.Workspace, "GetLabel", [workflowId]) as string;
-        return value ?? workflowId ?? string.Empty;
+        var tab = ctx.Workspace.FindById(workflowId);
+        if (tab is not null) ctx.Workspace.Activate(tab);
     }
 
     private static int IndexOf(IReadOnlyList<string> values, string value)
@@ -370,60 +369,5 @@ public static class HistorySurface
         for (var i = 0; i < values.Count; i++)
             if (values[i] == value) return i;
         return 0;
-    }
-
-    private static string? PropString(object? target, string name) =>
-        GetProperty(target, name)?.ToString();
-
-    private static int PropInt(object? target, string name)
-    {
-        var value = GetProperty(target, name);
-        return value is null ? 0 : Convert.ToInt32(value);
-    }
-
-    private static double PropDouble(object? target, string name)
-    {
-        var value = GetProperty(target, name);
-        return value is null ? 0.0 : Convert.ToDouble(value);
-    }
-
-    private static object? GetProperty(object? target, string name)
-    {
-        if (target is null) return null;
-        return target.GetType().GetProperty(name)?.GetValue(target);
-    }
-
-    private static object? Invoke(object target, string methodName, object?[] args)
-    {
-        var methods = target.GetType().GetMethods();
-        for (var i = 0; i < methods.Length; i++)
-        {
-            var method = methods[i];
-            if (method.Name != methodName) continue;
-            var parameters = method.GetParameters();
-            if (parameters.Length < args.Length) continue;
-            var invokeArgs = new object?[parameters.Length];
-            var compatible = true;
-            for (var j = 0; j < parameters.Length; j++)
-            {
-                if (j < args.Length)
-                {
-                    invokeArgs[j] = args[j];
-                    continue;
-                }
-                if (parameters[j].HasDefaultValue)
-                {
-                    invokeArgs[j] = parameters[j].DefaultValue;
-                    continue;
-                }
-                compatible = false;
-                break;
-            }
-            if (!compatible) continue;
-            return method.Invoke(target, invokeArgs);
-        }
-        throw new InvalidOperationException(
-            $"HistorySurface requires {target.GetType().Name}.{methodName}; "
-            + "ensure the Oomfi app wires WorkflowOutputHistory and AppWorkspace into HistorySurfaceContext.");
     }
 }
