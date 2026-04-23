@@ -19,14 +19,18 @@ namespace Oomfi;
 /// label/icon contract and the measured height includes the chrome.
 ///
 /// </summary>
-public sealed class QueueGizmo
+public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
 {
-    public const string GizmoId = "queue";
-    public const string GizmoLabel = "Queue";
-    public const string GizmoIcon = "";
-    public static readonly GizmoAnchor GizmoAnchor = Vibekit.Canvas.GizmoAnchor.BottomRight;
-    public const bool IsSystem = false;
-    public const bool DefaultVisible = true;
+    public const string Id = "queue";
+    private const string Label = "Queue";
+    private const string Icon = "";
+
+    public override string GizmoId => Id;
+    public override string GizmoLabel => Label;
+    public override string GizmoIcon => Icon;
+    public override GizmoAnchor GizmoAnchor => Vibekit.Canvas.GizmoAnchor.BottomRight;
+    public override bool IsSystem => false;
+    public override bool DefaultVisible => true;
 
     private static readonly TraceLogger trace = TraceLogger.Get("oomfi.queue.gizmo");
 
@@ -43,6 +47,15 @@ public sealed class QueueGizmo
     private WorkflowOutputHistory? outputHistory;
     private WorkflowLabelFn workflowLabel = _ => "";
     private int maxPending = 5;
+
+    public void Bind(object target)
+    {
+        if (target is not GizmoBindArgs args || args.Values.Count < 3) return;
+        if (args.Values[0] is not AppNet server) return;
+        if (args.Values[1] is not WorkflowOutputHistory outputHistory) return;
+        if (args.Values[2] is not WorkflowLabelFn workflowLabel) return;
+        Bind(server, outputHistory, workflowLabel);
+    }
 
     public void Bind(AppNet server, WorkflowOutputHistory outputHistory, WorkflowLabelFn workflowLabel)
     {

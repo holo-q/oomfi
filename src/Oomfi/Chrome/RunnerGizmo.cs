@@ -18,7 +18,7 @@ namespace Oomfi;
 /// compatible alias <c>RunnerGizmo = NodesTopToolbarGizmo</c>. Ported as
 /// <see cref="RunnerGizmo"/> since that's the public binding name.
 /// </summary>
-public class RunnerGizmo : Gizmo
+public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
 {
     public const string Id = "runner";
     private const string Label = "Nodes Top Toolbar";
@@ -41,6 +41,19 @@ public class RunnerGizmo : Gizmo
     {
         if (server is AppNet appNet) _server = appNet;
         if (editor is not null) _editor = editor;
+    }
+
+    public void Bind(object target)
+    {
+        if (target is GizmoBindArgs args)
+        {
+            var values = args.Values;
+            if (values.Count > 0 && values[0] is AppNet server) _server = server;
+            if (values.Count > 1 && values[1] is NodesWindow editor) _editor = editor;
+            return;
+        }
+
+        if (target is AppNet appNet) _server = appNet;
     }
 
     private bool ShowNodeToolsSection()

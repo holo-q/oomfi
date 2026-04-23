@@ -10,6 +10,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using Vibekit.Canvas;
 using Vibekit.Platform.Undo;
+using Vibekit.Platform.Render;
 
 namespace Oomfi;
 
@@ -83,7 +84,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     // (like ComfyParityDelegate) that doesn't inherit NodeRenderDelegate.
     // `_fontSource` is injected so the widget can share the app's font atlas.
     private INodeRenderDelegate? _delegate;
-    private object? _fontSource;
+    private INodeFontSource? _fontSource;
 
     // --- Layout-owned overrides ---------------------------------------------
     // Layout preset owns workspace-scoped editor camera/session overrides,
@@ -92,10 +93,10 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
 
     // The C# outer window still uses OmfiBaseWindow, not CanvasWindowBase, so
     // the gizmo actor store lives here until the canvas-host bridge lands.
-    private readonly Dictionary<string, object> _canvasGizmos = new()
+    private readonly Dictionary<string, ICanvasGizmoActor> _canvasGizmos = new()
     {
         [RunnerGizmo.Id] = new RunnerGizmo(),
-        [QueueGizmo.GizmoId] = new QueueGizmo(),
+        [QueueGizmo.Id] = new QueueGizmo(),
     };
 
     // --- Node rename dialog binding -----------------------------------------
@@ -140,7 +141,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     /// Current font source for node labels; setting this also pushes into the
     /// live widget so hot theme swaps land immediately.
     /// </summary>
-    public object? FontSource
+    public INodeFontSource? FontSource
     {
         get => _fontSource;
         set
@@ -304,19 +305,18 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     /// <see cref="OomfiApp"/> to wire the runner / queue / node-tools floating
     /// gizmos into the shared canvas chrome actor.
     /// </summary>
-    public bool BindCanvasGizmo(string gizmoId, params object[] args)
+    public bool BindCanvasGizmo(string gizmoId, object target)
     {
         if (!_canvasGizmos.TryGetValue(gizmoId, out var gizmo))
         {
             return false;
         }
-        var bind = gizmo.GetType().GetMethod("Bind");
-        if (bind is null) return false;
-        bind.Invoke(gizmo, args);
+        if (gizmo is not IBindableCanvasGizmo bindable) return false;
+        bindable.Bind(target);
         return true;
     }
 
-    public object? CanvasGizmo(string gizmoId)
+    public ICanvasGizmoActor? CanvasGizmo(string gizmoId)
     {
         return _canvasGizmos.TryGetValue(gizmoId, out var gizmo) ? gizmo : null;
     }
@@ -335,23 +335,11 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
 
     public QueuePlacement GetQueuePlacement() => GetCanvasChromeRouting().QueuePlacement;
 
-    public bool UpdateCanvasChromeRouting(object? mode = null, object? queuePlacement = null)
+    public bool UpdateCanvasChromeRouting(TopToolbarMode? mode = null, QueuePlacement? queuePlacement = null)
     {
         var current = GetCanvasChromeRouting();
-        var newMode = mode switch
-        {
-            null => current.TopToolbarMode,
-            TopToolbarMode typed => typed,
-            string text => CanvasChromeRouting.CoerceTopToolbarMode(text),
-            _ => current.TopToolbarMode,
-        };
-        var newQueue = queuePlacement switch
-        {
-            null => current.QueuePlacement,
-            QueuePlacement typed => typed,
-            string text => CanvasChromeRouting.CoerceQueuePlacement(text),
-            _ => current.QueuePlacement,
-        };
+        var newMode = mode ?? current.TopToolbarMode;
+        var newQueue = queuePlacement ?? current.QueuePlacement;
         if (newMode == TopToolbarMode.Off && newQueue == QueuePlacement.Toolbar)
             newQueue = QueuePlacement.Card;
 
@@ -793,7 +781,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         }
 
         if (routing.QueuePlacement == QueuePlacement.Card &&
-            _canvasGizmos.TryGetValue(QueueGizmo.GizmoId, out var queueObj) &&
+            _canvasGizmos.TryGetValue(QueueGizmo.Id, out var queueObj) &&
             queueObj is QueueGizmo queue)
         {
             var size = queue.Measure(ctx);
