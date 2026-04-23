@@ -1,17 +1,9 @@
 namespace Oomfi.Platform;
 
 /// <summary>
-/// A single parsed input definition from a ComfyUI node.
-///
-/// Covers all input flavors:
-/// <list type="bullet">
-///   <item>Connection type:  Type='MODEL',    Combo=null, Constraints={}</item>
-///   <item>Typed widget:     Type='INT',      Combo=null, Constraints={default,min,max}</item>
-///   <item>Combo/enum:       Type='COMBO',    Combo=['euler',...], Constraints={}</item>
-///   <item>Boolean:          Type='BOOLEAN',  Combo=null, Constraints={default}</item>
-///   <item>String:           Type='STRING',   Combo=null, Constraints={default,multiline}</item>
-/// </list>
-/// Port of <c>client/node_input_def.py:NodeInputDef</c>.
+/// A single parsed input definition from ComfyUI /object_info. Constraints
+/// stay in Oomfi's domain value algebra so client, graph, and render code
+/// do not re-open JSON dictionaries at each boundary.
 /// </summary>
 public sealed class NodeInputDef
 {
@@ -19,10 +11,10 @@ public sealed class NodeInputDef
     public string Type { get; set; } = "";
     public bool Required { get; set; } = true;
     public List<string>? Combo { get; set; }
-    public Dictionary<string, object?> Constraints { get; set; } = new();
+    public IReadOnlyDictionary<string, ComfyValue> Constraints { get; set; } = new Dictionary<string, ComfyValue>();
 
-    /// <summary>Shorthand for <c>Constraints['default']</c>, or null.</summary>
-    public object? Default => Constraints.TryGetValue("default", out var v) ? v : null;
+    /// <summary>Shorthand for Constraints["default"], or null.</summary>
+    public ComfyValue? Default => Constraints.TryGetValue("default", out var v) ? v : null;
 
     /// <summary>Normalized option defs for dynamic combos like COMFY_DYNAMICCOMBO_V3.</summary>
     public ImmutableArray<DynamicComboOptionDef> DynamicComboOptions =>
@@ -35,162 +27,204 @@ public sealed class NodeInputDef
         && Type != "INT" && Type != "FLOAT" && Type != "STRING" && Type != "BOOLEAN";
 }
 
-/// <summary>
-/// One selectable branch inside a dynamic combo input definition.
-///
-/// Some custom nodes expose a primary combo whose selected option declares
-/// further required widget inputs. The raw /object_info shape carries those
-/// child inputs inline under each option entry. Normalizing that once lets the
-/// graph and GUI layers reason about the active branch without re-parsing raw
-/// dict blobs in every callsite.
-/// Port of <c>client/node_input_def.py:DynamicComboOptionDef</c>.
-/// </summary>
+/// <summary>Explicit ComfyUI tuple shape: [type, constraints?, meta?].</summary>
+public sealed record InputSpecTuple(
+    object? TypeSpec,
+    IReadOnlyDictionary<string, ComfyValue> Constraints,
+    IReadOnlyDictionary<string, ComfyValue> Meta)
+{
+    public static InputSpecTuple FromLegacySpec(IReadOnlyList<object?> spec)
+    {
+        var first = spec.Count > 0 ? spec[0] : null;
+        var constraints = spec.Count > 1
+            ? NodeInputParsing.ToComfyDictionary(spec[1])
+            : new Dictionary<string, ComfyValue>();
+        var meta = spec.Count > 2
+            ? NodeInputParsing.ToComfyDictionary(spec[2])
+            : new Dictionary<string, ComfyValue>();
+        return new InputSpecTuple(first, constraints, meta);
+    }
+}
+
+/// <summary>One selectable branch inside a dynamic combo input definition.</summary>
 public sealed record DynamicComboOptionDef(string Key, ImmutableArray<NodeInputDef> Inputs)
 {
     public DynamicComboOptionDef(string key) : this(key, ImmutableArray<NodeInputDef>.Empty) { }
 }
 
-/// <summary>
-/// Free functions that operate on node input specs.
-/// Python kept them as module-level helpers alongside NodeInputDef; C# needs
-/// a host type, so they live here as the input-parsing namespace surface.
-/// </summary>
+/// <summary>Typed parser helpers for ComfyUI object_info input specs.</summary>
 public static class NodeInputParsing
 {
-    /// <summary>
-    /// Parse a single input spec from /object_info into a NodeInputDef.
-    ///
-    /// Spec shapes:
-    /// <list type="bullet">
-    ///   <item>["MODEL"]                         connection type</item>
-    ///   <item>["INT", {"default":0,"min":0}]    typed widget with constraints</item>
-    ///   <item>[["euler","heun",...], {}]        combo/enum</item>
-    /// </list>
-    /// Port of <c>client/node_input_def.py:_parse_input_spec</c>.
-    /// </summary>
-    public static NodeInputDef ParseInputSpec(string name, IReadOnlyList<object?> spec, bool required)
-    {
-        var first = spec.Count > 0 ? spec[0] : null;
-        var metaObj = spec.Count > 1 ? spec[1] : null;
-        var meta = metaObj as IReadOnlyDictionary<string, object?>;
-        var constraints = meta is null
-            ? new Dictionary<string, object?>()
-            : new Dictionary<string, object?>(meta);
+    private static readonly TraceLogger trace = TraceLogger.Get("oomfi.comfy.nodeinput");
 
-        // Combo: first element is a list of string options (strings are
-        // themselves IEnumerable<char>, so guard against matching a bare
-        // string as a list).
-        if (first is not string && first is IEnumerable<object?> firstList)
+    public static NodeInputDef ParseInputSpec(string name, InputSpecTuple spec, bool required)
+    {
+        using var span = trace.TraceSpan("nodeinput.parse");
+        trace.TraceEvent("nodeinput.parse.enter", $"name={name} required={required}");
+
+        if (spec.TypeSpec is not string && spec.TypeSpec is IEnumerable<object?> firstList)
         {
             var combo = firstList.OfType<string>().ToList();
+            trace.TraceEvent("nodeinput.parse.combo", $"name={name} options={combo.Count}");
             return new NodeInputDef
             {
                 Name = name,
                 Type = "COMBO",
                 Required = required,
                 Combo = combo,
-                Constraints = constraints,
+                Constraints = spec.Constraints,
             };
         }
 
-        // Typed or connection: first element is a type string.
-        return new NodeInputDef
+        var result = new NodeInputDef
         {
             Name = name,
-            Type = first as string ?? "",
+            Type = spec.TypeSpec as string ?? "",
             Required = required,
-            Constraints = constraints,
+            Constraints = spec.Constraints,
         };
+        trace.TraceEvent("nodeinput.parse.typed", $"name={name} type={result.Type} constraints={result.Constraints.Count}");
+        return result;
     }
 
-    /// <summary>
-    /// Parse nested option-&gt;input branches from dynamic combo constraints.
-    /// Port of <c>client/node_input_def.py:parse_dynamic_combo_options</c>.
-    /// </summary>
+    public static NodeInputDef ParseInputSpec(string name, IReadOnlyList<object?> spec, bool required) =>
+        ParseInputSpec(name, InputSpecTuple.FromLegacySpec(spec), required);
+
     public static ImmutableArray<DynamicComboOptionDef> ParseDynamicComboOptions(
-        IReadOnlyDictionary<string, object?>? constraints)
+        IReadOnlyDictionary<string, ComfyValue>? constraints)
     {
+        using var span = trace.TraceSpan("nodeinput.dynamic_combo");
         if (constraints is null) return ImmutableArray<DynamicComboOptionDef>.Empty;
-        if (!constraints.TryGetValue("options", out var rawOptions)
-            || rawOptions is not IEnumerable<object?> optList) return ImmutableArray<DynamicComboOptionDef>.Empty;
+        if (!constraints.TryGetValue("options", out var rawOptions) || rawOptions is not ComfyValue.Array options)
+            return ImmutableArray<DynamicComboOptionDef>.Empty;
 
         var parsed = ImmutableArray.CreateBuilder<DynamicComboOptionDef>();
-        foreach (var rawOption in optList)
+        for (var i = 0; i < options.Items.Count; i++)
         {
-            if (rawOption is not IReadOnlyDictionary<string, object?> opt) continue;
-            if (!opt.TryGetValue("key", out var keyVal) || keyVal is not string key || string.IsNullOrEmpty(key))
+            if (options.Items[i] is not ComfyValue.Object opt) continue;
+            if (!TryGetText(opt.Properties, "key", out var key) || string.IsNullOrEmpty(key))
                 continue;
 
-            if (!opt.TryGetValue("inputs", out var rawInputsObj)
-                || rawInputsObj is not IReadOnlyDictionary<string, object?> rawInputs)
+            if (!opt.Properties.TryGetValue("inputs", out var rawInputsObj) || rawInputsObj is not ComfyValue.Object rawInputs)
             {
                 parsed.Add(new DynamicComboOptionDef(key));
                 continue;
             }
 
-            var order = opt.TryGetValue("input_order", out var orderObj)
-                && orderObj is IReadOnlyDictionary<string, object?> od ? od
-                : (rawInputs.TryGetValue("input_order", out var mo)
-                    && mo is IReadOnlyDictionary<string, object?> mod ? mod
-                    : new Dictionary<string, object?>());
+            IReadOnlyDictionary<string, ComfyValue> order = new Dictionary<string, ComfyValue>();
+            if (opt.Properties.TryGetValue("input_order", out var orderObj) && orderObj is ComfyValue.Object optionOrder)
+                order = optionOrder.Properties;
+            else if (rawInputs.Properties.TryGetValue("input_order", out var rawOrderObj) && rawOrderObj is ComfyValue.Object rawOrder)
+                order = rawOrder.Properties;
 
             var optionInputs = new List<NodeInputDef>();
-            foreach (var (bucketName, req) in new[] { ("required", true), ("optional", false) })
-            {
-                if (!rawInputs.TryGetValue(bucketName, out var bucketObj)
-                    || bucketObj is not IReadOnlyDictionary<string, object?> bucket) continue;
-
-                IEnumerable<string> names;
-                if (order.TryGetValue(bucketName, out var namesObj)
-                    && namesObj is IEnumerable<object?> ne)
-                {
-                    names = ne.OfType<string>();
-                }
-                else
-                {
-                    names = bucket.Keys;
-                }
-
-                foreach (var iname in names)
-                {
-                    if (!bucket.TryGetValue(iname, out var specObj)
-                        || specObj is not IReadOnlyList<object?> spec) continue;
-                    optionInputs.Add(ParseInputSpec(iname, spec, req));
-                }
-            }
-
+            ParseDynamicBucket(rawInputs.Properties, order, "required", true, optionInputs);
+            ParseDynamicBucket(rawInputs.Properties, order, "optional", false, optionInputs);
             parsed.Add(new DynamicComboOptionDef(key, optionInputs.ToImmutableArray()));
         }
 
+        trace.TraceEvent("nodeinput.dynamic_combo.done", $"options={parsed.Count}");
         return parsed.ToImmutable();
     }
 
-    /// <summary>
-    /// Return the matching dynamic option, defaulting to the first entry.
-    /// Port of <c>client/node_input_def.py:get_dynamic_combo_option</c>.
-    /// </summary>
     public static DynamicComboOptionDef? GetDynamicComboOption(
-        ImmutableArray<DynamicComboOptionDef> options, object? value)
+        ImmutableArray<DynamicComboOptionDef> options, ComfyValue? value)
     {
         if (options.IsDefaultOrEmpty) return null;
-        if (value is string key)
+        if (value is ComfyValue.Text key)
         {
             foreach (var opt in options)
-                if (opt.Key == key) return opt;
+                if (opt.Key == key.Value) return opt;
         }
         return options[0];
     }
 
-    /// <summary>
-    /// Return the effective widget default, including combo-first defaults.
-    /// Port of <c>client/node_input_def.py:get_resolved_input_default</c>.
-    /// </summary>
-    public static object? GetResolvedInputDefault(NodeInputDef inp)
+    public static ComfyValue? GetResolvedInputDefault(NodeInputDef inp)
     {
         if (inp.Default is not null) return inp.Default;
-        if (inp.Combo is { Count: > 0 }) return inp.Combo[0];
+        if (inp.Combo is { Count: > 0 }) return new ComfyValue.Text(inp.Combo[0]);
         var dyn = inp.DynamicComboOptions;
-        if (!dyn.IsDefaultOrEmpty) return dyn[0].Key;
+        if (!dyn.IsDefaultOrEmpty) return new ComfyValue.Text(dyn[0].Key);
         return null;
+    }
+
+    internal static IReadOnlyDictionary<string, ComfyValue> ToComfyDictionary(object? raw)
+    {
+        if (raw is IReadOnlyDictionary<string, ComfyValue> typed) return typed;
+        if (raw is IReadOnlyDictionary<string, object?> legacy)
+        {
+            var result = new Dictionary<string, ComfyValue>(StringComparer.Ordinal);
+            foreach (var (key, value) in legacy)
+                result[key] = WorkflowGraph.ToComfyValue(value);
+            return result;
+        }
+        if (raw is ComfyValue.Object obj) return obj.Properties;
+        return new Dictionary<string, ComfyValue>();
+    }
+
+    private static void ParseDynamicBucket(
+        IReadOnlyDictionary<string, ComfyValue> rawInputs,
+        IReadOnlyDictionary<string, ComfyValue> order,
+        string bucketName,
+        bool required,
+        List<NodeInputDef> optionInputs)
+    {
+        if (!rawInputs.TryGetValue(bucketName, out var bucketObj) || bucketObj is not ComfyValue.Object bucket)
+            return;
+
+        var names = OrderedNames(bucket.Properties, order, bucketName);
+        foreach (var name in names)
+        {
+            if (!bucket.Properties.TryGetValue(name, out var specObj) || specObj is not ComfyValue.Array spec)
+                continue;
+            optionInputs.Add(ParseInputSpec(name, ToInputSpecTuple(spec), required));
+        }
+    }
+
+    private static IEnumerable<string> OrderedNames(
+        IReadOnlyDictionary<string, ComfyValue> bucket,
+        IReadOnlyDictionary<string, ComfyValue> order,
+        string bucketName)
+    {
+        if (order.TryGetValue(bucketName, out var namesObj) && namesObj is ComfyValue.Array names)
+        {
+            foreach (var name in names.Items)
+                if (name is ComfyValue.Text text)
+                    yield return text.Value;
+            yield break;
+        }
+
+        foreach (var key in bucket.Keys)
+            yield return key;
+    }
+
+    private static InputSpecTuple ToInputSpecTuple(ComfyValue.Array spec)
+    {
+        object? first = spec.Items.Count > 0 ? ToLegacyObject(spec.Items[0]) : null;
+        var constraints = spec.Items.Count > 1 && spec.Items[1] is ComfyValue.Object c
+            ? c.Properties
+            : new Dictionary<string, ComfyValue>();
+        var meta = spec.Items.Count > 2 && spec.Items[2] is ComfyValue.Object m
+            ? m.Properties
+            : new Dictionary<string, ComfyValue>();
+        return new InputSpecTuple(first, constraints, meta);
+    }
+
+    private static object? ToLegacyObject(ComfyValue value) => value switch
+    {
+        ComfyValue.Text text => text.Value,
+        ComfyValue.Array array => array.Items.Select(ToLegacyObject).ToList(),
+        _ => JsonHelpers.JsonNodeToLegacyObject(value.ToJson()),
+    };
+
+    private static bool TryGetText(IReadOnlyDictionary<string, ComfyValue> props, string key, out string value)
+    {
+        if (props.TryGetValue(key, out var raw) && raw is ComfyValue.Text text)
+        {
+            value = text.Value;
+            return true;
+        }
+        value = string.Empty;
+        return false;
     }
 }

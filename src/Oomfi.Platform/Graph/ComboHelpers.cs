@@ -29,19 +29,19 @@ public static class ComboHelpers
         ImmutableArray<DynamicComboOptionDef> options,
         ComfyValue selected)
     {
-        var option = NodeInputDefs.GetDynamicComboOption(options, JsonHelpers.JsonNodeToLegacyObject(selected.ToJson()));
+        var option = NodeInputDefs.GetDynamicComboOption(options, selected);
         if (option is null) return;
         foreach (var child in option.Inputs)
         {
             var dflt = NodeInputDefs.GetResolvedInputDefault(child);
             if (dflt is not null && !inputs.ContainsKey(child.Name))
-                inputs[child.Name] = WorkflowGraph.ToComfyValue(dflt);
+                inputs[child.Name] = dflt;
             var nested = child.DynamicComboOptions;
             if (!nested.IsDefaultOrEmpty)
             {
                 var nestedSelected = inputs.TryGetValue(child.Name, out var v)
                     ? v
-                    : WorkflowGraph.ToComfyValue(dflt);
+                    : dflt ?? new ComfyValue.Null();
                 SeedDefaults(inputs, nested, nestedSelected);
             }
         }
@@ -53,7 +53,7 @@ public static class ComboHelpers
         ImmutableArray<DynamicComboOptionDef> options,
         ComfyValue selected)
     {
-        var option = NodeInputDefs.GetDynamicComboOption(options, JsonHelpers.JsonNodeToLegacyObject(selected.ToJson()));
+        var option = NodeInputDefs.GetDynamicComboOption(options, selected);
         if (option is null) return;
 
         var activeNames = new HashSet<string>(StringComparer.Ordinal);
@@ -65,7 +65,7 @@ public static class ComboHelpers
             {
                 var nestedSelected = inputs.TryGetValue(child.Name, out var v)
                     ? v
-                    : WorkflowGraph.ToComfyValue(NodeInputDefs.GetResolvedInputDefault(child));
+                    : NodeInputDefs.GetResolvedInputDefault(child) ?? new ComfyValue.Null();
                 PruneInactive(inputs, nested, nestedSelected);
             }
         }
@@ -92,7 +92,7 @@ public static class ComboHelpers
 
             var selected = inputs.TryGetValue(inp.Name, out var v)
                 ? v
-                : WorkflowGraph.ToComfyValue(NodeInputDefs.GetResolvedInputDefault(inp));
+                : NodeInputDefs.GetResolvedInputDefault(inp) ?? new ComfyValue.Null();
 
             inputs[inp.Name] = selected;
             SeedDefaults(inputs, dyn, selected);

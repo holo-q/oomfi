@@ -101,137 +101,72 @@ public static class ComfyWidgets
     // that ComfyUI emits.
 
     /// <summary>Best-effort float coercion for node widget text fields.</summary>
-    public static float CoerceFloat(object? value) => value switch
+    public static float CoerceFloat(ComfyValue? value) => value switch
     {
-        bool b => b ? 1.0f : 0.0f,
-        float f => f,
-        double d => (float)d,
-        int i => i,
-        long l => l,
-        string s => float.TryParse(s, System.Globalization.NumberStyles.Float,
+        ComfyValue.Bool b => b.Value ? 1.0f : 0.0f,
+        ComfyValue.Number n => (float)n.Value,
+        ComfyValue.Text s => float.TryParse(s.Value, System.Globalization.NumberStyles.Float,
             System.Globalization.CultureInfo.InvariantCulture, out var r) ? r : 0.0f,
-        null => 0.0f,
-        _ => float.TryParse(value.ToString(), System.Globalization.NumberStyles.Float,
-            System.Globalization.CultureInfo.InvariantCulture, out var r) ? r : 0.0f,
+        null or ComfyValue.Null => 0.0f,
+        _ => 0.0f,
     };
 
-    /// <summary>
-    /// Best-effort int coercion for node widget fields. Handles the full
-    /// type matrix ComfyUI can emit: bool → int, int passthrough, float →
-    /// truncation, str → parse, fallback 0.
-    /// </summary>
-    public static int CoerceInt(object? value) => value switch
+    /// <summary>Legacy coercion shim for non-render callers still holding decoded JSON.</summary>
+    public static float CoerceFloat(object? value) => CoerceFloat(ComfyParamSurfaceHelpers.ToComfyValue(value));
+
+    /// <summary>Best-effort int coercion for node widget fields.</summary>
+    public static int CoerceInt(ComfyValue? value) => value switch
     {
-        bool b => b ? 1 : 0,
-        int i => i,
-        long l => (int)l,
-        float f => (int)f,
-        double d => (int)d,
-        string s => int.TryParse(s, out var r) ? r : 0,
-        null => 0,
+        ComfyValue.Bool b => b.Value ? 1 : 0,
+        ComfyValue.Number n => (int)n.Value,
+        ComfyValue.Text s => int.TryParse(s.Value, out var r) ? r : 0,
+        null or ComfyValue.Null => 0,
         _ => 0,
     };
 
+    /// <summary>Legacy coercion shim for non-render callers still holding decoded JSON.</summary>
+    public static int CoerceInt(object? value) => CoerceInt(ComfyParamSurfaceHelpers.ToComfyValue(value));
+
     /// <summary>Return normalized dynamic-combo option metadata from a pin.</summary>
-    public static IReadOnlyList<DynamicComboOption> GetDynamicComboOptions(object pin)
+    public static IReadOnlyList<DynamicComboOption> GetDynamicComboOptions(PinDef pin)
     {
-        if (pin is not PinDef p ||
-            p.Metadata is null ||
-            !p.Metadata.TryGetValue("dynamic_combo_options", out var raw) ||
+        if (pin.Metadata is null ||
+            !pin.Metadata.TryGetValue("dynamic_combo_options", out var raw) ||
             raw is null)
             return [];
 
         if (raw is IReadOnlyList<DynamicComboOption> typed) return typed;
-
-        var options = new List<DynamicComboOption>();
-        if (raw is IEnumerable<Dictionary<string, object?>> dicts)
-        {
-            foreach (var item in dicts)
-                if (TryReadOption(item, out var option)) options.Add(option);
-            return options;
-        }
-        if (raw is IEnumerable<object?> objects)
-        {
-            foreach (var item in objects)
-            {
-                if (item is Dictionary<string, object?> dict && TryReadOption(dict, out var option))
-                    options.Add(option);
-                else if (item is JsonElement element && TryReadOption(element, out var jsonOption))
-                    options.Add(jsonOption);
-            }
-        }
-        else if (raw is JsonElement { ValueKind: JsonValueKind.Array } array)
-        {
-            foreach (var item in array.EnumerateArray())
-                if (TryReadOption(item, out var option)) options.Add(option);
-        }
-        return options;
+        if (raw is ImmutableArray<DynamicComboOption> immutable) return immutable;
+        return [];
     }
 
+    public static IReadOnlyList<DynamicComboOption> GetDynamicComboOptions(object pin) =>
+        pin is PinDef p ? GetDynamicComboOptions(p) : [];
+
     /// <summary>Resolve the active dynamic-combo branch, defaulting to the first option.</summary>
-    public static DynamicComboOption? ResolveDynamicComboOption(object pin, object? value)
+    public static DynamicComboOption? ResolveDynamicComboOption(PinDef pin, ComfyValue? value)
     {
         var options = GetDynamicComboOptions(pin);
         if (options.Count == 0) return null;
-        if (value is string s)
+        if (value is ComfyValue.Text s)
             foreach (var o in options)
-                if (o.Key == s) return o;
+                if (o.Key == s.Value) return o;
         return options[0];
     }
 
+    public static DynamicComboOption? ResolveDynamicComboOption(object pin, object? value) =>
+        pin is PinDef p ? ResolveDynamicComboOption(p, ComfyParamSurfaceHelpers.ToComfyValue(value)) : null;
+
     /// <summary>Return child widget pins for the active dynamic-combo branch.</summary>
-    public static IReadOnlyList<PinDef> DynamicComboInputs(object pin, object? value)
+    public static IReadOnlyList<PinDef> DynamicComboInputs(PinDef pin, ComfyValue? value)
     {
         var o = ResolveDynamicComboOption(pin, value);
         return o?.Inputs ?? [];
     }
 
-    private static bool TryReadOption(Dictionary<string, object?> dict, out DynamicComboOption option)
-    {
-        var key = dict.TryGetValue("key", out var rawKey) ? rawKey?.ToString() ?? string.Empty : string.Empty;
-        var inputs = ReadInputList(dict.TryGetValue("inputs", out var rawInputs) ? rawInputs : null);
-        option = new DynamicComboOption(key, inputs);
-        return !string.IsNullOrEmpty(key);
-    }
+    public static IReadOnlyList<PinDef> DynamicComboInputs(object pin, object? value) =>
+        pin is PinDef p ? DynamicComboInputs(p, ComfyParamSurfaceHelpers.ToComfyValue(value)) : [];
 
-    private static bool TryReadOption(JsonElement element, out DynamicComboOption option)
-    {
-        option = new DynamicComboOption(string.Empty, []);
-        if (element.ValueKind != JsonValueKind.Object) return false;
-
-        var key = element.TryGetProperty("key", out var keyElement)
-            ? keyElement.ToString()
-            : string.Empty;
-        var inputs = element.TryGetProperty("inputs", out var inputsElement)
-            ? ReadInputList(inputsElement)
-            : [];
-        option = new DynamicComboOption(key, inputs);
-        return !string.IsNullOrEmpty(key);
-    }
-
-    private static IReadOnlyList<PinDef> ReadInputList(object? raw)
-    {
-        if (raw is null) return [];
-        if (raw is IReadOnlyList<PinDef> typed) return typed;
-        if (raw is ImmutableArray<PinDef> immutable) return immutable;
-
-        var result = new List<PinDef>();
-        if (raw is IEnumerable<PinDef> pins)
-        {
-            foreach (var child in pins) result.Add(child);
-            return result;
-        }
-        if (raw is IEnumerable<object?> objects)
-            foreach (var child in objects)
-                if (child is PinDef p) result.Add(p);
-        return result;
-    }
-
-    private static IReadOnlyList<PinDef> ReadInputList(JsonElement raw)
-    {
-        _ = raw;
-        return [];
-    }
 }
 
 /// <summary>One branch of a dynamic-combo widget (key + child pins).</summary>

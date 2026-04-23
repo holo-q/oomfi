@@ -53,7 +53,7 @@ public static class ComfyDynamicComboRender
 
     public static DynamicComboBranchLayout CalcDynamicComboBranchLayout(
         PinDef pin,
-        object? value,
+        ComfyValue? value,
         float rowGap = 1.0f,
         float zoom = 1.0f)
     {
@@ -89,7 +89,7 @@ public static class ComfyDynamicComboRender
 
     public static (string Key, IReadOnlyList<PinDef> Children) ResolvedDynamicComboBranch(
         PinDef pin,
-        object? value)
+        ComfyValue? value)
     {
         var option = ResolveDynamicComboOption(pin, value);
         if (option is null) return ("<none>", []);
@@ -135,7 +135,7 @@ public static class ComfyDynamicComboRender
     public static void DrawDynamicComboBodyLabels(
         GraphNode node,
         PinDef pin,
-        object? value,
+        ComfyValue? value,
         Vec2 controlMin,
         DynamicComboBranchLayout layout,
         NodeEditorWidget? widget)
@@ -174,15 +174,15 @@ public static class ComfyDynamicComboRender
     public static bool GuiDynamicCombo(
         ParamEditContext ctx,
         PinDef parent,
-        object? overlayHost = null,
-        Action<string, object?>? setParam = null)
+        NodeEditorOverlayHost? overlayHost = null,
+        Action<string, NodeValue>? setParam = null)
     {
         _ = overlayHost;
 
         var options = DynamicComboOptions(parent);
         if (options.Count == 0) return false;
 
-        var currentValue = ComfyParamSurface.ParamToObject(ctx.Parameters, parent.Name) ?? parent.Default;
+        var currentValue = ComfyParamSurface.ParamValue(ctx.Parameters, parent.Name) ?? ComfyParamSurfaceHelpers.ToComfyValue(parent.Default);
         var preview = ResolveDynamicComboOption(parent, currentValue)?.Key;
         if (string.IsNullOrEmpty(preview)) preview = options[0].Key;
 
@@ -197,7 +197,7 @@ public static class ComfyDynamicComboRender
                     var selected = option.Key == preview;
                     if (ImGui.Selectable(option.Key, selected))
                     {
-                        currentValue = option.Key;
+                        currentValue = new ComfyValue.Text(option.Key);
                         changed = true;
                     }
                     if (selected) ImGui.SetItemDefaultFocus();
@@ -246,14 +246,15 @@ public static class ComfyDynamicComboRender
     private static void RenderChildControl(
         ParamEditContext ctx,
         PinDef pin,
-        Action<string, object?>? setParam)
+        Action<string, NodeValue>? setParam)
     {
-        var value = ComfyParamSurface.ParamToObject(ctx.Parameters, pin.Name) ?? pin.Default;
+        var value = ComfyParamSurface.ParamValue(ctx.Parameters, pin.Name) ?? ComfyParamSurfaceHelpers.ToComfyValue(pin.Default);
         var wid = $"##dyncombo_{ctx.NodeId}_{pin.Name}";
 
         if (pin.Options is { Count: > 0 })
         {
-            var preview = (value ?? pin.Options[0])?.ToString() ?? string.Empty;
+            var preview = ComfyParamSurfaceHelpers.DisplayString(value);
+            if (preview.Length == 0) preview = pin.Options[0];
             if (ImGui.BeginCombo(wid, preview))
             {
                 try
@@ -263,7 +264,7 @@ public static class ComfyDynamicComboRender
                         var item = pin.Options[i];
                         var selected = item == preview;
                         if (ImGui.Selectable(item, selected))
-                            CommitParam(ctx, pin.Name, item, setParam);
+                            CommitParam(ctx, pin.Name, new ComfyValue.Text(item), setParam);
                         if (selected) ImGui.SetItemDefaultFocus();
                     }
                 }
@@ -283,7 +284,7 @@ public static class ComfyDynamicComboRender
                 var min = pin.MinValue ?? 0.0f;
                 var max = pin.MaxValue ?? 0.0f;
                 if (ImGui.DragFloat(wid, ref f, 0.05f, min, max))
-                    CommitParam(ctx, pin.Name, f, setParam);
+                    CommitParam(ctx, pin.Name, new ComfyValue.Number(f, false), setParam);
                 break;
             }
             case "INT":
@@ -292,33 +293,33 @@ public static class ComfyDynamicComboRender
                 var min = pin.MinValue ?? 0.0f;
                 var max = pin.MaxValue ?? 0.0f;
                 if (ImGui.DragFloat(wid, ref f, 1.0f, min, max, "%.0f"))
-                    CommitParam(ctx, pin.Name, (int)MathF.Round(f), setParam);
+                    CommitParam(ctx, pin.Name, new ComfyValue.Number((int)MathF.Round(f), true), setParam);
                 break;
             }
             case "BOOLEAN":
             {
-                var b = value is bool bb && bb;
+                var b = value is ComfyValue.Bool { Value: true };
                 if (ImGui.Checkbox(wid, ref b))
-                    CommitParam(ctx, pin.Name, b, setParam);
+                    CommitParam(ctx, pin.Name, new ComfyValue.Bool(b), setParam);
                 break;
             }
             case "STRING":
             {
-                var text = value?.ToString() ?? string.Empty;
+                var text = ComfyParamSurfaceHelpers.DisplayString(value);
                 if (pin.Multiline)
                 {
                     var h = pin.MultilineHeight is > 0.0f ? pin.MultilineHeight.Value : 80.0f;
                     if (ImGui.InputTextMultiline(wid, ref text, 4096, new Vec2(0.0f, h)))
-                        CommitParam(ctx, pin.Name, text, setParam);
+                        CommitParam(ctx, pin.Name, new ComfyValue.Text(text), setParam);
                 }
                 else if (ImGui.InputText(wid, ref text, 4096))
                 {
-                    CommitParam(ctx, pin.Name, text, setParam);
+                    CommitParam(ctx, pin.Name, new ComfyValue.Text(text), setParam);
                 }
                 break;
             }
             default:
-                ImGui.TextDisabled(value?.ToString() ?? string.Empty);
+                ImGui.TextDisabled(ComfyParamSurfaceHelpers.DisplayString(value));
                 break;
         }
     }
@@ -326,113 +327,24 @@ public static class ComfyDynamicComboRender
     private static void CommitParam(
         ParamEditContext ctx,
         string key,
-        object? value,
-        Action<string, object?>? setParam)
+        ComfyValue? value,
+        Action<string, NodeValue>? setParam)
     {
         if (setParam is not null)
         {
-            setParam(key, value);
+            setParam(key, ComfyParamSurfaceHelpers.ToNodeValue(value));
             return;
         }
-        ctx.Host.SetNodeParam(ctx.NodeId, key, ComfyParamSurfaceHelpers.ToComfyValue(value));
+        ctx.Host.SetNodeParam(ctx.NodeId, key, value);
     }
 
-    private static IReadOnlyList<DynamicComboOption> DynamicComboOptions(PinDef pin)
-    {
-        if (pin.Metadata is null ||
-            !pin.Metadata.TryGetValue("dynamic_combo_options", out var raw) ||
-            raw is null)
-            return [];
+    private static IReadOnlyList<DynamicComboOption> DynamicComboOptions(PinDef pin) =>
+        ComfyWidgets.GetDynamicComboOptions(pin);
 
-        if (raw is IReadOnlyList<DynamicComboOption> typed) return typed;
-
-        var result = new List<DynamicComboOption>();
-        if (raw is IEnumerable<Dictionary<string, object?>> dicts)
-        {
-            foreach (var d in dicts)
-                if (TryReadOption(d, out var option)) result.Add(option);
-            return result;
-        }
-        if (raw is IEnumerable<object?> objects)
-        {
-            foreach (var obj in objects)
-            {
-                if (obj is Dictionary<string, object?> d && TryReadOption(d, out var option))
-                    result.Add(option);
-                else if (obj is JsonElement je && TryReadOption(je, out var jsonOption))
-                    result.Add(jsonOption);
-            }
-        }
-        else if (raw is JsonElement je && je.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var item in je.EnumerateArray())
-                if (TryReadOption(item, out var option)) result.Add(option);
-        }
-        return result;
-    }
-
-    private static IReadOnlyList<PinDef> DynamicComboInputs(PinDef pin, object? value)
+    private static IReadOnlyList<PinDef> DynamicComboInputs(PinDef pin, ComfyValue? value)
         => ResolveDynamicComboOption(pin, value)?.Inputs ?? [];
 
-    private static DynamicComboOption? ResolveDynamicComboOption(PinDef pin, object? value)
-    {
-        var options = DynamicComboOptions(pin);
-        if (options.Count == 0) return null;
-        var selected = value?.ToString();
-        if (!string.IsNullOrEmpty(selected))
-            for (var i = 0; i < options.Count; i++)
-                if (options[i].Key == selected) return options[i];
-        return options[0];
-    }
+    private static DynamicComboOption? ResolveDynamicComboOption(PinDef pin, ComfyValue? value)
+        => ComfyWidgets.ResolveDynamicComboOption(pin, value);
 
-    private static bool TryReadOption(Dictionary<string, object?> dict, out DynamicComboOption option)
-    {
-        var key = dict.TryGetValue("key", out var rawKey) ? rawKey?.ToString() ?? string.Empty : string.Empty;
-        var inputs = ReadInputList(dict.TryGetValue("inputs", out var rawInputs) ? rawInputs : null);
-        option = new DynamicComboOption(key, inputs);
-        return !string.IsNullOrEmpty(key);
-    }
-
-    private static bool TryReadOption(JsonElement element, out DynamicComboOption option)
-    {
-        option = new DynamicComboOption(string.Empty, []);
-        if (element.ValueKind != JsonValueKind.Object) return false;
-        var key = element.TryGetProperty("key", out var keyElement) ? keyElement.ToString() : string.Empty;
-        var inputs = element.TryGetProperty("inputs", out var inputsElement)
-            ? ReadInputList(inputsElement)
-            : [];
-        option = new DynamicComboOption(key, inputs);
-        return !string.IsNullOrEmpty(key);
-    }
-
-    private static IReadOnlyList<PinDef> ReadInputList(object? raw)
-    {
-        if (raw is null) return [];
-        if (raw is IReadOnlyList<PinDef> typed) return typed;
-        if (raw is ImmutableArray<PinDef> immutable) return immutable;
-        var result = new List<PinDef>();
-        if (raw is IEnumerable<PinDef> pins)
-        {
-            foreach (var pin in pins) result.Add(pin);
-            return result;
-        }
-        if (raw is IEnumerable<object?> objects)
-        {
-            foreach (var obj in objects)
-                if (obj is PinDef pin) result.Add(pin);
-        }
-        return result;
-    }
-
-    private static IReadOnlyList<PinDef> ReadInputList(JsonElement raw)
-    {
-        // JSON dynamic-combo metadata arrives before NodeInputDef conversion in
-        // some partial-port paths. Building PinDef here would duplicate the
-        // client parser, so keep JSON-only child inputs empty and let
-        // TypeConversion own the true shape.
-        _ = raw;
-        return [];
-    }
-
-    public sealed record DynamicComboOption(string Key, IReadOnlyList<PinDef> Inputs);
 }

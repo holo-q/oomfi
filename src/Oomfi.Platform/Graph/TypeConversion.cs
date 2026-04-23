@@ -47,25 +47,17 @@ public static class TypeConversion
     /// is genuinely open-shape at this seam; the try/catch narrowing is
     /// load-bearing.
     /// </summary>
-    public static float? FloatOrNull(object? v)
+    public static float? FloatOrNull(ComfyValue? v)
     {
-        if (v is null) return null;
+        if (v is null or ComfyValue.Null) return null;
         try
         {
             return v switch
             {
-                float f    => f,
-                double d   => (float)d,
-                int i      => i,
-                long l     => l,
-                string s   => float.Parse(s, System.Globalization.CultureInfo.InvariantCulture),
-                JsonElement je => je.ValueKind switch
-                {
-                    JsonValueKind.Number => (float)je.GetDouble(),
-                    JsonValueKind.String => float.Parse(je.GetString()!, System.Globalization.CultureInfo.InvariantCulture),
-                    _ => (float?)null,
-                },
-                _ => (float?)Convert.ToSingle(v),
+                ComfyValue.Number n => (float)n.Value,
+                ComfyValue.Text s => float.Parse(s.Value, System.Globalization.CultureInfo.InvariantCulture),
+                ComfyValue.Bool b => b.Value ? 1.0f : 0.0f,
+                _ => null,
             };
         }
         catch (Exception e) when (e is FormatException or InvalidCastException or OverflowException)
@@ -83,8 +75,8 @@ public static class TypeConversion
     /// </summary>
     public static PinDef MakePinFromInputDef(NodeInputDef inp)
     {
-        var c = inp.Constraints ?? new Dictionary<string, object?>();
-        var multiline = c.TryGetValue("multiline", out var ml) && ml is true;
+        var c = inp.Constraints ?? new Dictionary<string, ComfyValue>();
+        var multiline = c.TryGetValue("multiline", out var ml) && ml is ComfyValue.Bool { Value: true };
 
         // Options: static combo list, or dynamic combo branch keys
         List<string>? options = null;
@@ -108,31 +100,25 @@ public static class TypeConversion
             Direction        = PinDirection.Input,
             TypeName         = inp.Type,
             Default          = NodeInputDefs.GetResolvedInputDefault(inp),
-            Tooltip          = c.TryGetValue("tooltip", out var tt) ? (tt?.ToString() ?? "") : "",
+            Tooltip          = c.TryGetValue("tooltip", out var tt) && tt is ComfyValue.Text tooltip ? tooltip.Value : "",
             Multiline        = multiline,
             WidgetEmbedsLabel = multiline,
             Options          = options,
             MinValue         = FloatOrNull(c.TryGetValue("min", out var mn) ? mn : null),
             MaxValue         = FloatOrNull(c.TryGetValue("max", out var mx) ? mx : null),
-            DisplayMode      = c.TryGetValue("display", out var dm) ? (dm?.ToString() ?? "") : "",
-            WidgetKind       = c.TryGetValue("widget", out var wk) ? (wk?.ToString() ?? "") : "",
+            DisplayMode      = c.TryGetValue("display", out var dm) && dm is ComfyValue.Text display ? display.Value : "",
+            WidgetKind       = c.TryGetValue("widget", out var wk) && wk is ComfyValue.Text widget ? widget.Value : "",
             Metadata         = residual.Count > 0 ? residual : null,
         };
     }
 
     /// <summary>Convert dynamic-combo branches into GUI-facing option metadata.</summary>
-    public static ImmutableArray<Dictionary<string, object?>> DynamicComboMetadata(
+    public static ImmutableArray<DynamicComboOption> DynamicComboMetadata(
         IReadOnlyList<DynamicComboOptionDef> options)
     {
-        var result = ImmutableArray.CreateBuilder<Dictionary<string, object?>>(options.Count);
+        var result = ImmutableArray.CreateBuilder<DynamicComboOption>(options.Count);
         foreach (var option in options)
-        {
-            result.Add(new Dictionary<string, object?>
-            {
-                ["key"]    = option.Key,
-                ["inputs"] = option.Inputs.Select(MakePinFromInputDef).ToImmutableArray(),
-            });
-        }
+            result.Add(new DynamicComboOption(option.Key, option.Inputs.Select(MakePinFromInputDef).ToImmutableArray()));
         return result.ToImmutable();
     }
 

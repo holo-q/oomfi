@@ -34,6 +34,7 @@ namespace Oomfi.Platform;
 public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.workflow_graph");
+    private static readonly TraceLogger _bridgeTrace = TraceLogger.Get("oomfi.comfy.bridge");
 
     private readonly NodeRegistry                    _registry;
     private readonly Dictionary<string, NodeTypeDef> _typeCache     = new();
@@ -561,6 +562,8 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
     public static bool IsLinkValue(object? val)
     {
         if (val is ComfyValue.Link) return true;
+        if (val is NodeValue.Array nodeArray)
+            return nodeArray.Items.Count == 2 && nodeArray.Items[0] is NodeValue.Text && nodeArray.Items[1] is NodeValue.Number { Integral: true };
         if (val is not IReadOnlyList<object?> list || list.Count != 2) return false;
         var a = list[0];
         var b = list[1];
@@ -589,7 +592,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
     ComfyValue? INodeParamHost.GetNodeParam(string nodeId, string key) =>
         GetComfyNodeParam(nodeId, key);
 
-    public override void SetNodeParam(string nodeId, string key, object? value) =>
+    public override void SetNodeParam(string nodeId, string key, NodeValue value) =>
         SetNodeParam(nodeId, key, ToComfyValue(value));
 
     private Dictionary<string, ComfyValue> GetComfyParams(string nodeId)
@@ -610,21 +613,70 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
     // TODO[integration]: ψ9 should replace this GraphNode.@params bridge with
     // Vibekit.Nodes.NodeValue so Oomfi no longer projects ComfyValue through
     // JSON-shaped object values for the editor boundary.
-    private static Dictionary<string, object?> ToGraphParams(IReadOnlyDictionary<string, ComfyValue> parameters)
+    private static Dictionary<string, NodeValue> ToGraphParams(IReadOnlyDictionary<string, ComfyValue> parameters)
     {
-        var result = new Dictionary<string, object?>(StringComparer.Ordinal);
+        var result = new Dictionary<string, NodeValue>(StringComparer.Ordinal);
         foreach (var (key, value) in parameters)
             result[key] = ToGraphParam(value);
         return result;
     }
 
-    private static object? ToGraphParam(ComfyValue value) =>
-        JsonHelpers.JsonNodeToLegacyObject(value.ToJson());
+    private static NodeValue ToGraphParam(ComfyValue value)
+    {
+        var nodeValue = ToNodeValue(value);
+        _bridgeTrace.TraceBoundary("comfy.to_node_value", $"kind={value.GetType().Name} node_kind={nodeValue.GetType().Name}");
+        return nodeValue;
+    }
+
+    internal static NodeValue ToNodeValue(ComfyValue value) => value switch
+    {
+        ComfyValue.Null => NodeValue.NullValue,
+        ComfyValue.Bool b => new NodeValue.Bool(b.Value),
+        ComfyValue.Number n => new NodeValue.Number(n.Value, n.Integral),
+        ComfyValue.Text t => new NodeValue.Text(t.Value),
+        ComfyValue.Link l => new NodeValue.Array([new NodeValue.Text(l.SourceNodeId), new NodeValue.Number(l.OutputIndex, true)]),
+        ComfyValue.Array a => new NodeValue.Array(a.Items.Select(ToNodeValue).ToArray()),
+        ComfyValue.Object o => new NodeValue.Object(o.Properties.ToDictionary(kv => kv.Key, kv => ToNodeValue(kv.Value), StringComparer.Ordinal)),
+        _ => NodeValue.NullValue,
+    };
+
+    internal static ComfyValue ToComfyValue(NodeValue? value)
+    {
+        var comfyValue = value switch
+        {
+            null => new ComfyValue.Null(),
+            NodeValue.Null => new ComfyValue.Null(),
+            NodeValue.Bool b => new ComfyValue.Bool(b.Value),
+            NodeValue.Number n => new ComfyValue.Number(n.Value, n.Integral),
+            NodeValue.Text t => new ComfyValue.Text(t.Value),
+            NodeValue.Array a => ToComfyArray(a.Items),
+            NodeValue.Object o => new ComfyValue.Object(o.Props.ToDictionary(kv => kv.Key, kv => ToComfyValue(kv.Value), StringComparer.Ordinal)),
+            NodeValue.OpaqueJson json => ComfyValue.FromJson(json.Payload),
+            _ => new ComfyValue.Null(),
+        };
+        _bridgeTrace.TraceBoundary("node_value.to_comfy", $"node_kind={value?.GetType().Name ?? "null"} kind={comfyValue.GetType().Name}");
+        return comfyValue;
+    }
 
     internal static ComfyValue ToComfyValue(object? value) =>
         value is ComfyValue comfyValue
             ? comfyValue
-            : ComfyValue.FromJson(JsonHelpers.LegacyObjectToJsonNode(value));
+            : ToComfyValue(NodeValue.FromLegacyObject(value));
+
+    private static ComfyValue ToComfyArray(IReadOnlyList<NodeValue> items)
+    {
+        if (items.Count == 2 &&
+            items[0] is NodeValue.Text source &&
+            items[1] is NodeValue.Number { Integral: true } output)
+        {
+            return new ComfyValue.Link(source.Value, (int)output.Value);
+        }
+
+        var result = new List<ComfyValue>(items.Count);
+        for (var i = 0; i < items.Count; i++)
+            result.Add(ToComfyValue(items[i]));
+        return new ComfyValue.Array(result);
+    }
 
     internal static (int, string) NodeIdSortKey(string nodeId)
     {
