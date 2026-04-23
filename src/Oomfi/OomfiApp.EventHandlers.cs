@@ -1,3 +1,4 @@
+using Vibekit.Core.Chrome;
 using Vibekit.Platform.Layout;
 using Vibekit.Tracing;
 
@@ -201,11 +202,21 @@ public partial class OomfiApp
     /// <summary>
     /// Main menu bar — renders between the dockspace and windows so
     /// the bar sits above the dock area. Uses BeginMainMenuBar for a
-    /// viewport-level bar (not tied to a specific window).
+    /// viewport-level bar. Chrome rail providers contribute right-side
+    /// indicators (execution status, theme mode, etc.) via the shared
+    /// ChromeRailItem model.
     /// </summary>
     protected override void OnMainMenu()
     {
-        _menuManager?.GuiMainBar();
+        _menuManager?.GuiMainBar(after: () =>
+        {
+            var strip = Rails.CollectChromeRailStrip(_chromeRailProviders, ChromeRailSurface.Menu);
+            if (strip.Left.Count > 0 || strip.Center.Count > 0 || strip.Right.Count > 0)
+            {
+                var zones = Menubar.Begin();
+                Menubar.Items(zones, strip);
+            }
+        });
         _menuKeybinds.Gui();
     }
 
@@ -228,16 +239,20 @@ public partial class OomfiApp
     }
 
     /// <summary>
-    /// Post-frame overlay: chrome rails (execution status, theme indicator),
-    /// toasts, quick palette — everything that paints on top.
+    /// Post-frame overlay: status bar (bottom-pinned with chrome rail
+    /// items), toasts, quick palette — everything that paints on top.
     /// </summary>
     protected override void OnFrameEnd()
     {
-        // Chrome rails use a data-driven model (GetMenuItems/GetStatusItems
-        // → ChromeRailStrip → Menubar.Items / StatusBar renderer). The
-        // full render pass needs a StatusBar widget that doesn't exist yet
-        // — for now the providers contribute items to the menu bar via the
-        // menu manager and the status bar is TODO.
+        if (StatusBar.Begin())
+        {
+            var strip = Rails.CollectChromeRailStrip(_chromeRailProviders, ChromeRailSurface.Status);
+            if (strip.Center.Count > 0)
+                StatusBar.ItemsCenter(strip.Center);
+            if (strip.Right.Count > 0)
+                StatusBar.ItemsRight(strip.Right);
+        }
+        StatusBar.End();
         _quickPalette?.Gui();
         _notifier?.Gui();
     }
