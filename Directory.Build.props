@@ -18,9 +18,13 @@
     <WarningsNotAsErrors>CS1591;CS8618</WarningsNotAsErrors>
     <NoWarn>$(NoWarn);NU1603;NU1701</NoWarn>
 
-    <!-- Analyzers -->
+    <!-- Analyzers. RunAnalyzersDuringBuild is flipped off in Debug so
+         iteration builds skip the ~500ms-per-compile NetAnalyzers pass
+         that dominates csc wall-time after source-gen. Release/CI still
+         runs them (CI env or -c Release flips the default back on). -->
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest</AnalysisLevel>
+    <RunAnalyzersDuringBuild Condition="'$(Configuration)' == 'Debug' and '$(CI)' != 'true'">false</RunAnalyzersDuringBuild>
 
     <!-- Reproducible builds -->
     <Deterministic>true</Deterministic>
