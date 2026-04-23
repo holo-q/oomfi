@@ -1,11 +1,14 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Vibekit.Canvas;
 using Vibekit.Core.Chrome;
+using Vibekit.Core.Dev;
 using Vibekit.Core.Render;
 using Vibekit.Platform.Layout;
 using Vibekit.Platform.Menus;
 using Vibekit.Platform.Preferences;
+using Vibekit.Platform.Render;
 using Vibekit.Platform.Storage;
 using Vibekit.Platform.Windows;
 using Vibekit.Tracing;
@@ -80,14 +83,14 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
     private Notifier? _notifier;
 
     // Primary font handle used by oomfi-specific widgets.
-    private object? _font;
-    private object? _fontBold;
-    private object? _nodeFontSource;
+    private INodeFont? _font;
+    private INodeFont? _fontBold;
+    private INodeFontSource? _nodeFontSource;
 
     // Hot reload + devtools wiring — null when disabled at construction.
-    private object? _hotReloader;
-    private object? _devtoolsBridge;
-    private object? _screenshot;
+    private DevServices? _hotReloader;
+    private DevtoolsBridge? _devtoolsBridge;
+    private WinshotFbo? _screenshot;
     private bool    _devUiEnabled;
 
     // AppKit integration actors. Python exposes these through connect_*
@@ -97,7 +100,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
     private MenuManager?                                      _menuManager;
     private QuickPalette?                                     _quickPalette;
     private LayoutManager?                                    _layoutManager;
-    private readonly List<object>                             _chromeRailProviders = [];
+    private readonly List<ChromeRailProvider>                 _chromeRailProviders = [];
 
     // ComfyUI subsystems — bound in OnSetup.
     private          NodeRegistry?                                  _registry;
@@ -113,7 +116,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
     private AppDndHandlers?        _dnd;
     private AppNet?                _net;
     private ModelCatalog?          _modelCatalog;
-    private object?                _executionChrome;  // OmfiExecutionChromeProvider
+    private OmfiExecutionChromeProvider? _executionChrome;
 
     private AppWindowSet? _windowset;
 
@@ -122,7 +125,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
 
     // Theme runtime.
     private OmfiTheme? _theme;
-    private object?    _themeChrome;  // OmfiThemeChromeProvider
+    private OmfiThemeChromeProvider? _themeChrome;
 
     // Layout blueprints (BUILTIN_LAYOUT_BLUEPRINTS populated in OnSetup).
     private IReadOnlyDictionary<string, LayoutBlueprint> _layoutBlueprints =
@@ -400,12 +403,9 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
             return new Dictionary<string, bool>();
         return new Dictionary<string, bool>
         {
-            ["runner"] = editor.BindCanvasGizmo("runner", _net, editor),
-            // BindCanvasGizmo takes params object[], so a bare method group
-            // can't be passed — wrap in a Func<string?, string> to box it as
-            // an object (CS8974). The gizmo resolver inspects by delegate type.
+            ["runner"] = editor.BindCanvasGizmo("runner", new GizmoBindArgs(_net, editor)),
             ["queue"] = editor.BindCanvasGizmo(
-                "queue", _net, _outputHistory, (Func<string?, string>)_workspace.GetLabel),
+                "queue", new GizmoBindArgs(_net, _outputHistory, (Func<string?, string>)_workspace.GetLabel)),
             ["node_tools"] = editor.BindCanvasGizmo("node_tools", editor),
         };
     }
@@ -727,7 +727,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
     /// the atlas once, and lets the node editor request zoom-matched baked
     /// variants at runtime instead of pre-building a manual ladder.
     /// </summary>
-    public object? SetupFonts()
+    public INodeFontSource? SetupFonts()
     {
         // The C# font installer is not a separate dependency yet; keep the
         // font-source lane explicit so NodesWindow can adopt it as soon as
@@ -746,16 +746,9 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
     private byte[] TakeScreenshot()
     {
         if (_screenshot is null) return [];
-        var render = _screenshot.GetType().GetMethod("Render", [typeof(Action)]);
-        if (render is null) return [];
         try
         {
-            return (byte[]?)render.Invoke(_screenshot, [(Action)(() => { })]) ?? [];
-        }
-        catch (TargetInvocationException ex)
-        {
-            _trace.TraceEvent("app.screenshot.error", ex.InnerException?.Message ?? ex.Message);
-            return [];
+            return _screenshot.Render(() => { });
         }
         catch (Exception ex)
         {

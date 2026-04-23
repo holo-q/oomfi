@@ -1,6 +1,7 @@
 using System.Reflection;
 using Vibekit.Core.Render;
 using Vibekit.Platform.Theme;
+using Vibekit.Platform.Render;
 
 namespace Oomfi;
 
@@ -103,9 +104,9 @@ public static unsafe class Theme
     /// dynamic zoom-bake behavior remain faithful to the live AppKit path.
     ///
     /// Port of Python <c>install_oomfi_fonts</c>. Returns a 3-tuple of
-    /// (regular, bold, node_font_source) as opaque handles.
+    /// (regular, bold, node_font_source) as typed font contracts.
     /// </summary>
-    public static (object? Font, object? FontBold, object? NodeFontSource)
+    public static (INodeFont? Font, INodeFont? FontBold, INodeFontSource? NodeFontSource)
         InstallOomfiFonts(object impl)
     {
         var assets = Path.Combine(AppContext.BaseDirectory, "gui", "assets");
@@ -123,7 +124,9 @@ public static unsafe class Theme
                 iconPath: File.Exists(icons) ? icons : null,
                 iconSize: 14f);
             _trace.TraceEvent("fonts.loaded", $"NotoSans 16px assets={assets}");
-            return (pair.Regular, pair.Bold, pair.Regular);
+            var regularFont = new NodeFont("noto-sans", 16f, pair.Regular);
+            var boldFont = new NodeFont("noto-sans-bold", 16f, pair.Bold);
+            return (regularFont, boldFont, new NodeFontSource(regularFont, boldFont));
         }
 
         _trace.TraceEvent("fonts.assets_missing", assets);
@@ -132,7 +135,8 @@ public static unsafe class Theme
         var font = io.Fonts.AddFontDefault();
         var handle = font.NativePtr is null ? IntPtr.Zero : (IntPtr)font.NativePtr;
         Fonts.RebuildFontAtlas(impl);
-        return (handle, handle, handle);
+        var defaultFont = new NodeFont("imgui-default", 16f, handle);
+        return (defaultFont, defaultFont, new NodeFontSource(defaultFont));
     }
 
     private static void Invoke(object target, string name, params object[] args)

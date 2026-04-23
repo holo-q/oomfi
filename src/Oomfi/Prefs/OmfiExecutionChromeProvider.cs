@@ -20,10 +20,13 @@ namespace Oomfi;
 /// Vibekit.Core.Chrome. For now the class exposes the minimum surface the
 /// app setup references: ctor, ProviderId, Priority, GetFrameSignature.
 /// </summary>
-public sealed class OmfiExecutionChromeProvider
+public sealed class OmfiExecutionChromeProvider : ChromeRailProvider
 {
-    public const string ProviderId = "oomfi-execution-status";
-    public const int Priority = 5;
+    public const string Id = "oomfi-execution-status";
+    public const int RailPriority = 5;
+
+    public override string ProviderId => Id;
+    public override int Priority => RailPriority;
 
     private readonly Func<ServerExecutionView> _getView;
 
@@ -37,5 +40,5 @@ public sealed class OmfiExecutionChromeProvider
     public static bool IsVisible(ServerExecutionView view) =>
         view.Executing || view.ActiveCount > 0;
 
-    public object? GetFrameSignature() => IsVisible(_getView());
+    public override object? GetFrameSignature() => IsVisible(_getView());
 }

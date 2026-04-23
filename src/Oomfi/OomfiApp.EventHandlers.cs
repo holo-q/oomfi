@@ -152,7 +152,7 @@ public partial class OomfiApp
         BindMenuTabs(_menuManager);
         ConnectPalette([]);
         ConnectTheme(_theme.Apply, _theme.Signature);
-        ConnectChromeRails([_themeChrome, _executionChrome!]);
+        ConnectChromeRails([_themeChrome, _executionChrome]);
         ConnectLayout(
             new OomfiLayoutStore(Prefs),
             factoryPresets: BuiltinLayoutBlueprints.ToDictionary(kv => kv.Key, kv => kv.Value));
@@ -301,7 +301,7 @@ public partial class OomfiApp
         _trace.TraceEvent("app.theme.connected", $"signature={signatureFn()}");
     }
 
-    private void ConnectChromeRails(IReadOnlyList<object> providers)
+    private void ConnectChromeRails(IReadOnlyList<ChromeRailProvider> providers)
     {
         _chromeRailProviders.Clear();
         foreach (var provider in providers)

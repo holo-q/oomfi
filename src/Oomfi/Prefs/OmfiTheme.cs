@@ -117,10 +117,10 @@ public sealed class OmfiTheme
 /// Expose the compact theme-mode rail affordance for the live theme lane.
 /// Port of Python <c>OmfiThemeChromeProvider</c>.
 /// </summary>
-public sealed class OmfiThemeChromeProvider
+public sealed class OmfiThemeChromeProvider : ChromeRailProvider
 {
-    public string ProviderId => "oomfi-theme-mode";
-    public int Priority => 20;
+    public override string ProviderId => "oomfi-theme-mode";
+    public override int Priority => 20;
 
     private readonly OmfiTheme _theme;
 
