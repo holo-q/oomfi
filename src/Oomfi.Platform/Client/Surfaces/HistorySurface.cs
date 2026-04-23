@@ -34,7 +34,7 @@ public sealed class HistorySurfaceContext
 /// </summary>
 public static class HistorySurface
 {
-    private static readonly TraceLogger                trace                     = TraceLogger.Get("oomfi.history.surface");
+    private static readonly TraceLogger                log                     = TraceLogger.Get("oomfi.history.surface");
     private static readonly Dictionary<string, string> lastScopeBySurface        = new();
     private static readonly Dictionary<string, string> lastPresentationBySurface = new();
 
@@ -76,7 +76,7 @@ public static class HistorySurface
     {
         if (!lastScopeBySurface.TryGetValue(surfaceId, out var prevScope) || prevScope != currentScope)
         {
-            trace.TraceTransition("history.toolbar.scope", prevScope ?? "<none>", currentScope);
+            log.TraceTransition("history.toolbar.scope", prevScope ?? "<none>", currentScope);
             lastScopeBySurface[surfaceId] = currentScope;
         }
 
@@ -89,7 +89,7 @@ public static class HistorySurface
         if (!lastPresentationBySurface.TryGetValue(surfaceId, out var prevPresentation)
             || prevPresentation != currentPresentation)
         {
-            trace.TraceTransition("history.toolbar.presentation", prevPresentation ?? "<none>", currentPresentation);
+            log.TraceTransition("history.toolbar.presentation", prevPresentation ?? "<none>", currentPresentation);
             lastPresentationBySurface[surfaceId] = currentPresentation;
         }
 
@@ -318,7 +318,7 @@ public static class HistorySurface
             + $"entry_id={entry.ID} workflow_id={entry.WorkflowId} "
             + $"prompt_id={entry.PromptId} node_id={entry.NodeId}";
         if (shifted is not null) detail += $" shifted={shifted.Value}";
-        trace.TraceEvent("history.entry.action", detail);
+        log.TraceEvent("history.entry.action", detail);
     }
 
     private static OutputEntry? GetSelectedHistoryEntry(

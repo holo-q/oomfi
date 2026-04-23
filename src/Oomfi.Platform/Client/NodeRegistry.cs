@@ -18,7 +18,7 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class NodeRegistry : INodeTypeProvider
 {
-    private static readonly TraceLogger trace = TraceLogger.Get("oomfi.node_registry");
+    private static readonly TraceLogger log = TraceLogger.Get("oomfi.node_registry");
 
     public Dictionary<string, ComfyNodeDef> Defs { get; } = new();
 
@@ -31,7 +31,7 @@ public sealed class NodeRegistry : INodeTypeProvider
             Defs[name] = ComfyNodeDef.ParseNodeDef(name, doc.RootElement);
         }
 
-        trace.TraceEvent("registry.object_info.loaded", $"node_types={Defs.Count}");
+        log.TraceEvent("registry.object_info.loaded", $"node_types={Defs.Count}");
     }
 
     /// <summary>Parse <c>/object_info</c> response into ComfyNodeDef instances.</summary>
@@ -50,7 +50,7 @@ public sealed class NodeRegistry : INodeTypeProvider
         Defs.Clear();
         if (data.ValueKind != JsonValueKind.Object)
         {
-            trace.TraceWarn("registry.object_info.skipped", $"kind={data.ValueKind}");
+            log.TraceWarn("registry.object_info.skipped", $"kind={data.ValueKind}");
             return;
         }
 
@@ -58,13 +58,13 @@ public sealed class NodeRegistry : INodeTypeProvider
         {
             if (prop.Value.ValueKind != JsonValueKind.Object)
             {
-                trace.TraceWarn("registry.node_def.skipped", $"name={prop.Name} kind={prop.Value.ValueKind}");
+                log.TraceWarn("registry.node_def.skipped", $"name={prop.Name} kind={prop.Value.ValueKind}");
                 continue;
             }
             Defs[prop.Name] = ComfyNodeDef.ParseNodeDef(prop.Name, prop.Value);
         }
 
-        trace.TraceEvent("registry.object_info.loaded", $"node_types={Defs.Count}");
+        log.TraceEvent("registry.object_info.loaded", $"node_types={Defs.Count}");
     }
 
     public ComfyNodeDef? Get(string typeName)

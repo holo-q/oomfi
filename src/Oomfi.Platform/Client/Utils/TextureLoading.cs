@@ -18,7 +18,7 @@ namespace Oomfi.Platform;
 /// </summary>
 public static class TextureLoading
 {
-    private static readonly TraceLogger  trace = TraceLogger.Get("oomfi.texture_loading");
+    private static readonly TraceLogger  log = TraceLogger.Get("oomfi.texture_loading");
     private static          TexturePool? _texturePool;
 
     /// <summary>
@@ -64,7 +64,7 @@ public static class TextureLoading
         }
 
         Image<Rgb24> image;
-        using (trace.TraceSpan("textures.jpeg"))
+        using (log.TraceSpan("textures.jpeg"))
         {
             using MemoryStream stream = new(jpegBytes.ToArray());
             image = Image.Load<Rgb24>(stream);
@@ -76,7 +76,7 @@ public static class TextureLoading
             image.CopyPixelDataTo(bytes);
 
             uint tex;
-            using (trace.TraceSpan("textures.upload"))
+            using (log.TraceSpan("textures.upload"))
             {
                 tex = _texturePool.Rent();
                 _texturePool.UpdateTexture(tex, image.Width, image.Height, bytes);

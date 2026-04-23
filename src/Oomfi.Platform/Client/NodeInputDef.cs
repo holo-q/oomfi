@@ -55,17 +55,17 @@ public sealed record DynamicComboOptionDef(string Key, ImmutableArray<NodeInputD
 /// <summary>Typed parser helpers for ComfyUI object_info input specs.</summary>
 public static class NodeInputParsing
 {
-    private static readonly TraceLogger trace = TraceLogger.Get("oomfi.comfy.nodeinput");
+    private static readonly TraceLogger log = TraceLogger.Get("oomfi.comfy.nodeinput");
 
     public static NodeInputDef ParseInputSpec(string name, InputSpecTuple spec, bool required)
     {
-        using IDisposable span = trace.TraceSpan("nodeinput.parse");
-        trace.TraceEvent("nodeinput.parse.enter", $"name={name} required={required}");
+        using IDisposable span = log.TraceSpan("nodeinput.parse");
+        log.TraceEvent("nodeinput.parse.enter", $"name={name} required={required}");
 
         if (spec.TypeSpec is not string && spec.TypeSpec is IEnumerable<object?> firstList)
         {
             List<string> combo = firstList.OfType<string>().ToList();
-            trace.TraceEvent("nodeinput.parse.combo", $"name={name} options={combo.Count}");
+            log.TraceEvent("nodeinput.parse.combo", $"name={name} options={combo.Count}");
             return new NodeInputDef
             {
                 Name        = name,
@@ -83,7 +83,7 @@ public static class NodeInputParsing
             Required    = required,
             Constraints = spec.Constraints
         };
-        trace.TraceEvent("nodeinput.parse.typed", $"name={name} type={result.Type} constraints={result.Constraints.Count}");
+        log.TraceEvent("nodeinput.parse.typed", $"name={name} type={result.Type} constraints={result.Constraints.Count}");
         return result;
     }
 
@@ -93,7 +93,7 @@ public static class NodeInputParsing
     public static ImmutableArray<DynamicComboOptionDef> ParseDynamicComboOptions(
         IReadOnlyDictionary<string, ComfyValue>? constraints)
     {
-        using IDisposable span = trace.TraceSpan("nodeinput.dynamic_combo");
+        using IDisposable span = log.TraceSpan("nodeinput.dynamic_combo");
         if (constraints is null) return ImmutableArray<DynamicComboOptionDef>.Empty;
         if (!constraints.TryGetValue("options", out ComfyValue? rawOptions) || rawOptions is not ComfyValue.Array options)
             return ImmutableArray<DynamicComboOptionDef>.Empty;
@@ -123,7 +123,7 @@ public static class NodeInputParsing
             parsed.Add(new DynamicComboOptionDef(key, optionInputs.ToImmutableArray()));
         }
 
-        trace.TraceEvent("nodeinput.dynamic_combo.done", $"options={parsed.Count}");
+        log.TraceEvent("nodeinput.dynamic_combo.done", $"options={parsed.Count}");
         return parsed.ToImmutable();
     }
 

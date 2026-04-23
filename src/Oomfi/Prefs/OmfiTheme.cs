@@ -17,7 +17,7 @@ public sealed class OmfiTheme
     private const int DarkMode  = 0;
     private const int LightMode = 1;
 
-    private static readonly TraceLogger trace = TraceLogger.Get("oomfi.theme");
+    private static readonly TraceLogger log = TraceLogger.Get("oomfi.theme");
 
     private readonly PrefsRegistry _prefs;
     private readonly Func<object?> _getRenderer;
@@ -35,7 +35,7 @@ public sealed class OmfiTheme
         OmfiThemePrefs    prefs    = ThemePrefs();
         ThemePrefsAdapter adapter  = new(prefs);
         var               renderer = _getRenderer();
-        trace.TraceEvent("theme.runtime.apply", HoloqTheme.GetThemeSignature(adapter));
+        log.TraceEvent("theme.runtime.apply", HoloqTheme.GetThemeSignature(adapter));
         HoloqTheme.ApplyHoloqTheme(adapter);
         HoloqTheme.ApplyHoloqImplotTheme(adapter);
         Theme.SyncCanvasChecker(renderer);

@@ -10,12 +10,13 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class TextureStore
 {
-    private static readonly TraceLogger trace = TraceLogger.Get("oomfi.textures");
+    private static readonly TraceLogger log = TraceLogger.Get("oomfi.textures");
 
     private readonly IOutputHistorySurface                                                  _outputHistory;
     private readonly Func<string?>                                                          _activeWorkflowId;
-    private          (string? PromptId, byte[] Data)?                                       _pendingPreview;
-    private readonly List<(string? PromptId, string? NodeId, byte[] Data, string Filename)> _pendingImages = new();
+    private readonly List<(string? PromptId, string? NodeId, byte[] Data, string Filename)> _pendingImages = new(); // TODO tuple to record
+
+    private (string? PromptId, byte[] Data)? _pendingPreview;
 
     public TextureStore(IOutputHistorySurface outputHistory, Func<string?> activeWorkflowId)
     {
@@ -38,9 +39,9 @@ public sealed class TextureStore
     public void Drain()
     {
         var pendingOutputCount = _pendingImages.Count;
-        using (trace.TraceSpan("oomfi.textures"))
+        using (log.TraceSpan("oomfi.textures"))
         {
-            using (trace.TraceSpan("oomfi.textures.preview"))
+            using (log.TraceSpan("oomfi.textures.preview"))
             {
                 if (_pendingPreview.HasValue)
                 {
@@ -67,7 +68,7 @@ public sealed class TextureStore
                 }
             }
 
-            using (trace.TraceSpan("oomfi.textures.outputs"))
+            using (log.TraceSpan("oomfi.textures.outputs"))
             {
                 while (_pendingImages.Count > 0)
                 {
@@ -96,7 +97,7 @@ public sealed class TextureStore
         }
         if (pendingOutputCount > 0)
         {
-            trace.TraceEvent("textures.outputs.drained", $"count={pendingOutputCount}");
+            log.TraceEvent("textures.outputs.drained", $"count={pendingOutputCount}");
         }
     }
 

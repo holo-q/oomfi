@@ -53,7 +53,7 @@ public interface IQueueLiveView
 /// <summary>Queue listing + queue peek body for queue-oriented hosts.</summary>
 public static class QueuePeek
 {
-    private static readonly TraceLogger trace = TraceLogger.Get("oomfi.queue.peek");
+    private static readonly TraceLogger log = TraceLogger.Get("oomfi.queue.peek");
 
     /// <summary>Build queue peek truth from live execution state + optional snapshot.</summary>
     public static QueuePeekState BuildState(IQueueLiveView view, QueueStatus? snapshot) => new(view.Executing, Math.Max(0, view.QueueRemaining), view.PromptId, snapshot);
@@ -244,7 +244,7 @@ public static class QueuePeek
             ImGui.SameLine();
             if (ImGui.SmallButton("Show"))
             {
-                trace.TraceEvent(
+                log.TraceEvent(
                     "queue.peek.reveal.clicked",
                     $"prompt_id={promptId} workflow_id={run?.WorkflowId} " +
                     $"workflow_label={NullIfEmpty(workflowLabelText)} status={statusText}");
@@ -296,7 +296,7 @@ public static class QueuePeek
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Show"))
                 {
-                    trace.TraceEvent(
+                    log.TraceEvent(
                         "queue.item.reveal.clicked",
                         $"prompt_id={item.PromptId} prompt_number={item.Number} running={running} " +
                         $"workflow_id={run?.WorkflowId} workflow_label={NullIfEmpty(workflowLabelText)} " +
@@ -310,7 +310,7 @@ public static class QueuePeek
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Remove"))
                 {
-                    trace.TraceEvent(
+                    log.TraceEvent(
                         "queue.item.remove.clicked",
                         $"prompt_id={item.PromptId} prompt_number={item.Number} running={running} " +
                         $"workflow_id={run?.WorkflowId} workflow_label={NullIfEmpty(workflowLabelText)} " +

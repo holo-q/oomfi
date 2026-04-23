@@ -89,37 +89,37 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
     private INodeFontSource? _nodeFontSource;
 
     // Hot reload + devtools wiring — null when disabled at construction.
-    private DevServices?    _hotReloader;
-    private DevtoolsBridge? _devtoolsBridge;
-    private WinshotFbo?     _screenshot;
-    private bool            _devUiEnabled;
+    private DevServices? _hotReloader;
+    private DevBridge?   _devBridge;
+    private WinshotFbo?  _screenshot;
+    private bool         _devUiEnabled;
 
     // AppKit integration actors. Python exposes these through connect_*
     // helpers; the C# AppKit shell is still minimal, so oomfi owns the
     // concrete managers and pumps the portions that already exist.
-    private readonly KeybindManager           _menuKeybinds = new();
-    private          MenuManager?             _menuManager;
-    private          QuickPalette?            _quickPalette;
-    private          LayoutManager?           _layoutManager;
+    private readonly KeybindManager           _menuKeybinds        = new();
     private readonly List<ChromeRailProvider> _chromeRailProviders = [];
+    private          MenuManager              _menuManager;
+    private          QuickPalette             _quickPalette;
+    private          LayoutManager            _layoutManager;
+
 
     // ComfyUI subsystems — bound in OnSetup.
-    private          NodeRegistry?                                  _registry;
-    private          ComfyNodeRenderDelegate?                       _delegate;
+    private          NodeRegistry                                   _registry;
+    private          ComfyNodeRenderDelegate                        _delegate;
     private readonly Dictionary<string, List<Action<ReloadResult>>> _reloadHandlers = [];
 
     // Live workspace authority + media custody actors (see partial files).
-    private WorkflowOutputHistory?       _outputHistory;
-    private AppWorkspace?                _workspace;
-    private TextureStore?                _textures;
-    private NodeImageStore?              _nodeImages;
-    private WorkflowSessionOps?          _fileOps;
-    private AppDndHandlers?              _dnd;
-    private AppNet?                      _net;
-    private ModelCatalog?                _modelCatalog;
-    private OmfiExecutionChromeProvider? _executionChrome;
-
-    private AppWindowSet? _windowset;
+    private WorkflowOutputHistory       _outputHistory;
+    private AppWorkspace                _workspace;
+    private TextureStore                _textures;
+    private NodeImageStore              _nodeImages;
+    private WorkflowSessionOps          _fileOps;
+    private AppDndHandlers              _dnd;
+    private AppNet                      _net;
+    private ModelCatalog                _modelCatalog;
+    private OmfiExecutionChromeProvider _executionChrome;
+    private AppWindowSet _windowset;
 
     // Keybind store — bridges defaults + user overrides for the prefs UI.
     private OmfiKeybindStore? _keybindStore;
@@ -149,7 +149,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
         // entry assembly directory by default; the Python value is used
         // for the file watcher which is dev-only.
         _srcRoot = AppContext.BaseDirectory;
-        AppTitle = TITLE;
+        Title = TITLE;
 
         ConfigureTracing();
     }
@@ -412,8 +412,8 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
     private NodesWindow? LiveEditorWindow()
     {
         NodesWindow? editor = _windowset?.editor;
-        if (editor is not null && Windows.Contains(editor)) return editor;
-        foreach (BaseWindow wnd in Windows)
+        if (editor is not null && window.Contains(editor)) return editor;
+        foreach (BaseWindow wnd in window)
         {
             if (wnd is NodesWindow nw && nw.ImId == "Nodes")
             {
@@ -517,10 +517,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
         AddWindow(editor);
         RewireEditorWindow("startup");
 
-        QueueWindow queue = new(
-            this,
-            _outputHistory,
-            _workspace.GetLabel);
+        QueueWindow queue = new(this, _outputHistory, _workspace.GetLabel);
         queue.BindServer(_net);
         // QueueWindow.OnRevealPrompt is Action<string>; AppWorkspace.RevealPrompt
         // takes (string?, string? openWindow = null) and returns bool. Lambda
@@ -574,12 +571,12 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
         _windowset.prefs = prefs;
         AddWindow(prefs);
 
-        foreach (BaseWindow wnd in Windows)
+        foreach (BaseWindow wnd in window)
         {
             if (wnd is { isPopup: true }) continue;
             wnd.open = true;
         }
-        _trace.TraceEvent("app.windows.created", $"count={Windows.Count}");
+        _trace.TraceEvent("app.windows.created", $"count={window.Count}");
     }
 
     private void AddWindow(BaseWindow w) => OpenWindow(w);

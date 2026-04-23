@@ -24,7 +24,7 @@ namespace Oomfi;
 /// </summary>
 public sealed class PropertiesWindow : BaseWindow<OomfiApp>
 {
-    private static readonly TraceLogger trace = TraceLogger.Get("oomfi.properties");
+    private static readonly TraceLogger log = TraceLogger.Get("oomfi.properties");
 
     private readonly ParamSurface _params;
 
@@ -69,7 +69,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
             if (node is null)
             {
                 ImGui.TextDisabled($"Node {nodeId} not found");
-                trace.TraceWarn("properties.node_missing", $"node={nodeId}");
+                log.TraceWarn("properties.node_missing", $"node={nodeId}");
                 return;
             }
 
@@ -143,6 +143,6 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
         if (!ImGui.SmallButton("Browse")) return;
         browser.RequestRefreshIfStale();
         App.OpenWindow(browser);
-        trace.TraceEffect("properties.model_browser", $"pin={pin.Name}");
+        log.TraceEffect("properties.model_browser", $"pin={pin.Name}");
     }
 }

@@ -54,9 +54,9 @@ public partial class OomfiApp
 
         _notifier       = new Notifier();
         _hotReloader    = Dev;
-        _devtoolsBridge = Dev?.DevtoolsBridge;
+        _devBridge = Dev?.DevtoolsBridge;
         _screenshot     = Dev?.Screenshot;
-        _devUiEnabled   = _hotReloader is not null || _devtoolsBridge is not null;
+        _devUiEnabled   = _hotReloader is not null || _devBridge is not null;
 
         _keybindStore = new OmfiKeybindStore(Prefs);
         _windowset    = new AppWindowSet(w => OpenWindow(w));
@@ -85,7 +85,6 @@ public partial class OomfiApp
         // The app revolves around one live workspace authority. Session
         // persistence hangs off `workspace.Session` instead of being welded
         // into the live tab/workflow actor.
-        _outputHistory = new WorkflowOutputHistory(releaseTexture: TextureLoading.ReleaseTexture);
         _workspace = new AppWorkspace(
             _registry,
             _outputHistory,
@@ -147,7 +146,7 @@ public partial class OomfiApp
         _layoutBlueprints = BuiltinLayoutBlueprints;
 
         CreateWindows();
-        ConnectWindows(Windows);
+        ConnectWindows(window);
         ConnectMenus(false, false);
         _menuManager?.AddContributor(this);
         BindMenuTabs(_menuManager);
@@ -320,7 +319,7 @@ public partial class OomfiApp
     private void ConnectMenus(bool scan = true, bool quit = true)
     {
         _menuManager = new Vibekit.Platform.Menus.MenuManager(_menuKeybinds);
-        _menuManager.RegisterWindows(Windows);
+        _menuManager.RegisterWindows(window);
         if (scan) _menuManager.AddContributor(this);
         _trace.TraceEvent("app.menus.connected", $"scan={scan} quit={quit}");
     }

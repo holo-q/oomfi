@@ -10,9 +10,9 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class NodeImageStore
 {
-    private static readonly TraceLogger trace = TraceLogger.Get("oomfi.node_image_store");
+    private static readonly TraceLogger log = TraceLogger.Get("oomfi.node_image_store");
 
-    public static readonly IReadOnlyList<(string Label, string Pattern)> ImageUploadFilters =
+    public static readonly IReadOnlyList<(string label, string pattern)> ImageUploadFilters =
     [
         ("Image files", "*.png *.jpg *.jpeg *.webp *.bmp"),
         ("All files", "*")
@@ -25,7 +25,8 @@ public sealed class NodeImageStore
     private readonly Func<IWorkflowTab?> _activeWorkflow;
     private readonly Func<string?>       _selectedEditorNodeId;
     private readonly Func<int, string?>  _resolveGalleryDragPath;
-    private          IComfyMediaServer?  _server;
+
+    private IComfyMediaServer? _server;
 
     private readonly Dictionary<(string FolderType, string Path), NodeImagePreview> _previews           = new();
     private readonly HashSet<(string FolderType, string Path)>                      _previewFetches     = new();
@@ -119,7 +120,7 @@ public sealed class NodeImageStore
         if (workflowId is null) return;
         _pendingPicker     = new PendingNodeImagePicker(workflowId, nodeId, pinName);
         _pendingPickerPath = null;
-        trace.TraceEvent("node_images.picker.open", $"workflow={workflowId} node={nodeId} pin={pinName}");
+        log.TraceEvent("node_images.picker.open", $"workflow={workflowId} node={nodeId} pin={pinName}");
     }
 
     public void AssignGalleryEntry(string nodeId, string pinName, int dragId)
@@ -192,7 +193,7 @@ public sealed class NodeImageStore
         }
         if (target is null) return;
 
-        trace.TraceEvent(
+        log.TraceEvent(
             "workflow.media.routed",
             $"workflow_id={target.Value.WorkflowId} node_id={target.Value.NodeId} "
             + $"pin_name={target.Value.PinName} path={path} new_tab={forceNewTab}");
@@ -280,7 +281,7 @@ public sealed class NodeImageStore
             assignment.ImagePath,
             assignment.FolderType,
             assignment.ImageBytes));
-        trace.TraceEvent(
+        log.TraceEvent(
             "workflow.media.assigned",
             $"workflow_id={assignment.WorkflowId} node_id={assignment.NodeId} "
             + $"pin_name={assignment.PinName} image_path={assignment.ImagePath}");

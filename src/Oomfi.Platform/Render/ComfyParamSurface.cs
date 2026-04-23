@@ -16,7 +16,7 @@ namespace Oomfi.Platform;
 /// </summary>
 public class ComfyParamSurface
 {
-    private static readonly TraceLogger trace           = TraceLogger.Get("oomfi.comfy.params");
+    private static readonly TraceLogger log           = TraceLogger.Get("oomfi.comfy.params");
     private const           float       OwnedMultilineH = 120.0f;
     private const           long        Int32Min        = int.MinValue;
     private const           long        Int32Max        = int.MaxValue;
@@ -104,7 +104,7 @@ public class ComfyParamSurface
         }
         catch (Exception exc)
         {
-            trace.TraceErr("params.widget.failed", $"node={ctx.NodeId} pin={pin.Name} type={pin.TypeName} error={exc.GetType().Name}");
+            log.TraceErr("params.widget.failed", $"node={ctx.NodeId} pin={pin.Name} type={pin.TypeName} error={exc.GetType().Name}");
             ImGui.BeginDisabled();
             try
             {
@@ -254,7 +254,7 @@ public class ComfyParamSurface
     private static void CommitParam(ParamEditContext ctx, string key, ComfyValue? value)
     {
         ctx.Host.SetNodeParam(ctx.NodeId, key, value);
-        trace.TraceEvent("params.commit", $"node={ctx.NodeId} key={key} value={value?.GetType().Name ?? "null"}");
+        log.TraceEvent("params.commit", $"node={ctx.NodeId} key={key} value={value?.GetType().Name ?? "null"}");
     }
 
     internal static ComfyValue? ParamValue(IReadOnlyDictionary<string, ComfyValue?> parameters, string key) => parameters.TryGetValue(key, out ComfyValue? value) ? value : null;

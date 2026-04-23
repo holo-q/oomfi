@@ -14,7 +14,7 @@ namespace Oomfi;
 /// </summary>
 public sealed class OmfiKeybindStore : IKeybindStore
 {
-    private static readonly TraceLogger trace               = TraceLogger.Get("oomfi.keybinds");
+    private static readonly TraceLogger log               = TraceLogger.Get("oomfi.keybinds");
     private static readonly char[]      chordListSeparators = ['\n'];
     private static readonly IReadOnlyDictionary<KeybindContext, Type> contexts =
         new Dictionary<KeybindContext, Type>
@@ -50,7 +50,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
             if (prev == next) return;
             kp.DisplayStyle = next;
             Persist(kp);
-            trace.TraceTransition("keybind.display_style", prev, next);
+            log.TraceTransition("keybind.display_style", prev, next);
         }
     }
 
@@ -102,7 +102,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
         Persist(kp);
         if (prev != stored)
         {
-            trace.TraceTransition(
+            log.TraceTransition(
                 "keybind.override",
                 prev is null ? "(default)" : prev,
                 stored is null ? "(default)" : stored);
@@ -115,7 +115,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
         KeybindPrefs kp        = KeyPrefs();
         if (!kp.Overrides.Remove(qualified, out var prev)) return;
         Persist(kp);
-        trace.TraceTransition("keybind.override", prev ?? "(default)", "(default)");
+        log.TraceTransition("keybind.override", prev ?? "(default)", "(default)");
     }
 
     public void ResetAll()
@@ -125,7 +125,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
         var prev = kp.Overrides.Count;
         kp.Overrides.Clear();
         Persist(kp);
-        trace.TraceTransition("keybind.overrides", $"{prev} overrides", "0 overrides");
+        log.TraceTransition("keybind.overrides", $"{prev} overrides", "0 overrides");
     }
 
     /// <summary>

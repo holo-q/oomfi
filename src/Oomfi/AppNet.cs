@@ -25,8 +25,9 @@ public sealed class AppNet : IComfyMediaServer
     private readonly NodeImageStore        _nodeImages;
     private readonly WorkflowOutputHistory _outputHistory;
     private readonly Notifier?             _notifier;
-    private          bool                  _bound;
-    private          SystemStats?          _systemStats;
+
+    private bool         _bound;
+    private SystemStats? _systemStats;
 
     public ComfyClient Client   { get; }
     public WsListener  Listener { get; }
