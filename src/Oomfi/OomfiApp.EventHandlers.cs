@@ -43,7 +43,7 @@ public partial class OomfiApp
         // Preferences — typed sections live in vibekit's LocalStore and are
         // reached by type through ``Prefs.Get<Foo>()``. No aggregate object
         // is declared on the oomfi side; each section is self-sufficient.
-        _store = new LocalStore(AppId);
+        _store = new LocalStore(AppId, fresh: FreshLaunch);
         // Run any schema migrations before consumers start reading.
         MigrateLayoutPrefs(
             _store.Prefs.Get<LayoutPresetsPrefs>(),
@@ -200,11 +200,12 @@ public partial class OomfiApp
 
     /// <summary>
     /// Main menu bar — renders between the dockspace and windows so
-    /// the bar sits above the dock area.
+    /// the bar sits above the dock area. Uses BeginMainMenuBar for a
+    /// viewport-level bar (not tied to a specific window).
     /// </summary>
     protected override void OnMainMenu()
     {
-        _menuManager?.Gui();
+        _menuManager?.GuiMainBar();
         _menuKeybinds.Gui();
     }
 

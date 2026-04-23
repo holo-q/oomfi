@@ -22,11 +22,11 @@ public sealed class OmfiThemePrefs : Prefs
     public bool FollowSystemTheme { get; set; }
     public float Brightness { get; set; } = 1f;
 
-    /// <summary>Primary accent color. RGBA in 0..1.</summary>
-    public float[] Accent { get; set; } = [0.5f, 0.7f, 1f, 1f];
+    /// <summary>Primary accent color (red room crimson). RGBA in 0..1.</summary>
+    public float[] Accent { get; set; } = [0.80f, 0.16f, 0.16f, 1.00f];
 
-    /// <summary>Background tint. RGBA in 0..1.</summary>
-    public float[] AccentBg { get; set; } = [0.1f, 0.1f, 0.12f, 1f];
+    /// <summary>Accent background tint (dark crimson). RGBA in 0..1.</summary>
+    public float[] AccentBg { get; set; } = [0.61f, 0.23f, 0.23f, 1.00f];
 
     /// <summary>Selected-node ring and marquee source. 0=theme, 1=accent, 2=custom.</summary>
     public int NodeSelectionHighlightMode { get; set; }
