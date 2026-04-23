@@ -19,23 +19,23 @@ public sealed class EditorPrefs : Prefs
     // Python no-arg behavior.
     public CanvasMousePrefs CanvasMouse { get; set; } = CanvasMousePrefs.Default;
 
-    public bool SnapToGrid { get; set; }
-    public float GridSize { get; set; } = 16f;
-    public bool Minimap { get; set; } = true;
-    public float LinkThickness { get; set; } = 2f;
-    public float NodeRounding { get; set; } = 8f;
-    public float NodeBorderWidth { get; set; } = 1f;
+    public bool  SnapToGrid                { get; set; }
+    public float GridSize                  { get; set; } = 16f;
+    public bool  Minimap                   { get; set; } = true;
+    public float LinkThickness             { get; set; } = 2f;
+    public float NodeRounding              { get; set; } = 8f;
+    public float NodeBorderWidth           { get; set; } = 1f;
     public float NodeSelectionOutlineWidth { get; set; } = 5f;
-    public float NodePaddingX { get; set; } = 8f;
-    public float NodePaddingY { get; set; } = 8f;
-    public float NodeItemSpacingX { get; set; } = 8f;
-    public float NodeItemSpacingY { get; set; } = 4f;
-    public float NodeColumnSpacing { get; set; } = 40f;
-    public float PinRadius { get; set; } = 5f;
-    public float PinSpacing { get; set; } = 2f;
-    public float NodeHeaderTitleOffsetY { get; set; } = 2f;
-    public float NodeHeaderBodySpacing { get; set; } = 4f;
-    public float NodeHeaderBottomPadding { get; set; }
+    public float NodePaddingX              { get; set; } = 8f;
+    public float NodePaddingY              { get; set; } = 8f;
+    public float NodeItemSpacingX          { get; set; } = 8f;
+    public float NodeItemSpacingY          { get; set; } = 4f;
+    public float NodeColumnSpacing         { get; set; } = 40f;
+    public float PinRadius                 { get; set; } = 5f;
+    public float PinSpacing                { get; set; } = 2f;
+    public float NodeHeaderTitleOffsetY    { get; set; } = 2f;
+    public float NodeHeaderBodySpacing     { get; set; } = 4f;
+    public float NodeHeaderBottomPadding   { get; set; }
 
     /// <summary>Drop modifier: open into new tab. Default "shift".</summary>
     public string DropNewTabModifier { get; set; } = "shift";

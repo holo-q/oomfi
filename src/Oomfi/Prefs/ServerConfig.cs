@@ -11,6 +11,6 @@ namespace Oomfi;
 /// </summary>
 public sealed class ServerConfig : Prefs
 {
-    public string Address { get; set; } = "127.0.0.1:8188";
-    public bool AutoConnect { get; set; } = true;
+    public string Address     { get; set; } = "127.0.0.1:8188";
+    public bool   AutoConnect { get; set; } = true;
 }

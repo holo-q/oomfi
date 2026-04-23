@@ -9,14 +9,14 @@ namespace Oomfi;
 /// </summary>
 public sealed class GalleryEntry
 {
-    public required string Path { get; init; }
-    public required double Mtime { get; init; }
+    public required string Path     { get; init; }
+    public required double Mtime    { get; init; }
     public required string Filename { get; init; }
 
     // Thumbnail state — managed on GUI thread only.
     public uint TexId { get; set; }
-    public int ImgW { get; set; }
-    public int ImgH { get; set; }
+    public int  ImgW  { get; set; }
+    public int  ImgH  { get; set; }
 
     /// <summary>Workflow metadata — null = not yet checked, true/false = checked.</summary>
     public bool? HasWorkflow { get; set; }

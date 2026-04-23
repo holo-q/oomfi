@@ -10,6 +10,7 @@ public interface IComfyMediaServer
         string imagePath,
         string folderType = "input",
         CancellationToken ct = default);
+
     Task<bool> UploadNodeImageAssignment(
         string workflowId,
         string nodeId,

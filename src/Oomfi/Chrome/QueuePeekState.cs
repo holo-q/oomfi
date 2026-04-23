@@ -35,9 +35,9 @@ public delegate string WorkflowLabelFn(string? workflowId);
 /// </summary>
 public interface IRunLabel
 {
-    string WorkflowLabel { get; }
-    string? WorkflowId { get; }
-    string Status { get; }
+    string  WorkflowLabel { get; }
+    string? WorkflowId    { get; }
+    string  Status        { get; }
 }
 
 public delegate IRunLabel? WorkflowLabelLookup(string? promptId);
@@ -45,9 +45,9 @@ public delegate IRunLabel? WorkflowLabelLookup(string? promptId);
 /// <summary>Structural slice of the live execution view used by queue hosts.</summary>
 public interface IQueueLiveView
 {
-    bool Executing { get; }
-    int QueueRemaining { get; }
-    string? PromptId { get; }
+    bool    Executing      { get; }
+    int     QueueRemaining { get; }
+    string? PromptId       { get; }
 }
 
 /// <summary>Queue listing + queue peek body for queue-oriented hosts.</summary>
@@ -69,7 +69,7 @@ public static class QueuePeek
     {
         if (!state.Visible) return 1;
         var status = state.Snapshot;
-        var rows = 0;
+        var rows   = 0;
 
         if (state.Executing)
         {
@@ -100,7 +100,11 @@ public static class QueuePeek
                                     int maxPending = 12,
                                     string emptyHint = "Queue is empty")
     {
-        if (!state.Visible) { ImGui.TextDisabled(emptyHint); return; }
+        if (!state.Visible)
+        {
+            ImGui.TextDisabled(emptyHint);
+            return;
+        }
 
         var status = state.Snapshot;
 
@@ -167,7 +171,11 @@ public static class QueuePeek
                                        int maxPending = 12,
                                        string emptyHint = "Queue is empty")
     {
-        if (status is null) { ImGui.TextDisabled("Fetching queue snapshot..."); return; }
+        if (status is null)
+        {
+            ImGui.TextDisabled("Fetching queue snapshot...");
+            return;
+        }
 
         if (status.Running.Count > 0)
         {
@@ -212,9 +220,9 @@ public static class QueuePeek
         WorkflowLabelLookup runForPrompt,
         Action<string>? onReveal)
     {
-        var run = runForPrompt(promptId);
+        var run               = runForPrompt(promptId);
         var workflowLabelText = "";
-        var statusText = "running";
+        var statusText        = "running";
         if (run is not null)
         {
             workflowLabelText = !string.IsNullOrEmpty(run.WorkflowLabel)
@@ -248,7 +256,7 @@ public static class QueuePeek
 
     private static void GuiLiveQueuedCount(int count, bool executing)
     {
-        var noun = count == 1 ? "item" : "items";
+        var noun   = count == 1 ? "item" : "items";
         var prefix = executing ? "more " : "";
         ImGui.TextDisabled($"{count} {prefix}{noun} queued");
     }
@@ -264,9 +272,9 @@ public static class QueuePeek
         ImGui.PushID(item.PromptId);
         try
         {
-            var run = runForPrompt(item.PromptId);
+            var run               = runForPrompt(item.PromptId);
             var workflowLabelText = "";
-            var statusText = running ? "running" : "queued";
+            var statusText        = running ? "running" : "queued";
             if (run is not null)
             {
                 workflowLabelText = !string.IsNullOrEmpty(run.WorkflowLabel)

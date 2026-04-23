@@ -23,7 +23,7 @@ public sealed record ImageRef(string Filename, string Subfolder = "", string Typ
             if (!img.TryGetValue("filename", out var fname) || fname is not string filename)
                 continue;
             var subfolder = img.TryGetValue("subfolder", out var sf) && sf is string s ? s : "";
-            var type = img.TryGetValue("type", out var t) && t is string ts ? ts : "output";
+            var type      = img.TryGetValue("type", out var t) && t is string ts ? ts : "output";
             result.Add(new ImageRef(filename, subfolder, type));
         }
         return result;

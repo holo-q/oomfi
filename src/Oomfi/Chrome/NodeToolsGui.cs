@@ -15,7 +15,7 @@ namespace Oomfi;
 /// </summary>
 public static class NodeToolsGui
 {
-    public const string NodeToolsPanelIcon = ""; // FA_WRENCH
+    public const string NodeToolsPanelIcon  = ""; // FA_WRENCH
     public const string NodeToolsPanelLabel = "Node Tools";
 
     /// <summary>Render the stable host label for node-tools surfaces.</summary>
@@ -35,7 +35,9 @@ public static class NodeToolsGui
         ImGui.SameLine();
         ImGui.BeginDisabled(widget is null);
         // TODO[integration]: NodeEditorWidget.NavigateToContent() (W9)
-        if (ImGui.Button("Fit") && widget is not null) { /* widget.NavigateToContent(); */ }
+        if (ImGui.Button("Fit") && widget is not null)
+        { /* widget.NavigateToContent(); */
+        }
         ImGui.EndDisabled();
     }
 
@@ -51,7 +53,7 @@ public static class NodeToolsGui
         bool showNodeTools = true)
     {
         var hasNodeTools = showNodeTools;
-        var hasRunner = server is not null && view is not null;
+        var hasRunner    = server is not null && view is not null;
         if (!hasNodeTools && !hasRunner) return;
 
         if (hasNodeTools) GuiPanel(widget, paletteVisible, onPaletteToggle);

@@ -6,21 +6,21 @@ namespace Oomfi;
 /// </summary>
 public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
 {
-    private readonly ModelCatalog _catalog;
+    private readonly ModelCatalog         _catalog;
     private readonly Func<WorkflowGraph?> _activeWorkflow;
-    private readonly Func<string?> _selectedNodeId;
+    private readonly Func<string?>        _selectedNodeId;
 
-    public Dictionary<string, List<string>> Models { get; private set; } = new();
-    public string FilterText { get; set; } = "";
+    public Dictionary<string, List<string>> Models     { get; private set; } = new();
+    public string                           FilterText { get; set; }         = "";
 
-    private string _selectedFolder;
-    private string? _selectedModel;
-    private bool _loading;
+    private string                            _selectedFolder;
+    private string?                           _selectedModel;
+    private bool                              _loading;
     private Dictionary<string, List<string>>? _pendingModels;
-    private double _lastRefreshAt;
+    private double                            _lastRefreshAt;
 
-    public override string Title => "Model Browser";
-    public override string? Icon => null;
+    public override string  Title => "Model Browser";
+    public override string? Icon  => null;
 
     public ModelBrowserWindow(
         OomfiApp app,
@@ -29,7 +29,7 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
         Func<string?> selectedNodeId)
         : base(app)
     {
-        _catalog = catalog;
+        _catalog        = catalog;
         _activeWorkflow = activeWorkflow;
         _selectedNodeId = selectedNodeId;
         var sections = _catalog.GetSections();
@@ -85,9 +85,9 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
         foreach (var section in _catalog.GetSections())
         {
             var folderName = section.Name;
-            var label = section.Label;
-            var count = Models.TryGetValue(folderName, out var items) ? items.Count : 0;
-            var selected = folderName == _selectedFolder;
+            var label      = section.Label;
+            var count      = Models.TryGetValue(folderName, out var items) ? items.Count : 0;
+            var selected   = folderName == _selectedFolder;
             if (ImGui.Selectable($"{label} ({count})", selected))
                 _selectedFolder = folderName;
         }
@@ -103,7 +103,7 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
         }
         foreach (var name in models)
         {
-            var selected = name == _selectedModel;
+            var selected                                         = name == _selectedModel;
             if (ImGui.Selectable(name, selected)) _selectedModel = name;
         }
     }
@@ -158,7 +158,7 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
     private List<ModelAssignmentTarget> AssignableTargets()
     {
         var workflow = _activeWorkflow();
-        var nodeId = _selectedNodeId();
+        var nodeId   = _selectedNodeId();
         if (workflow is null || nodeId is null) return new List<ModelAssignmentTarget>();
         return _catalog.QueryTargets(
             workflow,
@@ -180,7 +180,7 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
     public void RequestRefresh()
     {
         if (_loading || !_catalog.IsConnected) return;
-        _loading = true;
+        _loading       = true;
         _lastRefreshAt = Environment.TickCount64 / 1000.0;
         _catalog.RequestCatalog(AcceptModelCatalog);
     }
@@ -200,9 +200,9 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
     private void DrainFetch()
     {
         if (_pendingModels is null) return;
-        Models = _pendingModels;
+        Models         = _pendingModels;
         _pendingModels = null;
-        _loading = false;
+        _loading       = false;
         if (!Models.ContainsKey(_selectedFolder))
         {
             var sections = _catalog.GetSections();

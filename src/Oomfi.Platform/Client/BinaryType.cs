@@ -6,7 +6,7 @@ namespace Oomfi.Platform;
 /// </summary>
 public enum BinaryType
 {
-    PreviewImage = 1,
+    PreviewImage             = 1,
     PreviewImageWithMetadata = 4,
 }
 

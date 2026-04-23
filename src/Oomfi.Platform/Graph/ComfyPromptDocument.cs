@@ -21,7 +21,7 @@ public sealed record ComfyPromptDocument(
     public static ComfyPromptDocument FromJson(JsonObject root)
     {
         var promptRoot = root["prompt"] as JsonObject ?? root;
-        var nodes = new Dictionary<string, ComfyPromptNode>(StringComparer.Ordinal);
+        var nodes      = new Dictionary<string, ComfyPromptNode>(StringComparer.Ordinal);
 
         foreach (var (nodeId, rawNode) in promptRoot)
         {
@@ -75,7 +75,7 @@ public sealed record ComfyPromptDocument(
             var nodeObj = new JsonObject
             {
                 ["class_type"] = node.ClassType,
-                ["inputs"] = inputs,
+                ["inputs"]     = inputs,
             };
 
             if (!string.IsNullOrEmpty(node.Title))

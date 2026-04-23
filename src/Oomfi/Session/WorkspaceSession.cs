@@ -3,6 +3,7 @@
 // ported by sibling workers. WorkspaceSession coordinates them on the main
 // thread; the interfaces here are shaped to match the Python contract so
 // integration is a pure reference swap.
+
 using System.Text.Json.Nodes;
 using Oomfi.Platform;
 using Oomfi.Platform;
@@ -78,9 +79,9 @@ public sealed class WorkspaceSession
         }
         var session = new WorkflowSessionPrefs
         {
-            ActiveTabId     = _workspace.ActiveId ?? string.Empty,
-            NextTabCounter  = _workspace.TabCounter,
-            Tabs            = sessionTabs,
+            ActiveTabId    = _workspace.ActiveId ?? string.Empty,
+            NextTabCounter = _workspace.TabCounter,
+            Tabs           = sessionTabs,
         };
         if (session.Equals(_prefs.Get<WorkflowSessionPrefs>())) return false;
         _prefs.Save(session);
@@ -101,12 +102,12 @@ public sealed class WorkspaceSession
         _trace.TraceBoundary("workspace.session.restore.begin", $"tab_count={session.Tabs.Count}");
 
         var restored = 0;
-        var seenIds = new HashSet<string>();
+        var seenIds  = new HashSet<string>();
         foreach (var entry in session.Tabs)
         {
-            WorkflowGraph? workflow = null;
-            var source = "workflow_data";
-            var workflowData = entry.WorkflowData;
+            WorkflowGraph? workflow     = null;
+            var            source       = "workflow_data";
+            var            workflowData = entry.WorkflowData;
             if (workflowData is not null)
             {
                 try
@@ -126,7 +127,7 @@ public sealed class WorkspaceSession
                     try
                     {
                         workflow = WorkflowIo.LoadWorkflow(path, _registry);
-                        source = "save_path";
+                        source   = "save_path";
                     }
                     catch (Exception ex)
                     {
@@ -144,7 +145,7 @@ public sealed class WorkspaceSession
                 continue;
             }
 
-            var tabId = string.IsNullOrEmpty(entry.TabId) ? WorkflowTab.ShortId() : entry.TabId;
+            var tabId                             = string.IsNullOrEmpty(entry.TabId) ? WorkflowTab.ShortId() : entry.TabId;
             while (seenIds.Contains(tabId)) tabId = WorkflowTab.ShortId();
             seenIds.Add(tabId);
 
@@ -154,7 +155,7 @@ public sealed class WorkspaceSession
             if (string.IsNullOrEmpty(name))
                 name = _workspace.GenerateNextName();
 
-            var birthName  = WorkflowNaming.InferBirthName(entry.BirthName, name);
+            var birthName = WorkflowNaming.InferBirthName(entry.BirthName, name);
             var nameOrigin = WorkflowNaming.InferNameOrigin(
                 entry.NameOrigin.ToSerial(),
                 name,
@@ -164,11 +165,11 @@ public sealed class WorkspaceSession
             var restoredTab = _workspace.Create(
                 name,
                 workflow,
-                savePath:      entry.SavePath,
-                tabId:         tabId,
+                savePath: entry.SavePath,
+                tabId: tabId,
                 editorSession: entry.Editor,
-                birthName:     birthName,
-                nameOrigin:    nameOrigin);
+                birthName: birthName,
+                nameOrigin: nameOrigin);
             _trace.TraceEvent("workspace.session.restore.tab", $"source={source} id={restoredTab.ID}");
             restored++;
         }

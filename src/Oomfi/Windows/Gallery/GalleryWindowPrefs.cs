@@ -16,7 +16,7 @@ namespace Oomfi;
 /// </summary>
 public sealed class GalleryWindowPrefs
 {
-    public int ThumbnailSize { get; set; } = 128;
-    public string SortOrder { get; set; } = "newest";
-    public bool ShowFilenames { get; set; } = true;
+    public int    ThumbnailSize { get; set; } = 128;
+    public string SortOrder     { get; set; } = "newest";
+    public bool   ShowFilenames { get; set; } = true;
 }

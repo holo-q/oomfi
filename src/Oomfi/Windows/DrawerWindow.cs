@@ -20,13 +20,13 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.drawer");
 
-    private readonly ParamSurface _params;
-    private string? _lastWorkflowTrace;
-    private bool? _lastShowMetaTrace;
-    private DrawerWindowConfig _layout = new();
+    private readonly ParamSurface       _params;
+    private          string?            _lastWorkflowTrace;
+    private          bool?              _lastShowMetaTrace;
+    private          DrawerWindowConfig _layout = new();
 
-    public override string Title => "Drawer";
-    public override string? Icon => null;
+    public override string  Title => "Drawer";
+    public override string? Icon  => null;
 
     public DrawerWindow(OomfiApp app) : base(app)
     {
@@ -57,7 +57,7 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
                 for (var i = 0; i < ordered.Count; i++)
                 {
                     var nodeId = ordered[i];
-                    var node = workflow.GetNode(nodeId);
+                    var node   = workflow.GetNode(nodeId);
                     if (node is null) continue;
                     var typeDef = workflow.GetNodeType(node.typeId);
                     if (typeDef is null) continue;
@@ -130,7 +130,7 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
                     from: _layout.ShowNodeMeta ? "on" : "off",
                     to: showMeta ? "on" : "off");
                 _lastShowMetaTrace = showMeta;
-                _layout = _layout with { ShowNodeMeta = showMeta };
+                _layout            = _layout with { ShowNodeMeta = showMeta };
             }
         }
         finally
@@ -149,8 +149,11 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
     /// labels stay on the same row as their controls, and the control column
     /// lines up across the whole node instead of drifting per widget type.
     /// </summary>
-    private void GuiNodeCard(WorkflowGraph workflow, string nodeId, string nodeTypeId,
-                             string title, IReadOnlyList<PinDef> inputs,
+    private void GuiNodeCard(WorkflowGraph workflow,
+                             string nodeId,
+                             string nodeTypeId,
+                             string title,
+                             IReadOnlyList<PinDef> inputs,
                              IReadOnlyDictionary<string, NodeValue> parameters)
     {
         var labelWidth = 96.0f;
@@ -170,7 +173,7 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
                 ImGui.TextUnformatted(title);
                 if (_layout.ShowNodeMeta)
                 {
-                    var meta = $"ID: {nodeId}";
+                    var meta                      = $"ID: {nodeId}";
                     if (title != nodeTypeId) meta = $"{meta}  Type: {nodeTypeId}";
                     ImGui.TextDisabled(meta);
                     ImGui.Separator();

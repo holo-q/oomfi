@@ -40,7 +40,7 @@ public sealed class ModelCatalog
 
     public ModelCatalog(ComfyClient client, INotifier? notifier)
     {
-        _client = client;
+        _client   = client;
         _notifier = notifier;
     }
 
@@ -65,13 +65,13 @@ public sealed class ModelCatalog
         if (value is not string s) return false;
         var lo = s.ToLowerInvariant();
         return lo.Contains(".ckpt") || lo.Contains(".pt") || lo.Contains(".pth")
-            || lo.Contains(".bin") || lo.Contains(".safetensors") || lo.Contains(".gguf");
+               || lo.Contains(".bin") || lo.Contains(".safetensors") || lo.Contains(".gguf");
     }
 
     private static bool PinAcceptsModel(PinDef pin)
     {
-        var options = pin.Options;
-        var pinName = pin.Name.ToLowerInvariant();
+        var options  = pin.Options;
+        var pinName  = pin.Name.ToLowerInvariant();
         var typeName = pin.TypeName.ToLowerInvariant();
         if (options is not null && options.Take(8).Any(HasModelExtension)) return true;
 
@@ -99,13 +99,15 @@ public sealed class ModelCatalog
     // ── Assignment surface ─────────────────────────────────────────────────
 
     public List<ModelAssignmentTarget> QueryTargets(
-        WorkflowGraph workflow, string nodeId, Func<PinDef, bool> editable)
+        WorkflowGraph workflow,
+        string nodeId,
+        Func<PinDef, bool> editable)
     {
         var node = workflow.GetNodes().FirstOrDefault(n => n.id == nodeId);
         if (node is null) return new();
         var tdef = workflow.GetNodeType(node.typeId);
         if (tdef is null) return new();
-        var label = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
+        var label   = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
         var targets = new List<ModelAssignmentTarget>();
         foreach (var pin in tdef.Inputs)
         {

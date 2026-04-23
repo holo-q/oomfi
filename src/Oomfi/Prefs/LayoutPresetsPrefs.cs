@@ -20,11 +20,11 @@ public sealed class LayoutPresetsPrefs : Prefs
 /// </summary>
 public sealed class LayoutPreset
 {
-    public string Name { get; set; }
-    public string IniData { get; set; }
-    public List<string> OpenWindows { get; set; }
+    public string                         Name         { get; set; }
+    public string                         IniData      { get; set; }
+    public List<string>                   OpenWindows  { get; set; }
     public Dictionary<string, JsonObject> WindowConfig { get; set; }
-    public bool IsBuiltin { get; set; }
+    public bool                           IsBuiltin    { get; set; }
 
     public LayoutPreset(
         string name,
@@ -33,11 +33,11 @@ public sealed class LayoutPreset
         Dictionary<string, JsonObject> windowConfig,
         bool isBuiltin)
     {
-        this.Name = name;
-        this.IniData = iniData;
-        this.OpenWindows = openWindows;
+        this.Name         = name;
+        this.IniData      = iniData;
+        this.OpenWindows  = openWindows;
         this.WindowConfig = windowConfig;
-        this.IsBuiltin = isBuiltin;
+        this.IsBuiltin    = isBuiltin;
     }
 }
 

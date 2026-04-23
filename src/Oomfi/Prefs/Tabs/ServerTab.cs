@@ -9,8 +9,8 @@ namespace Oomfi;
 /// </summary>
 public sealed class ServerTab : IPrefTab
 {
-    public string TabId => "server";
-    public string TabIcon => "server";
+    public string TabId    => "server";
+    public string TabIcon  => "server";
     public string TabLabel => "Server";
 
     private readonly ServerConfig _server;
@@ -20,13 +20,14 @@ public sealed class ServerTab : IPrefTab
         _server = server;
     }
 
-    public IReadOnlyList<PrefTabGroup> PrefGroups() => [
+    public IReadOnlyList<PrefTabGroup> PrefGroups() =>
+    [
         new PrefTabGroup(PrefTabGroupKind.Extension, Gui),
     ];
 
     public void Gui()
     {
-        var prefs = _server;
+        var prefs    = _server;
         var defaults = new ServerConfig();
 
         // TODO[integration]: see PerformanceTab — same pref_editor helpers.

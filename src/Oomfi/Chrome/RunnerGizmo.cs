@@ -20,35 +20,35 @@ namespace Oomfi;
 /// </summary>
 public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
 {
-    public new const string ID = "runner";
-    private const string LABEL = "Nodes Top Toolbar";
-    private const float ROW_HEIGHT_PX = 34.0f;
-    private const float BAR_STRIP_PX = 12.0f;
-    private const float COMPACT_WIDTH_PX = 520.0f;
+    public new const string ID               = "runner";
+    private const    string LABEL            = "Nodes Top Toolbar";
+    private const    float  ROW_HEIGHT_PX    = 34.0f;
+    private const    float  BAR_STRIP_PX     = 12.0f;
+    private const    float  COMPACT_WIDTH_PX = 520.0f;
 
-    private AppNet? _server;
+    private AppNet?      _server;
     private NodesWindow? _editor;
-    private bool _compact;
-    private bool _showProgress = true;
+    private bool         _compact;
+    private bool         _showProgress = true;
 
-    public override string GizmoID => ID;
-    public override string GizmoLabel => LABEL;
-    public override string GizmoIcon => NodeToolsGui.NodeToolsPanelIcon;
-    public override GizmoAnchor GizmoAnchor => GizmoAnchor.TopBar;
-    public override bool DefaultVisible => true;
+    public override string      GizmoID        => ID;
+    public override string      GizmoLabel     => LABEL;
+    public override string      GizmoIcon      => NodeToolsGui.NodeToolsPanelIcon;
+    public override GizmoAnchor GizmoAnchor    => GizmoAnchor.TopBar;
+    public override bool        DefaultVisible => true;
 
     public void Bind(object server, NodesWindow? editor = null)
     {
         if (server is AppNet appNet) _server = appNet;
-        if (editor is not null) _editor = editor;
+        if (editor is not null) _editor      = editor;
     }
 
     public void Bind(object target)
     {
         if (target is GizmoBindArgs args)
         {
-            var values = args.Values;
-            if (values.Count > 0 && values[0] is AppNet server) _server = server;
+            var values                                                       = args.Values;
+            if (values.Count > 0 && values[0] is AppNet server) _server      = server;
             if (values.Count > 1 && values[1] is NodesWindow editor) _editor = editor;
             return;
         }
@@ -65,12 +65,12 @@ public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
 
     public override GizmoSize? Measure(GizmoContext ctx)
     {
-        var server = _server;
-        var hasRunner = server is not null;
+        var server       = _server;
+        var hasRunner    = server is not null;
         var hasNodeTools = ShowNodeToolsSection();
         if (!hasRunner && !hasNodeTools) return null;
 
-        var width = MathF.Max(1.0f, ctx.FrameSize.X - ctx.Pad * 2) / MathF.Max(ctx.ScaleX, 1e-6f);
+        var width    = MathF.Max(1.0f, ctx.FrameSize.X - ctx.Pad * 2) / MathF.Max(ctx.ScaleX, 1e-6f);
         var heightPx = ROW_HEIGHT_PX;
         if (hasRunner && _showProgress && server is not null &&
             GuiRunnerPanel.ProgressVisible(server.ExecutionView()))
@@ -80,34 +80,34 @@ public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
 
     public override bool GuiConfig()
     {
-        var changed = false;
-        if (ImGui.Checkbox("Compact layout", ref _compact)) changed = true;
+        var changed                                                           = false;
+        if (ImGui.Checkbox("Compact layout", ref _compact)) changed           = true;
         if (ImGui.Checkbox("Show progress rails", ref _showProgress)) changed = true;
         return changed;
     }
 
     public override Dictionary<string, object> GetConfig() => new()
     {
-        ["compact"] = _compact,
+        ["compact"]       = _compact,
         ["show_progress"] = _showProgress,
     };
 
     public override void SetConfig(IReadOnlyDictionary<string, object> data)
     {
-        if (data.TryGetValue("compact", out var c) && c is bool cb) _compact = cb;
+        if (data.TryGetValue("compact", out var c) && c is bool cb) _compact            = cb;
         if (data.TryGetValue("show_progress", out var p) && p is bool pb) _showProgress = pb;
     }
 
     public override void Draw(GizmoContext ctx)
     {
-        var server = _server;
-        var editor = _editor;
+        var server        = _server;
+        var editor        = _editor;
         var showNodeTools = ShowNodeToolsSection();
         if (server is null && !showNodeTools) return;
 
         var widthPx = MathF.Max(64.0f, (ctx.Right - ctx.Left) * ctx.ScaleX);
         var compact = _compact || widthPx < COMPACT_WIDTH_PX;
-        var view = server?.ExecutionView();
+        var view    = server?.ExecutionView();
 
         using var opened = FloatingGizmoWindow.OpenFloatingHostWindow(
             windowId: $"##nodes_top_toolbar_{GetHashCode()}",

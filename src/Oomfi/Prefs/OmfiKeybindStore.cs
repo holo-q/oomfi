@@ -14,21 +14,21 @@ namespace Oomfi;
 /// </summary>
 public sealed class OmfiKeybindStore : IKeybindStore
 {
-    private static readonly TraceLogger trace = TraceLogger.Get("oomfi.keybinds");
-    private static readonly char[] chordListSeparators = ['\n'];
+    private static readonly TraceLogger trace               = TraceLogger.Get("oomfi.keybinds");
+    private static readonly char[]      chordListSeparators = ['\n'];
     private static readonly IReadOnlyDictionary<KeybindContext, Type> contexts =
         new Dictionary<KeybindContext, Type>
         {
-            [KeybindContext.Main] = typeof(OmfiKeys),
+            [KeybindContext.Main]   = typeof(OmfiKeys),
             [KeybindContext.AppKit] = typeof(AppKitKeys),
-            [KeybindContext.Node] = typeof(NodeKeys),
+            [KeybindContext.Node]   = typeof(NodeKeys),
         };
     private static readonly IReadOnlyDictionary<KeybindContext, string> contextLabels =
         new Dictionary<KeybindContext, string>
         {
-            [KeybindContext.Main] = "Global",
+            [KeybindContext.Main]   = "Global",
             [KeybindContext.AppKit] = "Framework",
-            [KeybindContext.Node] = "Node Selection",
+            [KeybindContext.Node]   = "Node Selection",
         };
     private static IReadOnlyDictionary<KeybindContext, IReadOnlyDictionary<string, ActionSpec>>? _actionSpecs;
 
@@ -44,7 +44,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
         get => ParseDisplayStyle(KeyPrefs().DisplayStyle);
         set
         {
-            var kp = KeyPrefs();
+            var kp   = KeyPrefs();
             var prev = kp.DisplayStyle;
             var next = SerializeDisplayStyle(value);
             if (prev == next) return;
@@ -66,7 +66,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
     {
         var ctx = CoerceContext(context);
         return new Dictionary<string, ActionSpec>(ActionSpecs().GetValueOrDefault(ctx)
-            ?? new Dictionary<string, ActionSpec>(), StringComparer.Ordinal);
+                                                  ?? new Dictionary<string, ActionSpec>(), StringComparer.Ordinal);
     }
 
     public IReadOnlyDictionary<string, ChordBinding> GetDefaults(string context)
@@ -95,7 +95,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
     public void SaveOverride(string context, string action, ChordBinding? chord)
     {
         var qualified = Qualify(context, action);
-        var kp = KeyPrefs();
+        var kp        = KeyPrefs();
         kp.Overrides.TryGetValue(qualified, out var prev);
         var stored = chord is null ? null : SerializeStoredBinding(CanonicalizeBinding(chord.Value));
         kp.Overrides[qualified] = stored;
@@ -112,7 +112,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
     public void RemoveOverride(string context, string action)
     {
         var qualified = Qualify(context, action);
-        var kp = KeyPrefs();
+        var kp        = KeyPrefs();
         if (!kp.Overrides.Remove(qualified, out var prev)) return;
         Persist(kp);
         trace.TraceTransition("keybind.override", prev ?? "(default)", "(default)");
@@ -134,7 +134,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
     /// </summary>
     public static object GetEffectiveKeys(KeybindContext context, PrefsRegistry prefs)
     {
-        var target = CreateDefaults(context);
+        var target    = CreateDefaults(context);
         var overrides = prefs.Get<KeybindPrefs>().Overrides;
         foreach (var field in KeyFields(target.GetType()))
         {
@@ -160,7 +160,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
         PrefsRegistry prefs,
         ChordDisplayStyle? style = null)
     {
-        var store = new OmfiKeybindStore(prefs);
+        var store     = new OmfiKeybindStore(prefs);
         var overrides = store.GetOverrides();
         var qualified = Qualify(context, action);
         var binding = overrides.TryGetValue(qualified, out var overrideBinding)
@@ -178,21 +178,21 @@ public sealed class OmfiKeybindStore : IKeybindStore
         if (_actionSpecs is not null) return _actionSpecs;
         _actionSpecs = new Dictionary<KeybindContext, IReadOnlyDictionary<string, ActionSpec>>
         {
-            [KeybindContext.Main] = ScanMenuActionSpecs(typeof(OomfiApp), SerializeContext(KeybindContext.Main)),
+            [KeybindContext.Main]   = ScanMenuActionSpecs(typeof(OomfiApp), SerializeContext(KeybindContext.Main)),
             [KeybindContext.AppKit] = AppKitActionSpecs(),
-            [KeybindContext.Node] = NodeActionSpecs(),
+            [KeybindContext.Node]   = NodeActionSpecs(),
         };
         return _actionSpecs;
     }
 
     private static IReadOnlyDictionary<string, ActionSpec> ScanMenuActionSpecs(Type targetType, string context)
     {
-        var result = new Dictionary<string, ActionSpec>(StringComparer.Ordinal);
+        var result  = new Dictionary<string, ActionSpec>(StringComparer.Ordinal);
         var methods = targetType.GetMethods(BindingFlags.Public | BindingFlags.Instance);
         for (var i = 0; i < methods.Length; i++)
         {
             var method = methods[i];
-            var attr = method.GetCustomAttribute<MenuCommandAttribute>();
+            var attr   = method.GetCustomAttribute<MenuCommandAttribute>();
             if (attr is null || string.IsNullOrEmpty(attr.Path) || string.IsNullOrEmpty(attr.Icon)) continue;
             var action = ToSnakeCase(method.Name);
             result[action] = new ActionSpec(
@@ -209,25 +209,25 @@ public sealed class OmfiKeybindStore : IKeybindStore
     {
         return new Dictionary<string, ActionSpec>(StringComparer.Ordinal)
         {
-            ["reloadGui"] = new("reloadGui", "Reload GUI", "rotate-right", "appkit", "Dev/Reload GUI"),
-            ["openCommandPalette"] = new("openCommandPalette", "Command Palette", "terminal", "appkit", "View/Command Palette"),
+            ["reloadGui"]            = new("reloadGui", "Reload GUI", "rotate-right", "appkit", "Dev/Reload GUI"),
+            ["openCommandPalette"]   = new("openCommandPalette", "Command Palette", "terminal", "appkit", "View/Command Palette"),
             ["copyWindowScreenshot"] = new("copyWindowScreenshot", "Copy Window Screenshot", "camera", "appkit", "Dev/Copy Window Screenshot"),
-            ["togglePerfSample"] = new("togglePerfSample", "Toggle Perf Sample", "gauge", "appkit", "Dev/Toggle Perf Sample"),
-            ["toggleLogRecording"] = new("toggleLogRecording", "Toggle Log Recording", "circle-dot", "appkit", "Dev/Toggle Log Recording"),
-            ["copyRecentLogs"] = new("copyRecentLogs", "Copy Recent Logs", "clipboard", "appkit", "Dev/Copy Recent Logs"),
-            ["saveLayout"] = new("saveLayout", "Save Layout", "floppy-disk", "appkit", "Layout/Save"),
-            ["loadLayout"] = new("loadLayout", "Load Layout", "folder-open", "appkit", "Layout/Load"),
-            ["layoutPrev"] = new("layoutPrev", "Previous Layout", "arrow-left", "appkit", "Layout/Previous"),
-            ["layoutNext"] = new("layoutNext", "Next Layout", "arrow-right", "appkit", "Layout/Next"),
-            ["layout1"] = new("layout1", "Layout 1", "1", "appkit", "Layout/1"),
-            ["layout2"] = new("layout2", "Layout 2", "2", "appkit", "Layout/2"),
-            ["layout3"] = new("layout3", "Layout 3", "3", "appkit", "Layout/3"),
-            ["layout4"] = new("layout4", "Layout 4", "4", "appkit", "Layout/4"),
-            ["layout5"] = new("layout5", "Layout 5", "5", "appkit", "Layout/5"),
-            ["layout6"] = new("layout6", "Layout 6", "6", "appkit", "Layout/6"),
-            ["layout7"] = new("layout7", "Layout 7", "7", "appkit", "Layout/7"),
-            ["layout8"] = new("layout8", "Layout 8", "8", "appkit", "Layout/8"),
-            ["layout9"] = new("layout9", "Layout 9", "9", "appkit", "Layout/9"),
+            ["togglePerfSample"]     = new("togglePerfSample", "Toggle Perf Sample", "gauge", "appkit", "Dev/Toggle Perf Sample"),
+            ["toggleLogRecording"]   = new("toggleLogRecording", "Toggle Log Recording", "circle-dot", "appkit", "Dev/Toggle Log Recording"),
+            ["copyRecentLogs"]       = new("copyRecentLogs", "Copy Recent Logs", "clipboard", "appkit", "Dev/Copy Recent Logs"),
+            ["saveLayout"]           = new("saveLayout", "Save Layout", "floppy-disk", "appkit", "Layout/Save"),
+            ["loadLayout"]           = new("loadLayout", "Load Layout", "folder-open", "appkit", "Layout/Load"),
+            ["layoutPrev"]           = new("layoutPrev", "Previous Layout", "arrow-left", "appkit", "Layout/Previous"),
+            ["layoutNext"]           = new("layoutNext", "Next Layout", "arrow-right", "appkit", "Layout/Next"),
+            ["layout1"]              = new("layout1", "Layout 1", "1", "appkit", "Layout/1"),
+            ["layout2"]              = new("layout2", "Layout 2", "2", "appkit", "Layout/2"),
+            ["layout3"]              = new("layout3", "Layout 3", "3", "appkit", "Layout/3"),
+            ["layout4"]              = new("layout4", "Layout 4", "4", "appkit", "Layout/4"),
+            ["layout5"]              = new("layout5", "Layout 5", "5", "appkit", "Layout/5"),
+            ["layout6"]              = new("layout6", "Layout 6", "6", "appkit", "Layout/6"),
+            ["layout7"]              = new("layout7", "Layout 7", "7", "appkit", "Layout/7"),
+            ["layout8"]              = new("layout8", "Layout 8", "8", "appkit", "Layout/8"),
+            ["layout9"]              = new("layout9", "Layout 9", "9", "appkit", "Layout/9"),
         };
     }
 
@@ -235,15 +235,15 @@ public sealed class OmfiKeybindStore : IKeybindStore
     {
         return new Dictionary<string, ActionSpec>(StringComparer.Ordinal)
         {
-            ["rename_node"] = new("rename_node", "Rename Node", "pen", "node", "Node/Rename"),
-            ["copy_nodes"] = new("copy_nodes", "Copy Nodes", "copy", "node", "Node/Copy"),
-            ["duplicate_nodes"] = new("duplicate_nodes", "Duplicate Nodes", "clone", "node", "Node/Duplicate"),
-            ["toggle_node_pin"] = new("toggle_node_pin", "Toggle Pin", "thumbtack", "node", "Node/Pin"),
+            ["rename_node"]          = new("rename_node", "Rename Node", "pen", "node", "Node/Rename"),
+            ["copy_nodes"]           = new("copy_nodes", "Copy Nodes", "copy", "node", "Node/Copy"),
+            ["duplicate_nodes"]      = new("duplicate_nodes", "Duplicate Nodes", "clone", "node", "Node/Duplicate"),
+            ["toggle_node_pin"]      = new("toggle_node_pin", "Toggle Pin", "thumbtack", "node", "Node/Pin"),
             ["toggle_node_collapse"] = new("toggle_node_collapse", "Toggle Collapse", "compress", "node", "Node/Collapse"),
-            ["resize_nodes_to_fit"] = new("resize_nodes_to_fit", "Resize to Fit", "arrows-to-circle", "node", "Node/Resize to Fit"),
-            ["clone_nodes"] = new("clone_nodes", "Clone Nodes", "clone", "node", "Node/Clone"),
-            ["open_node_info"] = new("open_node_info", "Node Info", "circle-info", "node", "Node/Info"),
-            ["remove_nodes"] = new("remove_nodes", "Remove Nodes", "trash", "node", "Node/Remove"),
+            ["resize_nodes_to_fit"]  = new("resize_nodes_to_fit", "Resize to Fit", "arrows-to-circle", "node", "Node/Resize to Fit"),
+            ["clone_nodes"]          = new("clone_nodes", "Clone Nodes", "clone", "node", "Node/Clone"),
+            ["open_node_info"]       = new("open_node_info", "Node Info", "circle-info", "node", "Node/Info"),
+            ["remove_nodes"]         = new("remove_nodes", "Remove Nodes", "trash", "node", "Node/Remove"),
         };
     }
 
@@ -270,19 +270,19 @@ public sealed class OmfiKeybindStore : IKeybindStore
         var key = context.Trim().ToLowerInvariant();
         return key switch
         {
-            "main" => KeybindContext.Main,
+            "main"   => KeybindContext.Main,
             "appkit" => KeybindContext.AppKit,
-            "node" => KeybindContext.Node,
-            _ => throw new ArgumentException($"Unknown keybind context: {context}", nameof(context)),
+            "node"   => KeybindContext.Node,
+            _        => throw new ArgumentException($"Unknown keybind context: {context}", nameof(context)),
         };
     }
 
     private static string SerializeContext(KeybindContext context) => context switch
     {
-        KeybindContext.Main => "main",
+        KeybindContext.Main   => "main",
         KeybindContext.AppKit => "appkit",
-        KeybindContext.Node => "node",
-        _ => throw new ArgumentOutOfRangeException(nameof(context), context, null),
+        KeybindContext.Node   => "node",
+        _                     => throw new ArgumentOutOfRangeException(nameof(context), context, null),
     };
 
     private static string Qualify(string context, string action) => $"{SerializeContext(CoerceContext(context))}.{action}";
@@ -295,13 +295,13 @@ public sealed class OmfiKeybindStore : IKeybindStore
 
     private static string CanonicalizeChord(string chord) => RewriteKeyToken(chord, new Dictionary<string, string>
     {
-        ["enter"] = "cr",
+        ["enter"]  = "cr",
         ["return"] = "cr",
     });
 
     private static string NormalizeChord(string chord) => RewriteKeyToken(chord, new Dictionary<string, string>
     {
-        ["cr"] = "enter",
+        ["cr"]     = "enter",
         ["return"] = "enter",
     });
 
@@ -309,7 +309,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
     {
         var parts = chordString.Split('-', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 0) return chordString;
-        var last = parts[^1].ToLowerInvariant();
+        var last                                                 = parts[^1].ToLowerInvariant();
         if (aliases.TryGetValue(last, out var mapped)) parts[^1] = mapped;
         return string.Join('-', parts);
     }
@@ -317,7 +317,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
     private static List<string> Dedupe(IEnumerable<string> chords)
     {
         var result = new List<string>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var seen   = new HashSet<string>(StringComparer.Ordinal);
         foreach (var chord in chords)
         {
             if (string.IsNullOrEmpty(chord) || !seen.Add(chord)) continue;
@@ -341,21 +341,21 @@ public sealed class OmfiKeybindStore : IKeybindStore
 
     private static ChordDisplayStyle ParseDisplayStyle(string value) => value.ToLowerInvariant() switch
     {
-        "vim" => ChordDisplayStyle.Vim,
+        "vim"   => ChordDisplayStyle.Vim,
         "lower" => ChordDisplayStyle.Lower,
         "short" => ChordDisplayStyle.Short,
-        "long" => ChordDisplayStyle.Long,
+        "long"  => ChordDisplayStyle.Long,
         "human" => ChordDisplayStyle.Long,
-        _ => ChordDisplayStyle.Short,
+        _       => ChordDisplayStyle.Short,
     };
 
     private static string SerializeDisplayStyle(ChordDisplayStyle style) => style switch
     {
-        ChordDisplayStyle.Vim => "vim",
+        ChordDisplayStyle.Vim   => "vim",
         ChordDisplayStyle.Lower => "lower",
         ChordDisplayStyle.Short => "short",
-        ChordDisplayStyle.Long => "long",
-        _ => "short",
+        ChordDisplayStyle.Long  => "long",
+        _                       => "short",
     };
 
     private static string ToSnakeCase(string name)
@@ -408,27 +408,27 @@ public static class KeybindFormatting
 
 internal sealed class OmfiKeys
 {
-    public string newWorkflow = "";
-    public string openFile = "c-o";
-    public string saveFile = "c-s";
-    public string saveAs = "c-s-s";
-    public string connectServer = "c-s-c";
-    public string queuePrompt = "c-cr";
+    public string newWorkflow     = "";
+    public string openFile        = "c-o";
+    public string saveFile        = "c-s";
+    public string saveAs          = "c-s-s";
+    public string connectServer   = "c-s-c";
+    public string queuePrompt     = "c-cr";
     public string openPreferences = "c-a-s";
-    public string copyNodeInfo = "c-c";
-    public string undo = "c-z";
-    public string redo = "c-s-z";
+    public string copyNodeInfo    = "c-c";
+    public string undo            = "c-z";
+    public string redo            = "c-s-z";
 }
 
 internal sealed class NodeKeys
 {
-    public string renameNode = "";
-    public string copyNodes = "";
-    public string duplicateNodes = "";
-    public string toggleNodePin = "";
+    public string renameNode         = "";
+    public string copyNodes          = "";
+    public string duplicateNodes     = "";
+    public string toggleNodePin      = "";
     public string toggleNodeCollapse = "";
-    public string resizeNodesToFit = "";
-    public string cloneNodes = "";
-    public string openNodeInfo = "";
-    public string removeNodes = "";
+    public string resizeNodesToFit   = "";
+    public string cloneNodes         = "";
+    public string openNodeInfo       = "";
+    public string removeNodes        = "";
 }

@@ -14,8 +14,8 @@ public sealed class EditorTab : IPrefTab
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.prefs.editor");
 
-    public string TabId => "editor";
-    public string TabIcon => "diagram-project";
+    public string TabId    => "editor";
+    public string TabIcon  => "diagram-project";
     public string TabLabel => "Editor";
 
     private readonly EditorPrefs _editor;
@@ -25,7 +25,8 @@ public sealed class EditorTab : IPrefTab
         _editor = editor;
     }
 
-    public IReadOnlyList<PrefTabGroup> PrefGroups() => [
+    public IReadOnlyList<PrefTabGroup> PrefGroups() =>
+    [
         new PrefTabGroup(PrefTabGroupKind.Standard, GuiStandard),
         new PrefTabGroup(PrefTabGroupKind.Extension, GuiExtensions),
     ];
@@ -63,7 +64,7 @@ public sealed class EditorTab : IPrefTab
 
     private void GuiStandard()
     {
-        var prefs = _editor;
+        var prefs    = _editor;
         var defaults = new EditorPrefs();
 
         if (PrefEditor.BeginTable("editor_standard", 2, PrefEditor.PrefsTableFlags))
@@ -99,29 +100,29 @@ public sealed class EditorTab : IPrefTab
 
             PrefEditor.Section("Node Layout");
             CommitLoggedPrefEdit(PrefEditor.RowFloat("Node Padding X",
-                prefs.NodePaddingX, defaults.NodePaddingX, "ed_pad_x",
-                speed: 0.5f, vmin: 0f, vmax: 64f, fmt: "%.1f",
-                tip: "Inner left/right margin between node border and content"),
+                    prefs.NodePaddingX, defaults.NodePaddingX, "ed_pad_x",
+                    speed: 0.5f, vmin: 0f, vmax: 64f, fmt: "%.1f",
+                    tip: "Inner left/right margin between node border and content"),
                 prefs, nameof(prefs.NodePaddingX));
             CommitLoggedPrefEdit(PrefEditor.RowFloat("Node Padding Y",
-                prefs.NodePaddingY, defaults.NodePaddingY, "ed_pad_y",
-                speed: 0.5f, vmin: 0f, vmax: 64f, fmt: "%.1f",
-                tip: "Inner top/bottom margin between node border and content"),
+                    prefs.NodePaddingY, defaults.NodePaddingY, "ed_pad_y",
+                    speed: 0.5f, vmin: 0f, vmax: 64f, fmt: "%.1f",
+                    tip: "Inner top/bottom margin between node border and content"),
                 prefs, nameof(prefs.NodePaddingY));
             CommitLoggedPrefEdit(PrefEditor.RowFloat("Item Spacing X",
-                prefs.NodeItemSpacingX, defaults.NodeItemSpacingX, "ed_item_sp_x",
-                speed: 0.5f, vmin: 0f, vmax: 40f, fmt: "%.1f",
-                tip: "Horizontal spacing between inline items inside nodes"),
+                    prefs.NodeItemSpacingX, defaults.NodeItemSpacingX, "ed_item_sp_x",
+                    speed: 0.5f, vmin: 0f, vmax: 40f, fmt: "%.1f",
+                    tip: "Horizontal spacing between inline items inside nodes"),
                 prefs, nameof(prefs.NodeItemSpacingX));
             CommitLoggedPrefEdit(PrefEditor.RowFloat("Item Spacing Y",
-                prefs.NodeItemSpacingY, defaults.NodeItemSpacingY, "ed_item_sp_y",
-                speed: 0.5f, vmin: 0f, vmax: 40f, fmt: "%.1f",
-                tip: "Vertical spacing between rows inside nodes"),
+                    prefs.NodeItemSpacingY, defaults.NodeItemSpacingY, "ed_item_sp_y",
+                    speed: 0.5f, vmin: 0f, vmax: 40f, fmt: "%.1f",
+                    tip: "Vertical spacing between rows inside nodes"),
                 prefs, nameof(prefs.NodeItemSpacingY));
             CommitLoggedPrefEdit(PrefEditor.RowFloat("Column Spacing",
-                prefs.NodeColumnSpacing, defaults.NodeColumnSpacing, "ed_col_sp",
-                speed: 0.5f, vmin: 0f, vmax: 120f, fmt: "%.1f",
-                tip: "Gap between input and output pin columns"),
+                    prefs.NodeColumnSpacing, defaults.NodeColumnSpacing, "ed_col_sp",
+                    speed: 0.5f, vmin: 0f, vmax: 120f, fmt: "%.1f",
+                    tip: "Gap between input and output pin columns"),
                 prefs, nameof(prefs.NodeColumnSpacing));
             CommitLoggedPrefEdit(PrefEditor.RowFloat("Pin Radius",
                 prefs.PinRadius, defaults.PinRadius, "ed_pin_r",
@@ -134,19 +135,19 @@ public sealed class EditorTab : IPrefTab
 
             PrefEditor.Section("Header Layout");
             CommitLoggedPrefEdit(PrefEditor.RowFloat("Header Title Y",
-                prefs.NodeHeaderTitleOffsetY, defaults.NodeHeaderTitleOffsetY, "ed_hdr_y",
-                speed: 0.25f, vmin: -10f, vmax: 20f, fmt: "%.1f",
-                tip: "Vertical offset for node title text inside the header"),
+                    prefs.NodeHeaderTitleOffsetY, defaults.NodeHeaderTitleOffsetY, "ed_hdr_y",
+                    speed: 0.25f, vmin: -10f, vmax: 20f, fmt: "%.1f",
+                    tip: "Vertical offset for node title text inside the header"),
                 prefs, nameof(prefs.NodeHeaderTitleOffsetY));
             CommitLoggedPrefEdit(PrefEditor.RowFloat("Header Body Gap",
-                prefs.NodeHeaderBodySpacing, defaults.NodeHeaderBodySpacing, "ed_hdr_gap",
-                speed: 0.25f, vmin: 0f, vmax: 20f, fmt: "%.1f",
-                tip: "Gap below header before first body row"),
+                    prefs.NodeHeaderBodySpacing, defaults.NodeHeaderBodySpacing, "ed_hdr_gap",
+                    speed: 0.25f, vmin: 0f, vmax: 20f, fmt: "%.1f",
+                    tip: "Gap below header before first body row"),
                 prefs, nameof(prefs.NodeHeaderBodySpacing));
             CommitLoggedPrefEdit(PrefEditor.RowFloat("Header Bottom Extra",
-                prefs.NodeHeaderBottomPadding, defaults.NodeHeaderBottomPadding, "ed_hdr_pad_b",
-                speed: 0.25f, vmin: 0f, vmax: 20f, fmt: "%.1f",
-                tip: "Extra bottom header padding added on top of Node Padding Y"),
+                    prefs.NodeHeaderBottomPadding, defaults.NodeHeaderBottomPadding, "ed_hdr_pad_b",
+                    speed: 0.25f, vmin: 0f, vmax: 20f, fmt: "%.1f",
+                    tip: "Extra bottom header padding added on top of Node Padding Y"),
                 prefs, nameof(prefs.NodeHeaderBottomPadding));
 
             PrefEditor.Section("Features");
@@ -171,8 +172,8 @@ public sealed class EditorTab : IPrefTab
 
     private void GuiExtensions()
     {
-        var prefs = _editor;
-        var defaults = new EditorPrefs();
+        var      prefs          = _editor;
+        var      defaults       = new EditorPrefs();
         string[] modifierLabels = ["None", "Shift", "Ctrl", "Alt"];
         string[] modifierValues = ["none", "shift", "ctrl", "alt"];
 

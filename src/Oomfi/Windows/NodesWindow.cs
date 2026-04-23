@@ -47,7 +47,7 @@ namespace Oomfi;
 /// </summary>
 public sealed class NodesWindow : BaseWindow<OomfiApp>
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.nodes.editor");
+    private static readonly TraceLogger _trace       = TraceLogger.Get("oomfi.nodes.editor");
     private static readonly TraceLogger _windowTrace = TraceLogger.Get("oomfi.nodes.editor.window");
 
     private static readonly IReadOnlyDictionary<string, float> windowEditorTraceThresholds =
@@ -68,13 +68,13 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     // Python `_widget` lives here. Single reusable widget across tabs; on tab
     // switch the outgoing session state is stashed and the incoming one is
     // restored. This is what makes workspace hopping non-amnesiac.
-    private NodeEditorWidget? _widget;
-    private string _activeTabId = "";
+    private          NodeEditorWidget?                      _widget;
+    private          string                                 _activeTabId = "";
     private readonly Dictionary<string, EditorSessionState> _tabSessions = new();
 
     // --- Palette sidebar state ----------------------------------------------
-    private string _searchText = "";
-    private bool _showPalette = true;
+    private string        _searchText  = "";
+    private bool          _showPalette = true;
     private CategoryNode? _catTree;
 
     // --- Render delegate + font source --------------------------------------
@@ -84,7 +84,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     // (like ComfyParityDelegate) that doesn't inherit NodeRenderDelegate.
     // `_fontSource` is injected so the widget can share the app's font atlas.
     private INodeRenderDelegate? _delegate;
-    private INodeFontSource? _fontSource;
+    private INodeFontSource?     _fontSource;
 
     // --- Layout-owned overrides ---------------------------------------------
     // Layout preset owns workspace-scoped editor camera/session overrides,
@@ -96,14 +96,14 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     private readonly Dictionary<string, ICanvasGizmoActor> _canvasGizmos = new()
     {
         [RunnerGizmo.ID] = new RunnerGizmo(),
-        [QueueGizmo.ID] = new QueueGizmo(),
+        ["queue"]        = new QueueGizmo(),
     };
 
     // --- Node rename dialog binding -----------------------------------------
     private (INodeGraph Model, string NodeId, string CurrentTitle)? _pendingNodeRename;
-    private NodesWindowLayoutState _layoutState = new();
-    private TraceSpanFactory? _windowSpans;
-    private GizmoContext? _pendingGizmoCtx;
+    private NodesWindowLayoutState                                  _layoutState = new();
+    private TraceSpanFactory?                                       _windowSpans;
+    private GizmoContext?                                           _pendingGizmoCtx;
 
     /// <summary>
     /// Gallery drag-to-load callback -- wired by OomfiApp to load a workflow
@@ -112,12 +112,10 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     /// </summary>
     public Action<int>? OnGalleryDrop { get; set; }
 
-    public override string Title => "Nodes";
-    public override string? Icon => null;
+    public override string  Title => "Nodes";
+    public override string? Icon  => null;
 
-    public NodesWindow(OomfiApp app) : base(app)
-    {
-    }
+    public NodesWindow(OomfiApp app) : base(app) { }
 
     // ── Tab management — single reusable widget, state stashed per tab ─────
 
@@ -181,24 +179,24 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
 
         // Resolve restore state: layout override > stashed session > caller arg
         EditorSessionState? rState;
-        string rSrc;
+        string              rSrc;
         if (_layoutEditorSessions.TryGetValue(tabId, out var layoutState))
         {
             rState = layoutState;
-            rSrc = "layout_window";
+            rSrc   = "layout_window";
         }
         else if (_tabSessions.Remove(tabId, out var stashed))
         {
             rState = stashed;
-            rSrc = "stashed";
+            rSrc   = "stashed";
         }
         else
         {
             rState = restoreState;
-            rSrc = "session_tab";
+            rSrc   = "session_tab";
         }
 
-        var created = false;
+        var created       = false;
         var modelReplaced = false;
         if (_widget is null)
         {
@@ -236,10 +234,10 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
             _widget.RestoreState(rState);
         }
 
-        _activeTabId = tabId;
+        _activeTabId            = tabId;
         _widget.OnNodeRenameReq = OnNodeRename;
-        _widget.OnNodeInfoReq = OnNodeInfo;
-        _catTree = BuildCategoryTree(model);
+        _widget.OnNodeInfoReq   = OnNodeInfo;
+        _catTree                = BuildCategoryTree(model);
 
         _trace.TraceEvent(
             "workspace.tab",
@@ -270,7 +268,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         if (_activeTabId == tabId)
         {
             _widget?.Destroy();
-            _widget = null;
+            _widget      = null;
             _activeTabId = "";
         }
         _trace.TraceEvent("workflow.tab.closed", $"tab={tabId}");
@@ -340,8 +338,8 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
 
     public bool UpdateCanvasChromeRouting(TopToolbarMode? mode = null, QueuePlacement? queuePlacement = null)
     {
-        var current = GetCanvasChromeRouting();
-        var newMode = mode ?? current.TopToolbarMode;
+        var current  = GetCanvasChromeRouting();
+        var newMode  = mode ?? current.TopToolbarMode;
         var newQueue = queuePlacement ?? current.QueuePlacement;
         if (newMode == TopToolbarMode.Off && newQueue == QueuePlacement.Toolbar)
             newQueue = QueuePlacement.Card;
@@ -365,7 +363,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
 
     public override JsonObject? CaptureLayoutState()
     {
-        var sessions = CaptureTabStates();
+        var sessions       = CaptureTabStates();
         var editorSessions = new JsonObject();
         foreach (var (tabId, state) in sessions)
             editorSessions[tabId] = JsonSerializer.SerializeToNode(state.ToDict());
@@ -379,11 +377,11 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
             ["queue_placement"] = _layoutState.QueuePlacement switch
             {
                 QueuePlacement.Toolbar => "toolbar",
-                QueuePlacement.Card => "card",
-                QueuePlacement.Off => "off",
-                _ => "card",
+                QueuePlacement.Card    => "card",
+                QueuePlacement.Off     => "off",
+                _                      => "card",
             },
-            ["tools_layout"] = ToolsLayout(),
+            ["tools_layout"]    = ToolsLayout(),
             ["editor_sessions"] = editorSessions,
         };
     }
@@ -416,11 +414,11 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         _windowSpans = new TraceSpanFactory(_windowTrace, windowEditorTraceThresholds);
         var routing = GetCanvasChromeRouting();
         using (WindowSpan(
-            "nodes.editor.window",
-            "nodes.editor",
-            ("palette_visible", _showPalette),
-            ("top_toolbar_mode", routing.TopToolbarMode),
-            ("queue_placement", routing.QueuePlacement)))
+                   "nodes.editor.window",
+                   "nodes.editor",
+                   ("palette_visible", _showPalette),
+                   ("top_toolbar_mode", routing.TopToolbarMode),
+                   ("queue_placement", routing.QueuePlacement)))
         {
             GuiSettingsButton();
             ImGui.SameLine();
@@ -443,7 +441,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
             }
             if (_showPalette && widget is not null)
             {
-                var avail = ImGui.GetContentRegionAvail();
+                var avail        = ImGui.GetContentRegionAvail();
                 var paletteWidth = MathF.Min(PALETTE_WIDTH, avail.X * 0.4f);
                 using (WindowSpan("nodes.editor.palette", "nodes.editor.palette", ("width", paletteWidth)))
                 {
@@ -492,7 +490,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
                     if (string.IsNullOrEmpty(rawPart)) continue;
                     if (!node.Children.TryGetValue(rawPart, out var child))
                     {
-                        child = new CategoryNode();
+                        child                  = new CategoryNode();
                         node.Children[rawPart] = child;
                     }
                     node = child;
@@ -570,15 +568,15 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
 
     private void DrawEditorOverlay(string title, string detail)
     {
-        var drawList = ImGui.GetWindowDrawList();
-        var windowPos = ImGui.GetWindowPos();
+        var drawList   = ImGui.GetWindowDrawList();
+        var windowPos  = ImGui.GetWindowPos();
         var windowSize = ImGui.GetWindowSize();
         if (windowSize.X <= 1.0f || windowSize.Y <= 1.0f) return;
 
-        var titleSize = ImGui.CalcTextSize(title);
+        var titleSize  = ImGui.CalcTextSize(title);
         var detailSize = ImGui.CalcTextSize(detail);
-        var boxW = MathF.Min(windowSize.X - 24.0f, MathF.Max(titleSize.X, detailSize.X) + 44.0f);
-        var boxH = titleSize.Y + detailSize.Y + 30.0f;
+        var boxW       = MathF.Min(windowSize.X - 24.0f, MathF.Max(titleSize.X, detailSize.X) + 44.0f);
+        var boxH       = titleSize.Y + detailSize.Y + 30.0f;
         if (boxW <= 1.0f || boxH <= 1.0f) return;
 
         var boxMin = new Vec2(windowPos.X + (windowSize.X - boxW) * 0.5f, windowPos.Y + (windowSize.Y - boxH) * 0.5f);
@@ -741,7 +739,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     public sealed class CategoryNode
     {
         public Dictionary<string, CategoryNode> Children { get; } = new();
-        public List<NodeTypeDef> Types { get; } = new();
+        public List<NodeTypeDef>                Types    { get; } = new();
     }
 
     // ── Lifecycle ──────────────────────────────────────────────────────────
@@ -784,7 +782,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         }
 
         if (routing.QueuePlacement == QueuePlacement.Card &&
-            _canvasGizmos.TryGetValue(QueueGizmo.ID, out var queueObj) &&
+            _canvasGizmos.TryGetValue("queue", out var queueObj) &&
             queueObj is QueueGizmo queue)
         {
             var size = queue.Measure(ctx);
@@ -836,11 +834,11 @@ public sealed record NodesWindowLayoutState(
             ["queue_placement"] = QueuePlacement switch
             {
                 QueuePlacement.Toolbar => "toolbar",
-                QueuePlacement.Card => "card",
-                QueuePlacement.Off => "off",
-                _ => "card",
+                QueuePlacement.Card    => "card",
+                QueuePlacement.Off     => "off",
+                _                      => "card",
             },
-            ["tools_layout"] = CanvasChromeRouting.LegacyToolsLayout(TopToolbarMode),
+            ["tools_layout"]    = CanvasChromeRouting.LegacyToolsLayout(TopToolbarMode),
             ["editor_sessions"] = editorSessions,
         };
     }
@@ -848,8 +846,8 @@ public sealed record NodesWindowLayoutState(
     public static NodesWindowLayoutState FromConfig(JsonObject raw)
     {
         var showPalette = ReadBool(raw, "show_palette", true);
-        var routing = CanvasChromeRouting.FromLayoutConfig(raw);
-        var sessions = new Dictionary<string, EditorSessionState>();
+        var routing     = CanvasChromeRouting.FromLayoutConfig(raw);
+        var sessions    = new Dictionary<string, EditorSessionState>();
         var rawSessions = raw.TryGetPropertyValue("editor_sessions", out var value) ? value : null;
         foreach (var (tabId, payload) in ReadSessionPayloads(rawSessions))
             sessions[tabId] = EditorSessionFromPayload(payload);

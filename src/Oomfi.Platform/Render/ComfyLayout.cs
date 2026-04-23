@@ -26,14 +26,14 @@ public static class ComfyLayout
 
     // ── Missing-node constants ────────────────────────────────────────────
 
-    public static readonly Vec4 MissingNodeColor = new(0.62f, 0.18f, 0.16f, 1.0f);
-    public static readonly Vec2 MissingNodeBaseSize = new(220.0f, 72.0f);
-    public const float MissingNodeRowH = 28.0f;
-    public const float MissingNodeWidgetRowH = 34.0f;
-    public const float MissingNodeOutputRowH = 24.0f;
-    public const float MissingNodeWidgetW = 168.0f;
-    public const float MissingNodePinW = 12.0f;
-    public const float MissingNodeColGap = 40.0f;
+    public static readonly Vec4  MissingNodeColor      = new(0.62f, 0.18f, 0.16f, 1.0f);
+    public static readonly Vec2  MissingNodeBaseSize   = new(220.0f, 72.0f);
+    public const           float MissingNodeRowH       = 28.0f;
+    public const           float MissingNodeWidgetRowH = 34.0f;
+    public const           float MissingNodeOutputRowH = 24.0f;
+    public const           float MissingNodeWidgetW    = 168.0f;
+    public const           float MissingNodePinW       = 12.0f;
+    public const           float MissingNodeColGap     = 40.0f;
 
     /// <summary>
     /// Look up header color for a ComfyUI category string. Tries the full

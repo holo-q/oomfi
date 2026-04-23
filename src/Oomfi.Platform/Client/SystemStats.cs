@@ -11,9 +11,9 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class SystemStats
 {
-    public JsonObject System { get; set; } = new();
+    public JsonObject       System  { get; set; } = new();
     public List<DeviceInfo> Devices { get; set; } = new();
-    public JsonObject? Extra { get; set; }
+    public JsonObject?      Extra   { get; set; }
 
     public string ComfyuiVersion => ComfyJson.String(System, "comfyui_version");
 
@@ -28,22 +28,22 @@ public sealed class SystemStats
                 if (entry is not JsonObject dd) continue;
                 devs.Add(new DeviceInfo
                 {
-                    Name = ComfyJson.String(dd, "name"),
-                    Type = ComfyJson.String(dd, "type"),
-                    Index = ComfyJson.Int(dd, "index"),
-                    VramTotal = ComfyJson.Long(dd, "vram_total"),
-                    VramFree = ComfyJson.Long(dd, "vram_free"),
+                    Name           = ComfyJson.String(dd, "name"),
+                    Type           = ComfyJson.String(dd, "type"),
+                    Index          = ComfyJson.Int(dd, "index"),
+                    VramTotal      = ComfyJson.Long(dd, "vram_total"),
+                    VramFree       = ComfyJson.Long(dd, "vram_free"),
                     TorchVramTotal = ComfyJson.Long(dd, "torch_vram_total"),
-                    TorchVramFree = ComfyJson.Long(dd, "torch_vram_free"),
+                    TorchVramFree  = ComfyJson.Long(dd, "torch_vram_free"),
                 });
             }
         }
 
         return new SystemStats
         {
-            System = ComfyJson.CloneObject(data["system"]) ?? new JsonObject(),
+            System  = ComfyJson.CloneObject(data["system"]) ?? new JsonObject(),
             Devices = devs,
-            Extra = ComfyJson.ExtraOrNull(data, "system", "devices"),
+            Extra   = ComfyJson.ExtraOrNull(data, "system", "devices"),
         };
     }
 

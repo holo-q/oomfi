@@ -8,7 +8,6 @@ namespace Oomfi.Platform;
 // Referenced here by expected name — this file will light up once
 // those types exist in the Oomfi.Client namespace.
 
-
 /// <summary>
 /// Dynamic combo input normalization for ComfyUI workflows.
 ///
@@ -72,8 +71,8 @@ public static class ComboHelpers
 
         var allNames = new HashSet<string>(StringComparer.Ordinal);
         foreach (var branch in options)
-            foreach (var child in branch.Inputs)
-                allNames.Add(child.Name);
+        foreach (var child in branch.Inputs)
+            allNames.Add(child.Name);
 
         foreach (var name in allNames)
             if (!activeNames.Contains(name))

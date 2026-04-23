@@ -49,14 +49,14 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         INodeRenderDelegate? @delegate,
         Action? startupLoad = null)
     {
-        _registry = registry;
+        _registry      = registry;
         _outputHistory = outputHistory;
-        _prefs = prefs;
-        _delegate = @delegate;
-        _windowset = windowset;
-        _notifier = notifier;
-        _startupLoad = startupLoad;
-        Session = new WorkspaceSession(this, registry, prefs, windowset);
+        _prefs         = prefs;
+        _delegate      = @delegate;
+        _windowset     = windowset;
+        _notifier      = notifier;
+        _startupLoad   = startupLoad;
+        Session        = new WorkspaceSession(this, registry, prefs, windowset);
     }
 
     /// <summary>
@@ -70,13 +70,13 @@ public sealed class AppWorkspace : IWorkflowWorkspace
     /// <summary>Attach the startup-load operator after media construction.</summary>
     public void BindStartupLoad(Action startupLoad) => _startupLoad = startupLoad;
 
-    public IReadOnlyList<WorkflowTab> Tabs => _tabs;
-    public string? ActiveId => _activeId.Length == 0 ? null : _activeId;
-    public bool Bootstrapped => _bootstrapped;
-    public WorkflowTab? Active => GetTab(_activeId);
+    public IReadOnlyList<WorkflowTab> Tabs         => _tabs;
+    public string?                    ActiveId     => _activeId.Length == 0 ? null : _activeId;
+    public bool                       Bootstrapped => _bootstrapped;
+    public WorkflowTab?               Active       => GetTab(_activeId);
 
-    IReadOnlyList<IWorkflowTab> IWorkflowWorkspace.Tabs => _tabs;
-    IWorkflowTab? IWorkflowWorkspace.Active => Active;
+    IReadOnlyList<IWorkflowTab> IWorkflowWorkspace.Tabs   => _tabs;
+    IWorkflowTab? IWorkflowWorkspace.              Active => Active;
     IWorkflowTab? IWorkflowWorkspace.FindById(string? workflowId) => GetTab(workflowId);
 
     IWorkflowTab IWorkflowWorkspace.GetOrCreate(string workflowId, string? label)
@@ -118,19 +118,31 @@ public sealed class AppWorkspace : IWorkflowWorkspace
     public WorkflowGraph? Workflow
     {
         get => Active?.Workflow;
-        set { var tab = Active; if (tab is not null) tab.Workflow = value; }
+        set
+        {
+            var tab                           = Active;
+            if (tab is not null) tab.Workflow = value;
+        }
     }
 
     public UndoStack? Undoable
     {
         get => Active?.Undoable;
-        set { var tab = Active; if (tab is not null) tab.Undoable = value; }
+        set
+        {
+            var tab                           = Active;
+            if (tab is not null) tab.Undoable = value;
+        }
     }
 
     public string? LastSavePath
     {
         get => Active?.SavePath;
-        set { var tab = Active; if (tab is not null) tab.SavePath = value; }
+        set
+        {
+            var tab                           = Active;
+            if (tab is not null) tab.SavePath = value;
+        }
     }
 
     public WorkflowTab? GetTab(string? wid)
@@ -179,20 +191,20 @@ public sealed class AppWorkspace : IWorkflowWorkspace
     {
         // TODO[integration]: WorkflowNameOrigin + infer_* helpers live in
         // oomfi.graph.workflow_naming; port pending.
-        var origin = nameOrigin ?? WorkflowNameOrigin.Default;
+        var origin            = nameOrigin ?? WorkflowNameOrigin.Default;
         var resolvedBirthName = string.IsNullOrEmpty(birthName) ? name : birthName;
-        var undoable = new UndoStack();
+        var undoable          = new UndoStack();
         // WorkflowTab uses plain {get; set;} properties, not positional ctor.
         // Object-initializer form matches the C# idiom for this DTO shape.
         var tab = new WorkflowTab
         {
-            ID = tabId ?? Guid.NewGuid().ToString("N")[..8],
-            Name = name,
-            BirthName = resolvedBirthName,
-            NameOrigin = origin,
-            Workflow = workflow,
-            Undoable = undoable,
-            SavePath = savePath,
+            ID            = tabId ?? Guid.NewGuid().ToString("N")[..8],
+            Name          = name,
+            BirthName     = resolvedBirthName,
+            NameOrigin    = origin,
+            Workflow      = workflow,
+            Undoable      = undoable,
+            SavePath      = savePath,
             EditorSession = editorSession,
         };
         _tabs.Add(tab);
@@ -219,10 +231,10 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         var nextName = (name ?? "").Trim();
         if (nextName.Length == 0) return false;
         var nextOrigin = origin ?? tab.NameOrigin;
-        var prevName = tab.Name;
+        var prevName   = tab.Name;
         var prevOrigin = tab.NameOrigin;
         if (prevName == nextName && prevOrigin == nextOrigin) return false;
-        tab.Name = nextName;
+        tab.Name       = nextName;
         tab.NameOrigin = nextOrigin;
         _outputHistory.SetWorkflowLabel(tab.ID, tab.Name);
         if (prevName != nextName)

@@ -12,9 +12,9 @@ namespace Oomfi;
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = true)]
 public sealed class MenuCommandAttribute(string path) : Attribute
 {
-    public string Path { get; } = path;
-    public string? Icon { get; init; }
-    public string? Shortcut { get; init; }
+    public string  Path        { get; } = path;
+    public string? Icon        { get; init; }
+    public string? Shortcut    { get; init; }
     public string? EnabledWhen { get; init; }
 
     /// <summary>

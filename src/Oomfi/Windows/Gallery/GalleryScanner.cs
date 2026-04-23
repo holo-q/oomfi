@@ -34,7 +34,7 @@ public sealed class GalleryScanner
     /// </summary>
     public List<GalleryEntry>? Drain()
     {
-        List<GalleryEntry>? latest = null;
+        List<GalleryEntry>? latest                    = null;
         while (_results.TryDequeue(out var r)) latest = r;
         return latest;
     }
@@ -59,8 +59,8 @@ public sealed class GalleryScanner
                     var fi = new FileInfo(p);
                     entries.Add(new GalleryEntry
                     {
-                        Path = p,
-                        Mtime = ((DateTimeOffset)fi.LastWriteTimeUtc).ToUnixTimeMilliseconds() / 1000.0,
+                        Path     = p,
+                        Mtime    = ((DateTimeOffset)fi.LastWriteTimeUtc).ToUnixTimeMilliseconds() / 1000.0,
                         Filename = fi.Name,
                     });
                 }

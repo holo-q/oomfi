@@ -42,7 +42,7 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
 
     public WorkflowOutputHistory(int maxOutputs = 100, Action<int>? releaseTexture = null)
     {
-        _maxOutputs = Math.Max(1, maxOutputs);
+        _maxOutputs     = Math.Max(1, maxOutputs);
         _releaseTexture = releaseTexture;
     }
 
@@ -145,7 +145,7 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
             prevStatus ?? "<none>",
             run.Status);
         _lastPromptStatusByPrompt[promptId] = run.Status;
-        _lastPromptNodeByPrompt[promptId] = run.ActiveNodeId;
+        _lastPromptNodeByPrompt[promptId]   = run.ActiveNodeId;
     }
 
     public WorkflowOutputState? GetWorkflowState(string? workflowId)
@@ -194,11 +194,11 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
         state.ActivePromptId = promptId;
         _runsByPrompt[promptId] = new PromptRun
         {
-            PromptId       = promptId,
-            WorkflowId     = workflowId,
-            Ordinal        = NextOrdinal(),
-            WorkflowLabel  = state.WorkflowLabel,
-            QueueNumber    = queueNumber,
+            PromptId      = promptId,
+            WorkflowId    = workflowId,
+            Ordinal       = NextOrdinal(),
+            WorkflowLabel = state.WorkflowLabel,
+            QueueNumber   = queueNumber,
         };
         _trace.TraceEvent("history.prompt.bind", $"prompt_id={promptId} wf={workflowId}");
         TracePromptRun(promptId, "bind_prompt");
@@ -208,9 +208,9 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
     {
         var run = RunForPrompt(promptId);
         if (run is null) return;
-        run.Status = "running";
-        run.ActiveNodeId = nodeId;
-        run.StartedAt ??= UnixNow();
+        run.Status       =   "running";
+        run.ActiveNodeId =   nodeId;
+        run.StartedAt    ??= UnixNow();
         TracePromptRun(promptId, "mark_prompt_started");
     }
 
@@ -226,9 +226,9 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
     {
         var run = RunForPrompt(promptId);
         if (run is null) return;
-        run.Status = status;
+        run.Status       = status;
         run.ErrorMessage = errorMessage;
-        run.FinishedAt = UnixNow();
+        run.FinishedAt   = UnixNow();
         run.ActiveNodeId = null;
         TracePromptRun(promptId, "mark_prompt_finished");
     }
@@ -313,9 +313,9 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
             Filename   = "preview.jpg",
             ImageBytes = imageBytes,
         };
-        state.LivePreview = entry;
+        state.LivePreview      = entry;
         _entriesById[entry.ID] = entry;
-        var run = RunForPrompt(entry.PromptId);
+        var run                                = RunForPrompt(entry.PromptId);
         if (run is not null) run.LastPreviewAt = entry.CreatedAt;
         _trace.TraceEvent("history.live_preview.set", workflowId);
         TraceDisplayChange(workflowId, "set_live_preview");
@@ -332,7 +332,7 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
         string? nodeId = null,
         byte[]? imageBytes = null)
     {
-        var state = EnsureWorkflow(workflowId);
+        var state            = EnsureWorkflow(workflowId);
         var resolvedPromptId = promptId ?? state.ActivePromptId;
         var entry = new OutputEntry
         {
@@ -372,7 +372,7 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
             if (state.SelectedOutputId == evicted.ID) state.SelectedOutputId = null;
             DropOutputEntry(evicted);
         }
-        state.SelectedOutputId = entry.ID;
+        state.SelectedOutputId  = entry.ID;
         _selectedGlobalOutputId = entry.ID;
         if (state.LivePreview is not null)
         {
@@ -393,7 +393,8 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
         if (!string.IsNullOrEmpty(state.SelectedOutputId))
         {
             foreach (var entry in state.Outputs)
-                if (entry.ID == state.SelectedOutputId) return entry;
+                if (entry.ID == state.SelectedOutputId)
+                    return entry;
         }
         return state.Outputs.Count > 0 ? state.Outputs[^1] : null;
     }
@@ -403,7 +404,7 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
         var state = GetWorkflowState(workflowId);
         if (state is null) return;
         var workflowKey = state.WorkflowId;
-        var prev = state.SelectedOutputId;
+        var prev        = state.SelectedOutputId;
         if (outputId is null)
         {
             if (prev is null) return;
@@ -415,7 +416,7 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
         if (state.Outputs.Any(e => e.ID == outputId))
         {
             if (prev == outputId) return;
-            state.SelectedOutputId = outputId;
+            state.SelectedOutputId  = outputId;
             _selectedGlobalOutputId = outputId;
             TraceSelectionChange(workflowKey, "select_output");
             TraceDisplayChange(workflowKey, "select_output");
@@ -440,7 +441,8 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
         {
             entries = new List<OutputEntry>();
             foreach (var id in _globalOutputIds)
-                if (_entriesById.TryGetValue(id, out var e)) entries.Add(e);
+                if (_entriesById.TryGetValue(id, out var e))
+                    entries.Add(e);
         }
         entries.Sort((a, b) => b.Ordinal.CompareTo(a.Ordinal));
         return entries;
@@ -451,7 +453,8 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
         if (string.IsNullOrEmpty(workflowId) || string.IsNullOrEmpty(nodeId)) return null;
         var entries = EntriesForWorkflow(workflowId);
         for (var i = entries.Count - 1; i >= 0; i--)
-            if (entries[i].NodeId == nodeId) return entries[i];
+            if (entries[i].NodeId == nodeId)
+                return entries[i];
         return null;
     }
 

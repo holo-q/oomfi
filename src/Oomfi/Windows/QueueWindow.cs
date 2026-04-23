@@ -6,20 +6,20 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.queue");
 
     private static readonly Vec4 colExecuting = new(0.2f, 0.8f, 0.2f, 1.0f);
-    private static readonly Vec4 colError = new(1.0f, 0.3f, 0.3f, 1.0f);
+    private static readonly Vec4 colError     = new(1.0f, 0.3f, 0.3f, 1.0f);
 
-    private AppNet? _server;
+    private          AppNet?               _server;
     private readonly WorkflowOutputHistory _outputHistory;
     private readonly Func<string?, string> _workflowLabel;
-    private QueueStatus? _pendingQueue;
-    private bool _pollInFlight;
-    private double _lastPollAt;
+    private          QueueStatus?          _pendingQueue;
+    private          bool                  _pollInFlight;
+    private          double                _lastPollAt;
 
     /// <summary>Optional callback when the user chooses to reveal a queued prompt's output.</summary>
     public Action<string>? OnRevealPrompt { get; set; }
 
-    public override string Title => "Queue";
-    public override string? Icon => null;
+    public override string  Title => "Queue";
+    public override string? Icon  => null;
 
     public QueueWindow(OomfiApp app, WorkflowOutputHistory outputHistory, Func<string?, string> workflowLabel)
         : base(app)
@@ -30,10 +30,10 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
 
     public void BindServer(AppNet server)
     {
-        _server = server;
+        _server       = server;
         _pendingQueue = null;
         _pollInFlight = false;
-        _lastPollAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
+        _lastPollAt   = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
         _trace.TraceEvent("queue.window.bound", $"address={server.Address}");
     }
 
@@ -132,9 +132,9 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         if (!string.IsNullOrEmpty(stats.ComfyuiVersion))
             ImGui.TextDisabled($"ComfyUI {stats.ComfyuiVersion}");
         if (stats.Devices.Count == 0) return;
-        var device = stats.Devices[0];
+        var device   = stats.Devices[0];
         var totalGib = device.VramTotal != 0 ? device.VramTotal / Math.Pow(1024, 3) : 0.0;
-        var usedGib = device.VramTotal != 0 ? device.VramUsed / Math.Pow(1024, 3) : 0.0;
+        var usedGib  = device.VramTotal != 0 ? device.VramUsed / Math.Pow(1024, 3) : 0.0;
         ImGui.Text($"{device.Name}: {usedGib:F1} / {totalGib:F1} GiB");
     }
 
@@ -200,9 +200,9 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         ImGui.PushID(item.PromptId);
         try
         {
-            var run = _outputHistory.RunForPrompt(item.PromptId);
+            var run           = _outputHistory.RunForPrompt(item.PromptId);
             var workflowLabel = "";
-            var statusText = running ? "running" : "queued";
+            var statusText    = running ? "running" : "queued";
             if (run is not null)
             {
                 workflowLabel = !string.IsNullOrEmpty(run.WorkflowLabel)
@@ -258,7 +258,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
         if (!force && now - _lastPollAt < 1.0) return;
         _pollInFlight = true;
-        _lastPollAt = now;
+        _lastPollAt   = now;
         server.RequestQueueSnapshot(AcceptPolledQueue);
     }
 

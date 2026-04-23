@@ -45,7 +45,7 @@ public sealed class ComfyClient : IAsyncDisposable
     private const uint BinPreviewImage    = 1;
     private const uint BinPreviewWithMeta = 4;
 
-    public string Address { get; }
+    public string Address  { get; }
     public string ClientId { get; } = Guid.NewGuid().ToString();
 
     private HttpClient?              _http;
@@ -60,8 +60,8 @@ public sealed class ComfyClient : IAsyncDisposable
     private ServerConnectionState    _state = ServerConnectionState.Disconnected;
 
     // Event dispatch tables. event_type -> list of callbacks(message).
-    private readonly Dictionary<string, List<Action<ComfyWsMessage>>> _eventCbs = new();
-    private readonly List<Action<ComfyWsMessage>> _eventCbsAll = new();
+    private readonly Dictionary<string, List<Action<ComfyWsMessage>>> _eventCbs    = new();
+    private readonly List<Action<ComfyWsMessage>>                     _eventCbsAll = new();
     // Binary preview callbacks.
     private readonly List<Action<byte[]>> _previewCbs = new();
 
@@ -75,7 +75,7 @@ public sealed class ComfyClient : IAsyncDisposable
     // ════════════════════════════════════════════════════════════════════════
 
     public string BaseUrl => $"http://{Address}";
-    public string WsUrl => $"ws://{Address}/ws?clientId={ClientId}";
+    public string WsUrl   => $"ws://{Address}/ws?clientId={ClientId}";
 
     /// <summary>
     /// True when the server is currently reachable.
@@ -105,11 +105,11 @@ public sealed class ComfyClient : IAsyncDisposable
 
         using (_trace.TraceSpan("comfy.connect"))
         {
-            _http = new HttpClient();
-            _cts = new CancellationTokenSource();
+            _http        = new HttpClient();
+            _cts         = new CancellationTokenSource();
             _wsShouldRun = true;
             SetState(ServerConnectionState.Connecting);
-            _wsTask = Task.Run(() => WsLoopAsync(_cts.Token));
+            _wsTask     = Task.Run(() => WsLoopAsync(_cts.Token));
             _statusTask = Task.Run(() => StatusLoopAsync(_cts.Token));
             _trace.TraceTransition("comfy.http", "disconnected", "connected");
         }
@@ -127,19 +127,27 @@ public sealed class ComfyClient : IAsyncDisposable
             if (_ws is { State: WebSocketState.Open })
             {
                 try { await _ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "bye", CancellationToken.None); }
-                catch { /* swallow */ }
+                catch
+                { /* swallow */
+                }
             }
             _ws?.Dispose();
             _ws = null;
 
             if (_wsTask is not null)
             {
-                try { await _wsTask; } catch { /* task cancelled / socket aborted */ }
+                try { await _wsTask; }
+                catch
+                { /* task cancelled / socket aborted */
+                }
                 _wsTask = null;
             }
             if (_statusTask is not null)
             {
-                try { await _statusTask; } catch { /* cancelled */ }
+                try { await _statusTask; }
+                catch
+                { /* cancelled */
+                }
                 _statusTask = null;
             }
 
@@ -207,12 +215,12 @@ public sealed class ComfyClient : IAsyncDisposable
     {
         var body = new Dictionary<string, object?>
         {
-            ["prompt"] = prompt,
+            ["prompt"]    = prompt,
             ["client_id"] = ClientId,
         };
         if (extraData is not null) body["extra_data"] = extraData;
-        if (front) body["front"] = true;
-        var node = await PostJsonNodeAsync("/prompt", body, ct);
+        if (front) body["front"]                      = true;
+        var node                                      = await PostJsonNodeAsync("/prompt", body, ct);
         return node is null ? null : ComfyQueueResponse.FromJson(node);
     }
 
@@ -255,7 +263,8 @@ public sealed class ComfyClient : IAsyncDisposable
     // ════════════════════════════════════════════════════════════════════════
 
     public async Task<ComfyObjectInfoResponse> GetObjectInfoAsync(
-        string? nodeType = null, CancellationToken ct = default)
+        string? nodeType = null,
+        CancellationToken ct = default)
     {
         var path = nodeType is null ? "/object_info" : $"/object_info/{nodeType}";
         return ComfyObjectInfoResponse.FromJson(await GetJsonNodeAsync(path, ct: ct));
@@ -266,11 +275,13 @@ public sealed class ComfyClient : IAsyncDisposable
     // ════════════════════════════════════════════════════════════════════════
 
     public async Task<ComfyHistoryResponse> GetHistoryAsync(
-        int? maxItems = null, string? promptId = null, CancellationToken ct = default)
+        int? maxItems = null,
+        string? promptId = null,
+        CancellationToken ct = default)
     {
         if (!string.IsNullOrEmpty(promptId))
             return ComfyHistoryResponse.FromJson(await GetJsonNodeAsync($"/history/{promptId}", ct: ct));
-        var p = new Dictionary<string, string>();
+        var p                                    = new Dictionary<string, string>();
         if (maxItems is not null) p["max_items"] = maxItems.Value.ToString();
         return ComfyHistoryResponse.FromJson(await GetJsonNodeAsync("/history", p, ct: ct));
     }
@@ -286,14 +297,16 @@ public sealed class ComfyClient : IAsyncDisposable
     // ════════════════════════════════════════════════════════════════════════
 
     public Task<byte[]?> GetImageAsync(
-        string filename, string subfolder = "", string folderType = "output",
+        string filename,
+        string subfolder = "",
+        string folderType = "output",
         CancellationToken ct = default)
     {
         var p = new Dictionary<string, string>
         {
-            ["filename"] = filename,
+            ["filename"]  = filename,
             ["subfolder"] = subfolder,
-            ["type"] = folderType,
+            ["type"]      = folderType,
         };
         return GetBytesAsync("/view", p, ct);
     }
@@ -303,14 +316,16 @@ public sealed class ComfyClient : IAsyncDisposable
     /// with {name, subfolder, type} or null on failure.
     /// </summary>
     public async Task<ComfyUploadImageResponse?> UploadImageAsync(
-        string filename, byte[] imageData,
-        string subfolder = "", bool overwrite = false,
+        string filename,
+        byte[] imageData,
+        string subfolder = "",
+        bool overwrite = false,
         CancellationToken ct = default)
     {
         if (!HasSession) return null;
 
-        using var form = new MultipartFormDataContent();
-        var imgContent = new ByteArrayContent(imageData);
+        using var form       = new MultipartFormDataContent();
+        var       imgContent = new ByteArrayContent(imageData);
         imgContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
         form.Add(imgContent, "image", filename);
         if (!string.IsNullOrEmpty(subfolder))
@@ -371,7 +386,7 @@ public sealed class ComfyClient : IAsyncDisposable
         => PostJsonNodeAsync("/free", new Dictionary<string, object?>
         {
             ["unload_models"] = unloadModels,
-            ["free_memory"] = freeMemory,
+            ["free_memory"]   = freeMemory,
         }, ct);
 
     // ════════════════════════════════════════════════════════════════════════
@@ -380,7 +395,7 @@ public sealed class ComfyClient : IAsyncDisposable
 
     private async Task WsLoopAsync(CancellationToken ct)
     {
-        var backoff = TimeSpan.FromMilliseconds(300);
+        var backoff    = TimeSpan.FromMilliseconds(300);
         var maxBackoff = TimeSpan.FromSeconds(5);
 
         while (_wsShouldRun && !ct.IsCancellationRequested)
@@ -398,8 +413,8 @@ public sealed class ComfyClient : IAsyncDisposable
                 await _ws.ConnectAsync(new Uri(WsUrl), ct);
 
                 _wsConnected = true;
-                opened = true;
-                backoff = TimeSpan.FromSeconds(1);  // reset on successful connection
+                opened       = true;
+                backoff      = TimeSpan.FromSeconds(1); // reset on successful connection
                 MarkServerAvailable(source: "ws");
                 _trace.TraceTransition("comfy.ws", "connecting", "connected");
 
@@ -486,12 +501,13 @@ public sealed class ComfyClient : IAsyncDisposable
     /// </summary>
     private static async IAsyncEnumerable<WsFrame> ReadWsFramesAsync(
         ClientWebSocket ws,
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+        [System.Runtime.CompilerServices.EnumeratorCancellation]
+        CancellationToken ct)
     {
         var buf = new byte[16 * 1024];
         while (ws.State == WebSocketState.Open && !ct.IsCancellationRequested)
         {
-            using var ms = new MemoryStream();
+            using var              ms = new MemoryStream();
             WebSocketReceiveResult res;
             do
             {
@@ -584,7 +600,8 @@ public sealed class ComfyClient : IAsyncDisposable
     private async Task<JsonNode?> GetJsonNodeAsync(
         string path,
         IReadOnlyDictionary<string, string>? queryParams = null,
-        bool trace = true, bool missingOk = false,
+        bool trace = true,
+        bool missingOk = false,
         CancellationToken ct = default)
     {
         if (!HasSession) return null;
@@ -592,7 +609,7 @@ public sealed class ComfyClient : IAsyncDisposable
         IDisposable? span = trace ? _trace.TraceSpan($"comfy.http.get {path}") : null;
         try
         {
-            var url = BuildUrl(path, queryParams);
+            var       url  = BuildUrl(path, queryParams);
             using var resp = await _http!.GetAsync(url, ct);
             if ((int)resp.StatusCode == 200)
             {
@@ -611,14 +628,16 @@ public sealed class ComfyClient : IAsyncDisposable
     }
 
     private async Task<byte[]?> GetBytesAsync(
-        string path, IReadOnlyDictionary<string, string>? queryParams = null, CancellationToken ct = default)
+        string path,
+        IReadOnlyDictionary<string, string>? queryParams = null,
+        CancellationToken ct = default)
     {
         if (!HasSession) return null;
 
         using var span = _trace.TraceSpan($"comfy.http.get_bytes {path}");
         try
         {
-            var url = BuildUrl(path, queryParams);
+            var       url  = BuildUrl(path, queryParams);
             using var resp = await _http!.GetAsync(url, ct);
             if ((int)resp.StatusCode == 200) return await resp.Content.ReadAsByteArrayAsync(ct);
             _trace.TraceErr($"comfy.http.get_bytes {path}", $"status={(int)resp.StatusCode}");
@@ -638,8 +657,8 @@ public sealed class ComfyClient : IAsyncDisposable
         using var span = _trace.TraceSpan($"comfy.http.post {path}");
         try
         {
-            var content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
-            using var resp = await _http!.PostAsync($"{BaseUrl}{path}", content, ct);
+            var       content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
+            using var resp    = await _http!.PostAsync($"{BaseUrl}{path}", content, ct);
             if ((int)resp.StatusCode == 200)
             {
                 var text = await resp.Content.ReadAsStringAsync(ct);
@@ -691,8 +710,8 @@ public sealed class ComfyClient : IAsyncDisposable
         _trace.TraceEvent(eventType, $"source={source}");
         Dispatch(new UnknownWsMessage(eventType, new JsonObject
         {
-            ["address"] = Address,
-            ["source"] = source,
+            ["address"]     = Address,
+            ["source"]      = source,
             ["reconnected"] = wasEverAvailable,
         }));
     }
@@ -710,8 +729,8 @@ public sealed class ComfyClient : IAsyncDisposable
             _trace.TraceWarn("server.disconnected", $"reason={reason} retrying={retrying}");
             Dispatch(new UnknownWsMessage("server.disconnected", new JsonObject
             {
-                ["address"] = Address,
-                ["reason"] = reason,
+                ["address"]  = Address,
+                ["reason"]   = reason,
                 ["retrying"] = retrying,
             }));
         }
@@ -720,7 +739,7 @@ public sealed class ComfyClient : IAsyncDisposable
             Dispatch(new UnknownWsMessage("server.reconnecting", new JsonObject
             {
                 ["address"] = Address,
-                ["reason"] = reason,
+                ["reason"]  = reason,
             }));
         }
     }

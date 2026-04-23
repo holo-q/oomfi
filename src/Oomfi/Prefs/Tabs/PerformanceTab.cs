@@ -12,8 +12,8 @@ namespace Oomfi;
 /// </summary>
 public sealed class PerformanceTab : IPrefTab
 {
-    public string TabId => "performance";
-    public string TabIcon => "gauge-high";
+    public string TabId    => "performance";
+    public string TabIcon  => "gauge-high";
     public string TabLabel => "Performance";
 
     private readonly PerformancePrefs _performance;
@@ -22,21 +22,22 @@ public sealed class PerformanceTab : IPrefTab
     public PerformanceTab(PerformancePrefs performance, StartupPrefs startup)
     {
         _performance = performance;
-        _startup = startup;
+        _startup     = startup;
     }
 
     // TODO[integration]: PrefTabGroup + PrefTabGroupKind already exist in
     // Vibekit.Platform.Preferences. The PrefGroups() shape below mirrors
     // Python's tuple-returning method.
-    public IReadOnlyList<PrefTabGroup> PrefGroups() => [
+    public IReadOnlyList<PrefTabGroup> PrefGroups() =>
+    [
         new PrefTabGroup(PrefTabGroupKind.Standard, Gui),
     ];
 
     public void Gui()
     {
-        var prefs = _performance;
+        var prefs    = _performance;
         var defaults = new PerformancePrefs();
-        var startup = _startup;
+        var startup  = _startup;
 
         // TODO[integration]: begin_table/setup_prefs_table/row_int/row_checkbox/
         // commit_pref_edit/section — all live in Vibekit.Platform.Preferences

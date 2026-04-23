@@ -19,7 +19,7 @@ public sealed record CanvasChromeRouting(TopToolbarMode TopToolbarMode, QueuePla
         var rawTopToolbarMode = ReadString(raw, "top_toolbar_mode");
         if (rawTopToolbarMode is null)
             rawTopToolbarMode = ReadString(raw, "tools_layout") ?? "floating";
-        var top = CoerceTopToolbarMode(rawTopToolbarMode);
+        var top   = CoerceTopToolbarMode(rawTopToolbarMode);
         var queue = CoerceQueuePlacement(ReadString(raw, "queue_placement") ?? "card");
         if (top == TopToolbarMode.Off && queue == QueuePlacement.Toolbar)
             queue = QueuePlacement.Card;
@@ -29,25 +29,25 @@ public sealed record CanvasChromeRouting(TopToolbarMode TopToolbarMode, QueuePla
     public static TopToolbarMode CoerceTopToolbarMode(string? raw) => raw switch
     {
         "above" or "inline" => TopToolbarMode.Inline,
-        "floating" => TopToolbarMode.Floating,
-        "off" => TopToolbarMode.Off,
-        _ => TopToolbarMode.Floating,
+        "floating"          => TopToolbarMode.Floating,
+        "off"               => TopToolbarMode.Off,
+        _                   => TopToolbarMode.Floating,
     };
 
     public static QueuePlacement CoerceQueuePlacement(string? raw) => raw switch
     {
         "toolbar" => QueuePlacement.Toolbar,
-        "card" => QueuePlacement.Card,
-        "off" => QueuePlacement.Off,
-        _ => QueuePlacement.Card,
+        "card"    => QueuePlacement.Card,
+        "off"     => QueuePlacement.Off,
+        _         => QueuePlacement.Card,
     };
 
     public static string LegacyToolsLayout(TopToolbarMode mode) => mode switch
     {
-        TopToolbarMode.Inline => "above",
+        TopToolbarMode.Inline   => "above",
         TopToolbarMode.Floating => "floating",
-        TopToolbarMode.Off => "off",
-        _ => "floating",
+        TopToolbarMode.Off      => "off",
+        _                       => "floating",
     };
 
     private static string? ReadString(JsonObject raw, string key)

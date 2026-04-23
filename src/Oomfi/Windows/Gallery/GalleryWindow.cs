@@ -17,11 +17,11 @@ public sealed class GalleryWindow : BaseWindow<OomfiApp>
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.gallery");
 
-    private readonly GalleryScanner _scanner = new();
-    private readonly ThumbnailLoader _loader = new();
-    private readonly List<GalleryEntry> _entries = new();
-    private int _selectedIndex = -1;
-    private string _currentDirectory = "";
+    private readonly GalleryScanner     _scanner          = new();
+    private readonly ThumbnailLoader    _loader           = new();
+    private readonly List<GalleryEntry> _entries          = new();
+    private          int                _selectedIndex    = -1;
+    private          string             _currentDirectory = "";
 
     /// <summary>Per-instance view state — thumbnail size, sort order, filename visibility.</summary>
     // `new` hides BaseWindow.Prefs (typed as WindowPrefs?) so we expose the
@@ -43,12 +43,10 @@ public sealed class GalleryWindow : BaseWindow<OomfiApp>
     /// </summary>
     public Action<string>? OnLoadWorkflow { get; set; }
 
-    public override string Title => "Gallery";
-    public override string? Icon => null;
+    public override string  Title => "Gallery";
+    public override string? Icon  => null;
 
-    public GalleryWindow(OomfiApp app) : base(app)
-    {
-    }
+    public GalleryWindow(OomfiApp app) : base(app) { }
 
     /// <summary>
     /// Resolve an integer drag payload back to its <see cref="GalleryEntry"/>.

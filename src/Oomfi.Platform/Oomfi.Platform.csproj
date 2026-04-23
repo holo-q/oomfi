@@ -22,16 +22,16 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Platform needs the full vibekit window+canvas+nodes+tracing stack. -->
-    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Core\Vibekit.Core.csproj" />
-    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Canvas\Vibekit.Canvas.csproj" />
-    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Nodes\Vibekit.Nodes.csproj" />
-    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Tracing\Vibekit.Tracing.csproj" />
-    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Platform\Vibekit.Platform.csproj" />
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Core\Vibekit.Core.csproj"/>
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Canvas\Vibekit.Canvas.csproj"/>
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Nodes\Vibekit.Nodes.csproj"/>
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Tracing\Vibekit.Tracing.csproj"/>
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Platform\Vibekit.Platform.csproj"/>
   </ItemGroup>
   <ItemGroup>
     <!-- Comfy HTTP+WS client needed Microsoft.Extensions.Logging.Abstractions.
          System.Net.Http.Json + WebSockets are in-box on the net10.0 TFM. -->
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
-    <PackageReference Include="SixLabors.ImageSharp" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions"/>
+    <PackageReference Include="SixLabors.ImageSharp"/>
   </ItemGroup>
 </Project>

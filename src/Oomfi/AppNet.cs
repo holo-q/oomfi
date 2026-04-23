@@ -28,8 +28,8 @@ public sealed class AppNet : IComfyMediaServer
     private          bool                  _bound;
     private          SystemStats?          _systemStats;
 
-    public ComfyClient Client { get; }
-    public WsListener Listener { get; }
+    public ComfyClient Client   { get; }
+    public WsListener  Listener { get; }
 
     /// <summary>
     /// Queue control actor — owns run mode, batch count, queue status, and
@@ -48,15 +48,15 @@ public sealed class AppNet : IComfyMediaServer
         WorkflowOutputHistory outputHistory,
         Notifier? notifier)
     {
-        _registry = registry;
-        _workspace = workspace;
-        _windowset = windowset;
-        _textures = textures;
-        _nodeImages = nodeImages;
+        _registry      = registry;
+        _workspace     = workspace;
+        _windowset     = windowset;
+        _textures      = textures;
+        _nodeImages    = nodeImages;
         _outputHistory = outputHistory;
-        _notifier = notifier;
-        Client = new ComfyClient(address);
-        Listener = new WsListener();
+        _notifier      = notifier;
+        Client         = new ComfyClient(address);
+        Listener       = new WsListener();
 
         // QueueController's workflowProvider delegate expects a
         // (WorkflowGraph, string?) tuple with NAMED tuple fields matching the
@@ -80,9 +80,9 @@ public sealed class AppNet : IComfyMediaServer
             onRefresh: RefreshPanels);
     }
 
-    public string Address => Client.Address;
-    public bool IsConnected => Client.IsConnected;
-    public QueueStatus QueueStatus => Queue.QueueStatus;
+    public string       Address     => Client.Address;
+    public bool         IsConnected => Client.IsConnected;
+    public QueueStatus  QueueStatus => Queue.QueueStatus;
     public SystemStats? SystemStats => _systemStats;
 
     public RunMode RunMode
@@ -290,7 +290,7 @@ public sealed class AppNet : IComfyMediaServer
     private void OnNodeComplete(ListenerEventArgs e)
     {
         var promptId = e.promptId ?? "";
-        var nodeId = e.nodeId ?? "";
+        var nodeId   = e.nodeId ?? "";
         if (e.images is null) return;
         foreach (var imgRef in e.images)
             _ = Task.Run(() => FetchResultImageAsync(promptId, nodeId, imgRef));
@@ -388,7 +388,7 @@ public sealed class AppNet : IComfyMediaServer
                 return;
             }
             var uploadName = Path.GetFileName(sourcePath);
-            var response = await Client.UploadImageAsync(uploadName, data, ct: ct);
+            var response   = await Client.UploadImageAsync(uploadName, data, ct: ct);
             if (response is null)
             {
                 log.TraceEvent("workflow.media.upload_failed",
@@ -396,9 +396,9 @@ public sealed class AppNet : IComfyMediaServer
                 _notifier?.Push($"Image upload failed: {uploadName}", 4.0);
                 return;
             }
-            var imagePath = response.Name.Length > 0 ? response.Name : uploadName;
-            var subfolder = response.Subfolder;
-            var folderType = response.Type.Length > 0 ? response.Type : "input";
+            var imagePath                       = response.Name.Length > 0 ? response.Name : uploadName;
+            var subfolder                       = response.Subfolder;
+            var folderType                      = response.Type.Length > 0 ? response.Type : "input";
             if (subfolder.Length > 0) imagePath = $"{subfolder}/{imagePath}";
             log.TraceEvent("workflow.media.uploaded",
                 $"workflow={workflowId} node={nodeId} pin={pinName} path={imagePath} folder={folderType}");
@@ -415,6 +415,7 @@ public sealed class AppNet : IComfyMediaServer
 
     public void Interrupt() => Queue.Interrupt();
     public void ClearQueue() => Queue.ClearQueue();
+
     public void DeleteQueueItems(IReadOnlyList<string> promptIds) =>
         Queue.DeleteQueueItems(promptIds);
 

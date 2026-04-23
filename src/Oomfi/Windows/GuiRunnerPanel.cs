@@ -32,7 +32,7 @@ public static class GuiRunnerPanel
     private const float InlineBarHeight = 3.0f;
 
     // Muted text alpha for chips. Theme-derived so light/dark both stay readable.
-    private const float ChipTextAlpha = 0.72f;
+    private const float ChipTextAlpha       = 0.72f;
     private const float ChipTextActiveAlpha = 0.95f;
 
     // Width of the small chevron half of the split button.
@@ -41,12 +41,12 @@ public static class GuiRunnerPanel
     // Visual width of the batch count spinner's numeric field.
     private const float BatchInputWidth = 40.0f;
 
-    private const string IconPlay = "\uf04b";
+    private const string IconPlay        = "\uf04b";
     private const string IconForwardStep = "\uf051";
     private const string IconForwardFast = "\uf050";
-    private const string IconStop = "\uf04d";
-    private const string IconXmark = "\uf00d";
-    private const string IconCaretDown = "\uf0d7";
+    private const string IconStop        = "\uf04d";
+    private const string IconXmark       = "\uf00d";
+    private const string IconCaretDown   = "\uf0d7";
 
     /// <summary>Emit the runner control row + inline progress bars.</summary>
     public static void Gui(AppNet server, ServerExecutionView view, bool compact = false, bool showProgress = true)
@@ -89,7 +89,7 @@ public static class GuiRunnerPanel
     {
         var mode = view.RunMode;
         var (icon, label) = RunButtonFace(mode);
-        var canQueue = view.Connected && server.WorkspaceHasWorkflow();
+        var canQueue     = view.Connected && server.WorkspaceHasWorkflow();
         var primaryLabel = compact ? icon : $"{icon}  {label}";
 
         ImGui.BeginDisabled(!canQueue && mode != RunMode.InstantRunning);
@@ -121,7 +121,7 @@ public static class GuiRunnerPanel
 
     private static void GuiModePopup(AppNet server, ServerExecutionView view)
     {
-        var current = view.RunMode;
+        var current    = view.RunMode;
         var normalized = current == RunMode.InstantRunning ? RunMode.InstantIdle : current;
 
         GuiModeMenuItem(server, normalized, RunMode.Manual, IconPlay, "Run");
@@ -164,10 +164,10 @@ public static class GuiRunnerPanel
     {
         return mode switch
         {
-            RunMode.Manual => (IconPlay, "Run"),
-            RunMode.OnChange => (IconForwardStep, "Run (On Change)"),
+            RunMode.Manual      => (IconPlay, "Run"),
+            RunMode.OnChange    => (IconForwardStep, "Run (On Change)"),
             RunMode.InstantIdle => (IconForwardFast, "Run (Instant)"),
-            _ => (IconStop, "Stop"),
+            _                   => (IconStop, "Stop"),
         };
     }
 
@@ -232,15 +232,15 @@ public static class GuiRunnerPanel
         var count = view.ActiveCount;
         if (count <= 0) return;
 
-        var text = ImGui.GetStyle().Colors[(int)ImGuiCol.Text];
+        var text        = ImGui.GetStyle().Colors[(int)ImGuiCol.Text];
         var alphaFactor = count > 0 ? ChipTextActiveAlpha : ChipTextAlpha;
-        var label = compact ? count.ToString() : $"{count} active";
+        var label       = compact ? count.ToString() : $"{count} active";
         ImGui.TextColored(new Vec4(text.X, text.Y, text.Z, text.W * alphaFactor), label);
     }
 
     private static void GuiProgressBars(ServerExecutionView view)
     {
-        var total = TotalProgress(view);
+        var total   = TotalProgress(view);
         var current = view.Executing ? (float)view.Progress : 0.0f;
 
         ImGui.ProgressBar(total, new Vec2(-1.0f, InlineBarHeight), "");
@@ -251,7 +251,7 @@ public static class GuiRunnerPanel
     {
         if (!view.Executing) return 0.0f;
         var visited = Math.Max(1, view.ExecutedCount + view.CachedCount + (view.NodeId is not null ? 1 : 0));
-        var done = view.ExecutedCount + view.CachedCount + view.Progress;
+        var done    = view.ExecutedCount + view.CachedCount + view.Progress;
         return Math.Max(0.0f, Math.Min(1.0f, (float)(done / visited)));
     }
 

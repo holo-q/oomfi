@@ -13,9 +13,9 @@ public sealed record ComfyHistoryResponse(
 
     public static ComfyHistoryResponse FromJson(JsonNode? node)
     {
-        var obj = ComfyJson.AsObject(node);
+        var obj     = ComfyJson.AsObject(node);
         var entries = new Dictionary<string, HistoryEntry>(StringComparer.Ordinal);
-        var extra = new JsonObject();
+        var extra   = new JsonObject();
         foreach (var (promptId, value) in obj)
         {
             if (value is JsonObject entryObj && entryObj.ContainsKey("status"))

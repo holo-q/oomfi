@@ -7,17 +7,17 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class HistorySurfaceContext
 {
-    public IOutputHistorySurface OutputHistory { get; }
-    public IWorkflowWorkspace Workspace { get; }
-    public Func<string?> ActiveWorkflowId { get; }
+    public IOutputHistorySurface OutputHistory    { get; }
+    public IWorkflowWorkspace    Workspace        { get; }
+    public Func<string?>         ActiveWorkflowId { get; }
 
     public HistorySurfaceContext(
         IOutputHistorySurface outputHistory,
         IWorkflowWorkspace workspace,
         Func<string?> activeWorkflowId)
     {
-        OutputHistory = outputHistory ?? throw new ArgumentNullException(nameof(outputHistory));
-        Workspace = workspace ?? throw new ArgumentNullException(nameof(workspace));
+        OutputHistory    = outputHistory ?? throw new ArgumentNullException(nameof(outputHistory));
+        Workspace        = workspace ?? throw new ArgumentNullException(nameof(workspace));
         ActiveWorkflowId = activeWorkflowId ?? throw new ArgumentNullException(nameof(activeWorkflowId));
     }
 }
@@ -34,11 +34,11 @@ public sealed class HistorySurfaceContext
 /// </summary>
 public static class HistorySurface
 {
-    private static readonly TraceLogger trace = TraceLogger.Get("oomfi.history.surface");
-    private static readonly Dictionary<string, string> lastScopeBySurface = new();
+    private static readonly TraceLogger                trace                     = TraceLogger.Get("oomfi.history.surface");
+    private static readonly Dictionary<string, string> lastScopeBySurface        = new();
     private static readonly Dictionary<string, string> lastPresentationBySurface = new();
 
-    public static readonly IReadOnlyList<string> Scopes = ["global", "workflow"];
+    public static readonly IReadOnlyList<string> Scopes        = ["global", "workflow"];
     public static readonly IReadOnlyList<string> Presentations = ["table", "strip"];
     public static readonly IReadOnlyList<(string Name, string Label)> Actions =
     [
@@ -133,7 +133,7 @@ public static class HistorySurface
         string primaryAction,
         string shiftAction)
     {
-        var selected = GetSelectedHistoryEntry(ctx, scope, entries);
+        var selected   = GetSelectedHistoryEntry(ctx, scope, entries);
         var selectedId = selected?.ID;
 
         ImGui.BeginChild($"{surfaceId}_strip", new Vec2(0, 0));
@@ -142,7 +142,7 @@ public static class HistorySurface
             var entry = entries[i];
             if (entry.TextureId == 0 || entry.Height <= 0) continue;
             if (i > 0) ImGui.SameLine();
-            var thumbW = STRIP_THUMB_H * (entry.Width / Math.Max(1.0f, entry.Height));
+            var thumbW     = STRIP_THUMB_H * (entry.Width / Math.Max(1.0f, entry.Height));
             var isSelected = selectedId == entry.ID;
             if (isSelected) ImGui.PushStyleColor(ImGuiCol.Button, new Vec4(1.0f, 1.0f, 1.0f, 0.18f));
             if (ImGui.ImageButton(
@@ -181,15 +181,15 @@ public static class HistorySurface
         ImGui.TableSetupColumn("When", ImGuiTableColumnFlags.WidthFixed, 88.0f);
         ImGui.TableHeadersRow();
 
-        var selected = GetSelectedHistoryEntry(ctx, scope, entries);
+        var selected   = GetSelectedHistoryEntry(ctx, scope, entries);
         var selectedId = selected?.ID;
 
         for (var i = 0; i < entries.Count; i++)
         {
-            var entry = entries[i];
-            var entryId = entry.ID;
-            var workflowId = entry.WorkflowId;
-            var promptId = entry.PromptId;
+            var entry         = entries[i];
+            var entryId       = entry.ID;
+            var workflowId    = entry.WorkflowId;
+            var promptId      = entry.PromptId;
             var workflowLabel = WorkspaceLabel(ctx, workflowId);
             var promptLabel = string.IsNullOrEmpty(promptId)
                 ? "-"
@@ -214,7 +214,7 @@ public static class HistorySurface
             GuiEntryContext(ctx, surfaceId, entry);
 
             ImGui.TableNextColumn();
-            var rowLabel = entry.Filename;
+            var rowLabel                                 = entry.Filename;
             if (string.IsNullOrEmpty(rowLabel)) rowLabel = $"{entry.Width}x{entry.Height}";
             if (ImGui.Selectable(rowLabel, selectedId == entryId, ImGuiSelectableFlags.SpanAllColumns))
                 DispatchEntryAction(ctx, entry, primaryAction, shiftAction, surfaceId, "primary_click");
@@ -296,7 +296,7 @@ public static class HistorySurface
         string source)
     {
         var shifted = ImGui.GetIO().KeyShift;
-        var action = shifted ? shiftAction : primaryAction;
+        var action  = shifted ? shiftAction : primaryAction;
         TraceEntryAction(surfaceId, source, action, entry, shifted);
         if (action == "select_output")
             ctx.Workspace.SelectOutputEntry(entry, true);
@@ -331,17 +331,17 @@ public static class HistorySurface
         var selected = ctx.OutputHistory.Selected;
         if (scope != "workflow") return selected;
         return entries.FirstOrDefault(entry => selected is not null && entry.ID == selected.ID)
-            ?? entries.FirstOrDefault();
+               ?? entries.FirstOrDefault();
     }
 
     private static string FormatEntryTooltip(HistorySurfaceContext ctx, OutputEntry entry)
     {
         var workflowLabel = WorkspaceLabel(ctx, entry.WorkflowId);
-        var promptId = entry.PromptId;
+        var promptId      = entry.PromptId;
         var promptLabel = string.IsNullOrEmpty(promptId)
             ? "-"
             : promptId[..Math.Min(12, promptId.Length)];
-        var filename = entry.Filename;
+        var filename                                 = entry.Filename;
         if (string.IsNullOrEmpty(filename)) filename = "output";
         return $"{filename}\n{workflowLabel}\nPrompt {promptLabel}";
     }
@@ -367,7 +367,8 @@ public static class HistorySurface
     private static int IndexOf(IReadOnlyList<string> values, string value)
     {
         for (var i = 0; i < values.Count; i++)
-            if (values[i] == value) return i;
+            if (values[i] == value)
+                return i;
         return 0;
     }
 }

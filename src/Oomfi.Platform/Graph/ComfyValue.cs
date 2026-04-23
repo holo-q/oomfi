@@ -20,10 +20,15 @@ public abstract record ComfyValue
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.comfy.value");
 
     public sealed record Null : ComfyValue;
+
     public sealed record Bool(bool Value) : ComfyValue;
+
     public sealed record Number(double Value, bool Integral) : ComfyValue;
+
     public sealed record Text(string Value) : ComfyValue;
+
     public sealed record Array(IReadOnlyList<ComfyValue> Items) : ComfyValue;
+
     public sealed record Object(IReadOnlyDictionary<string, ComfyValue> Properties) : ComfyValue;
 
     /// <summary>Workflow link reference: [source_node_id, output_index].</summary>
@@ -33,8 +38,8 @@ public abstract record ComfyValue
     {
         if (node is null) return new Null();
 
-        using var doc = JsonDocument.Parse(node.ToJsonString());
-        var value = FromElement(doc.RootElement);
+        using var doc   = JsonDocument.Parse(node.ToJsonString());
+        var       value = FromElement(doc.RootElement);
         _trace.TraceBoundary("comfy.value.load", $"kind={value.GetType().Name}");
         return value;
     }
@@ -48,19 +53,19 @@ public abstract record ComfyValue
 
     internal static ComfyValue FromElement(JsonElement el) => el.ValueKind switch
     {
-        JsonValueKind.Null => new Null(),
-        JsonValueKind.True => new Bool(true),
-        JsonValueKind.False => new Bool(false),
+        JsonValueKind.Null   => new Null(),
+        JsonValueKind.True   => new Bool(true),
+        JsonValueKind.False  => new Bool(false),
         JsonValueKind.Number => ReadNumber(el),
         JsonValueKind.String => new Text(el.GetString() ?? string.Empty),
-        JsonValueKind.Array => ReadArray(el),
+        JsonValueKind.Array  => ReadArray(el),
         JsonValueKind.Object => ReadObject(el),
-        _ => new Null(),
+        _                    => new Null(),
     };
 
     private static Number ReadNumber(JsonElement el)
     {
-        var raw = el.GetRawText();
+        var raw      = el.GetRawText();
         var integral = raw.IndexOfAny(['.', 'e', 'E']) < 0;
         return new Number(el.GetDouble(), integral);
     }
@@ -96,16 +101,16 @@ public abstract record ComfyValue
 
     private JsonNode? ToJsonNode() => this switch
     {
-        Null => null,
+        Null   => null,
         Bool b => JsonValue.Create(b.Value),
         Number n when n.Integral && n.Value >= long.MinValue && n.Value <= long.MaxValue =>
             JsonValue.Create(Convert.ToInt64(n.Value, CultureInfo.InvariantCulture)),
         Number n => JsonValue.Create(n.Value),
-        Text t => JsonValue.Create(t.Value),
-        Link l => new JsonArray(JsonValue.Create(l.SourceNodeId), JsonValue.Create(l.OutputIndex)),
-        Array a => ToJsonArray(a.Items),
+        Text t   => JsonValue.Create(t.Value),
+        Link l   => new JsonArray(JsonValue.Create(l.SourceNodeId), JsonValue.Create(l.OutputIndex)),
+        Array a  => ToJsonArray(a.Items),
         Object o => ToJsonObject(o.Properties),
-        _ => null,
+        _        => null,
     };
 
     private static JsonArray ToJsonArray(IReadOnlyList<ComfyValue> items)

@@ -57,7 +57,7 @@ public static class ComfyDynamicComboRender
         float rowGap = 1.0f,
         float zoom = 1.0f)
     {
-        var style = ImGui.GetStyle();
+        var style      = ImGui.GetStyle();
         var baseFontPx = MathF.Max(1.0f, ImGui.GetFontSize());
         zoom = MathF.Max(1e-6f, zoom);
         var itemGap = MathF.Max(0.0f, style.ItemSpacing.Y);
@@ -67,11 +67,11 @@ public static class ComfyDynamicComboRender
         // Match Python's bucketed overlay-height law: the overlay font snaps
         // to integer pixels, so body reservation must use that same snapped
         // content height before converting back into world units.
-        var fontPx = MathF.Max(1.0f, MathF.Round(baseFontPx * zoom));
-        var frameHPx = fontPx + style.FramePadding.Y * 2.0f * zoom;
+        var fontPx    = MathF.Max(1.0f, MathF.Round(baseFontPx * zoom));
+        var frameHPx  = fontPx + style.FramePadding.Y * 2.0f * zoom;
         var itemGapPx = itemGap * zoom;
-        var rowGapPx = rowGap * zoom;
-        var parentPx = frameHPx + itemGapPx;
+        var rowGapPx  = rowGap * zoom;
+        var parentPx  = frameHPx + itemGapPx;
         var childRowPx = childCount > 0
             ? rowGapPx + itemGapPx + frameHPx + itemGapPx
             : 0.0f;
@@ -106,11 +106,11 @@ public static class ComfyDynamicComboRender
     {
         if (widget is null) return (12.0f, 80.0f, 5.0f, 1.0f);
 
-        var style = widget.Style;
-        var rowGap = MathF.Max(0.0f, style.widget.rowGap);
+        var style     = widget.Style;
+        var rowGap    = MathF.Max(0.0f, style.widget.rowGap);
         var pinRadius = MathF.Max(1.0f, style.pin.radius);
-        var pinColW = MathF.Max(style.widget.pinColumnWidth, pinRadius * 2.0f + 2.0f);
-        var labelW = style.widget.labelMinWidth;
+        var pinColW   = MathF.Max(style.widget.pinColumnWidth, pinRadius * 2.0f + 2.0f);
+        var labelW    = style.widget.labelMinWidth;
         var inlineGap = MathF.Max(0.0f, style.widget.inlineGap);
 
         var node = widget.Model.GetNode(nodeId);
@@ -142,20 +142,20 @@ public static class ComfyDynamicComboRender
     {
         if (widget is null || layout.ChildCount <= 0) return;
         var (pinColW, labelW, inlineGap, rowGap) = GetDynamicComboLaneMetrics(node.id, widget);
-        var (optionKey, childInputs) = ResolvedDynamicComboBranch(pin, value);
+        var (optionKey, childInputs)             = ResolvedDynamicComboBranch(pin, value);
         if (childInputs.Count == 0) return;
 
-        var labelX = controlMin.X - labelW - inlineGap;
-        var rowH = layout.RowHeightWorld;
+        var labelX    = controlMin.X - labelW - inlineGap;
+        var rowH      = layout.RowHeightWorld;
         var textLineH = ImGui.GetTextLineHeight();
-        var textYPad = MathF.Max(0.0f, (rowH - textLineH) * 0.5f);
-        var textCol = ImGui.GetColorU32(ImGuiCol.TextDisabled);
-        var drawList = ImGui.GetWindowDrawList();
+        var textYPad  = MathF.Max(0.0f, (rowH - textLineH) * 0.5f);
+        var textCol   = ImGui.GetColorU32(ImGuiCol.TextDisabled);
+        var drawList  = ImGui.GetWindowDrawList();
 
         for (var i = 0; i < childInputs.Count; i++)
         {
             var child = childInputs[i];
-            var rowY = layout.ChildWorldY(controlMin.Y, i);
+            var rowY  = layout.ChildWorldY(controlMin.Y, i);
             drawList.AddText(new Vec2(labelX, rowY + textYPad), textCol, child.Name);
             if (!string.IsNullOrEmpty(child.Tooltip) &&
                 ImGui.IsMouseHoveringRect(
@@ -182,8 +182,8 @@ public static class ComfyDynamicComboRender
         var options = DynamicComboOptions(parent);
         if (options.Count == 0) return false;
 
-        var currentValue = ComfyParamSurface.ParamValue(ctx.Parameters, parent.Name) ?? ComfyParamSurfaceHelpers.ToComfyValue(parent.Default);
-        var preview = ResolveDynamicComboOption(parent, currentValue)?.Key;
+        var currentValue                           = ComfyParamSurface.ParamValue(ctx.Parameters, parent.Name) ?? ComfyParamSurfaceHelpers.ToComfyValue(parent.Default);
+        var preview                                = ResolveDynamicComboOption(parent, currentValue)?.Key;
         if (string.IsNullOrEmpty(preview)) preview = options[0].Key;
 
         var changed = false;
@@ -193,12 +193,12 @@ public static class ComfyDynamicComboRender
             {
                 for (var i = 0; i < options.Count; i++)
                 {
-                    var option = options[i];
+                    var option   = options[i];
                     var selected = option.Key == preview;
                     if (ImGui.Selectable(option.Key, selected))
                     {
                         currentValue = new ComfyValue.Text(option.Key);
-                        changed = true;
+                        changed      = true;
                     }
                     if (selected) ImGui.SetItemDefaultFocus();
                 }
@@ -249,11 +249,11 @@ public static class ComfyDynamicComboRender
         Action<string, NodeValue>? setParam)
     {
         var value = ComfyParamSurface.ParamValue(ctx.Parameters, pin.Name) ?? ComfyParamSurfaceHelpers.ToComfyValue(pin.Default);
-        var wid = $"##dyncombo_{ctx.NodeId}_{pin.Name}";
+        var wid   = $"##dyncombo_{ctx.NodeId}_{pin.Name}";
 
         if (pin.Options is { Count: > 0 })
         {
-            var preview = ComfyParamSurfaceHelpers.DisplayString(value);
+            var preview                      = ComfyParamSurfaceHelpers.DisplayString(value);
             if (preview.Length == 0) preview = pin.Options[0];
             if (ImGui.BeginCombo(wid, preview))
             {
@@ -261,7 +261,7 @@ public static class ComfyDynamicComboRender
                 {
                     for (var i = 0; i < pin.Options.Count; i++)
                     {
-                        var item = pin.Options[i];
+                        var item     = pin.Options[i];
                         var selected = item == preview;
                         if (ImGui.Selectable(item, selected))
                             CommitParam(ctx, pin.Name, new ComfyValue.Text(item), setParam);
@@ -280,7 +280,7 @@ public static class ComfyDynamicComboRender
         {
             case "FLOAT":
             {
-                var f = ComfyWidgets.CoerceFloat(value);
+                var f   = ComfyWidgets.CoerceFloat(value);
                 var min = pin.MinValue ?? 0.0f;
                 var max = pin.MaxValue ?? 0.0f;
                 if (ImGui.DragFloat(wid, ref f, 0.05f, min, max))
@@ -289,7 +289,7 @@ public static class ComfyDynamicComboRender
             }
             case "INT":
             {
-                var f = (float)ComfyWidgets.CoerceInt(value);
+                var f   = (float)ComfyWidgets.CoerceInt(value);
                 var min = pin.MinValue ?? 0.0f;
                 var max = pin.MaxValue ?? 0.0f;
                 if (ImGui.DragFloat(wid, ref f, 1.0f, min, max, "%.0f"))
@@ -346,5 +346,4 @@ public static class ComfyDynamicComboRender
 
     private static DynamicComboOption? ResolveDynamicComboOption(PinDef pin, ComfyValue? value)
         => ComfyWidgets.ResolveDynamicComboOption(pin, value);
-
 }

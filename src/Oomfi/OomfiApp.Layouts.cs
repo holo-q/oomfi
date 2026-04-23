@@ -36,16 +36,16 @@ public partial class OomfiApp
     /// </summary>
     private static readonly Dictionary<Type, string> _layoutWindowNames = new()
     {
-        [typeof(BenchWindow)] = "Bench",
-        [typeof(ConsoleWindow)] = "Console",
-        [typeof(DrawerWindow)] = "Drawer",
-        [typeof(GalleryWindow)] = "Gallery",
-        [typeof(HistoryWindow)] = "History",
-        [typeof(NodesWindow)] = NodesWindowName,
+        [typeof(BenchWindow)]       = "Bench",
+        [typeof(ConsoleWindow)]     = "Console",
+        [typeof(DrawerWindow)]      = "Drawer",
+        [typeof(GalleryWindow)]     = "Gallery",
+        [typeof(HistoryWindow)]     = "History",
+        [typeof(NodesWindow)]       = NodesWindowName,
         [typeof(PreferencesWindow)] = "Preferences",
-        [typeof(PreviewWindow)] = "Preview",
-        [typeof(PropertiesWindow)] = "Properties",
-        [typeof(QueueWindow)] = "Queue",
+        [typeof(PreviewWindow)]     = "Preview",
+        [typeof(PropertiesWindow)]  = "Properties",
+        [typeof(QueueWindow)]       = "Queue",
     };
 
     private static string GetLayoutWindowName(object @ref)
@@ -108,12 +108,12 @@ public partial class OomfiApp
         bool loadEmbeddedWorkflowOnClick,
         string historyScope = "active_workflow") => new()
     {
-        ["mode"] = mode,
-        ["presentation"] = presentation,
-        ["primary_action"] = primaryAction,
-        ["shift_action"] = shiftAction,
+        ["mode"]                            = mode,
+        ["presentation"]                    = presentation,
+        ["primary_action"]                  = primaryAction,
+        ["shift_action"]                    = shiftAction,
         ["load_embedded_workflow_on_click"] = loadEmbeddedWorkflowOnClick,
-        ["history_scope"] = historyScope,
+        ["history_scope"]                   = historyScope,
     };
 
     /// <summary>
@@ -140,10 +140,10 @@ public partial class OomfiApp
         string primaryAction = "select_output",
         string shiftAction = "show_on_bench") => new()
     {
-        ["scope"] = scope,
-        ["presentation"] = presentation,
+        ["scope"]          = scope,
+        ["presentation"]   = presentation,
         ["primary_action"] = primaryAction,
-        ["shift_action"] = shiftAction,
+        ["shift_action"]   = shiftAction,
     };
 
     // ════════════════════════════════════════════════════════════════════
@@ -167,9 +167,9 @@ public partial class OomfiApp
         [
             new LayoutPanelBlueprint
             {
-                PanelId = "inspect",
+                PanelId   = "inspect",
                 Direction = DockSide.Right,
-                Ratio = 0.33f,
+                Ratio     = 0.33f,
                 Windows = WindowsByType(
                     typeof(PropertiesWindow),
                     typeof(PreviewWindow),
@@ -210,32 +210,32 @@ public partial class OomfiApp
         Root = new LayoutSplitBlueprint
         {
             Direction = DockSide.Left,
-            Ratio = 0.24f,
-            SplitId = "bench_shell",
+            Ratio     = 0.24f,
+            SplitId   = "bench_shell",
             AtDir = new LayoutPanelBlueprint
             {
-                PanelId = "drawer",
+                PanelId   = "drawer",
                 Direction = DockSide.Left,
-                Ratio = 0.24f,
-                Windows = WindowsByType(typeof(DrawerWindow)),
+                Ratio     = 0.24f,
+                Windows   = WindowsByType(typeof(DrawerWindow)),
             },
             Opposite = new LayoutSplitBlueprint
             {
                 Direction = DockSide.Down,
-                Ratio = 0.24f,
-                SplitId = "bench_main",
+                Ratio     = 0.24f,
+                SplitId   = "bench_main",
                 AtDir = new LayoutPanelBlueprint
                 {
-                    PanelId = "history",
+                    PanelId   = "history",
                     Direction = DockSide.Down,
-                    Ratio = 0.24f,
-                    Windows = WindowsByType(typeof(HistoryWindow), typeof(GalleryWindow)),
+                    Ratio     = 0.24f,
+                    Windows   = WindowsByType(typeof(HistoryWindow), typeof(GalleryWindow)),
                 },
                 Opposite = new LayoutPanelBlueprint
                 {
-                    PanelId = "bench",
+                    PanelId   = "bench",
                     Direction = DockSide.Main,
-                    Windows = WindowsByType(typeof(BenchWindow)),
+                    Windows   = WindowsByType(typeof(BenchWindow)),
                 },
             },
         },
@@ -292,7 +292,7 @@ public partial class OomfiApp
         ActiveLayoutPrefs activeSection)
     {
         var seededLayouts = new List<string>();
-        var activeBefore = activeSection.Value;
+        var activeBefore  = activeSection.Value;
 
         var presetsByName = presetsSection.Items
             .ToDictionary(p => p.Name, p => p);

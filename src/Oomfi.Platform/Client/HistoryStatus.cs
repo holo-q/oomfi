@@ -8,14 +8,14 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class HistoryStatus
 {
-    public string StatusStr { get; set; } = "";
-    public bool Completed { get; set; }
-    public JsonArray Messages { get; set; } = new();
+    public string    StatusStr { get; set; } = "";
+    public bool      Completed { get; set; }
+    public JsonArray Messages  { get; set; } = new();
 
     public static HistoryStatus FromJson(JsonObject obj) => new()
     {
         StatusStr = ComfyJson.String(obj, "status_str"),
         Completed = ComfyJson.Bool(obj, "completed"),
-        Messages = ComfyJson.CloneArray(obj["messages"]),
+        Messages  = ComfyJson.CloneArray(obj["messages"]),
     };
 }

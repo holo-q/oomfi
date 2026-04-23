@@ -14,7 +14,7 @@ public partial class OomfiApp
     // Frame-trace thresholds — port of _FRAME_APP_TRACE_THRESHOLDS.
     private static readonly Dictionary<string, double> _frameAppTraceThresholds = new()
     {
-        ["render.frame.app"] = 4.0,
+        ["render.frame.app"]         = 4.0,
         ["render.frame.app.dialogs"] = 2.0,
     };
 
@@ -52,14 +52,14 @@ public partial class OomfiApp
         if (_serverAddress is not null)
             _store.Prefs.Get<ServerConfig>().Address = _serverAddress;
 
-        _notifier = new Notifier();
-        _hotReloader = Dev;
+        _notifier       = new Notifier();
+        _hotReloader    = Dev;
         _devtoolsBridge = Dev?.DevtoolsBridge;
-        _screenshot = Dev?.Screenshot;
-        _devUiEnabled = _hotReloader is not null || _devtoolsBridge is not null;
+        _screenshot     = Dev?.Screenshot;
+        _devUiEnabled   = _hotReloader is not null || _devtoolsBridge is not null;
 
         _keybindStore = new OmfiKeybindStore(Prefs);
-        _windowset = new AppWindowSet(openWindow: w => OpenWindow(w));
+        _windowset    = new AppWindowSet(openWindow: w => OpenWindow(w));
 
         // ── ComfyUI subsystems ─────────────────────────────────────────
         _registry = new NodeRegistry();
@@ -71,12 +71,12 @@ public partial class OomfiApp
         // same events.
         OnModuleReload("oomfi.widgets.nodes.comfy_node_render_delegate", OnNodeRenderReload);
         foreach (var modulePath in new[]
-        {
-            "oomfi.windows.nodes.node_editor_window",
-            "oomfi.windows.nodes.runner_gizmo",
-            "oomfi.windows.nodes.queue_gizmo",
-            "oomfi.windows.nodes.node_tools_gizmo",
-        })
+                 {
+                     "oomfi.windows.nodes.node_editor_window",
+                     "oomfi.windows.nodes.runner_gizmo",
+                     "oomfi.windows.nodes.queue_gizmo",
+                     "oomfi.windows.nodes.node_tools_gizmo",
+                 })
         {
             OnModuleReload(modulePath, OnEditorGizmoReload);
         }
@@ -142,8 +142,8 @@ public partial class OomfiApp
         _workspace.BindStartupLoad(_fileOps.AutoLoadStartupFile);
         _executionChrome = new OmfiExecutionChromeProvider(_net.ExecutionView);
 
-        _theme = new OmfiTheme(prefs: Prefs, getRenderer: () => null);
-        _themeChrome = new OmfiThemeChromeProvider(_theme);
+        _theme            = new OmfiTheme(prefs: Prefs, getRenderer: () => null);
+        _themeChrome      = new OmfiThemeChromeProvider(_theme);
         _layoutBlueprints = BuiltinLayoutBlueprints;
 
         CreateWindows();

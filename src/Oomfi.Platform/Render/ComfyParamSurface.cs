@@ -16,20 +16,20 @@ namespace Oomfi.Platform;
 /// </summary>
 public class ComfyParamSurface
 {
-    private static readonly TraceLogger trace = TraceLogger.Get("oomfi.comfy.params");
-    private const float OwnedMultilineH = 120.0f;
-    private const long Int32Min = int.MinValue;
-    private const long Int32Max = int.MaxValue;
+    private static readonly TraceLogger trace           = TraceLogger.Get("oomfi.comfy.params");
+    private const           float       OwnedMultilineH = 120.0f;
+    private const           long        Int32Min        = int.MinValue;
+    private const           long        Int32Max        = int.MaxValue;
 
     private readonly Dictionary<string, string> _multilineEditors = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _seenEditorKeys = new(StringComparer.Ordinal);
+    private readonly HashSet<string>            _seenEditorKeys   = new(StringComparer.Ordinal);
 
-    public string SurfaceId { get; }
+    public string        SurfaceId       { get; }
     public Func<string?> WorkflowScopeFn { get; }
 
     public ComfyParamSurface(string surfaceId, Func<string?> workflowScopeFn)
     {
-        SurfaceId = surfaceId;
+        SurfaceId       = surfaceId;
         WorkflowScopeFn = workflowScopeFn;
     }
 
@@ -152,7 +152,7 @@ public class ComfyParamSurface
         {
             for (var i = 0; i < options.Count; i++)
             {
-                var option = options[i];
+                var option   = options[i];
                 var selected = option == preview;
                 if (ImGui.Selectable(option, selected))
                     CommitParam(ctx, key, new ComfyValue.Text(option));
@@ -198,7 +198,7 @@ public class ComfyParamSurface
         ComfyValue? value,
         PinDef pin)
     {
-        var f = ComfyWidgets.CoerceFloat(value);
+        var f  = ComfyWidgets.CoerceFloat(value);
         var lo = pin.MinValue ?? 0.0f;
         var hi = pin.MaxValue ?? 1.0f;
         ImGui.SetNextItemWidth(-1.0f);
@@ -223,8 +223,8 @@ public class ComfyParamSurface
 
             if (key.Contains("seed", StringComparison.OrdinalIgnoreCase))
             {
-                var seedLo = (long)(pin.MinValue ?? 0.0f);
-                var seedHi = (long)(pin.MaxValue ?? Math.Max(seedLo, Int32Max));
+                var seedLo                  = (long)(pin.MinValue ?? 0.0f);
+                var seedHi                  = (long)(pin.MaxValue ?? Math.Max(seedLo, Int32Max));
                 if (seedHi < seedLo) seedHi = Math.Max(seedLo, Int32Max);
                 ImGui.SameLine();
                 if (ImGui.Button("Rand##seed"))
@@ -234,8 +234,8 @@ public class ComfyParamSurface
         }
 
         var intValue = (int)i;
-        var lo = (int)(pin.MinValue ?? 0.0f);
-        var hi = (int)(pin.MaxValue ?? 100.0f);
+        var lo       = (int)(pin.MinValue ?? 0.0f);
+        var hi       = (int)(pin.MaxValue ?? 100.0f);
         ImGui.SetNextItemWidth(-1.0f);
         if (ImGui.SliderInt("##val", ref intValue, lo, hi))
             CommitParam(ctx, key, new ComfyValue.Number(intValue, true));
@@ -273,11 +273,11 @@ public class ComfyParamSurface
     {
         return value switch
         {
-            ComfyValue.Bool b => b.Value ? 1 : 0,
-            ComfyValue.Number n => (long)n.Value,
-            ComfyValue.Text s => long.TryParse(s.Value, out var parsed) ? parsed : 0,
+            ComfyValue.Bool b       => b.Value ? 1 : 0,
+            ComfyValue.Number n     => (long)n.Value,
+            ComfyValue.Text s       => long.TryParse(s.Value, out var parsed) ? parsed : 0,
             null or ComfyValue.Null => 0,
-            _ => 0,
+            _                       => 0,
         };
     }
 
@@ -338,7 +338,7 @@ public static class ComfyParamSurfaceHelpers
             }
         }
 
-        var pinName = pin.Name.ToLowerInvariant();
+        var pinName  = pin.Name.ToLowerInvariant();
         var typeName = pin.TypeName.ToLowerInvariant();
         string[] nameTokens =
         [
@@ -376,34 +376,34 @@ public static class ComfyParamSurfaceHelpers
 
     public static string DisplayString(ComfyValue? value) => value switch
     {
-        null or ComfyValue.Null => string.Empty,
-        ComfyValue.Bool b => b.Value ? "true" : "false",
+        null or ComfyValue.Null             => string.Empty,
+        ComfyValue.Bool b                   => b.Value ? "true" : "false",
         ComfyValue.Number n when n.Integral => ((long)n.Value).ToString(System.Globalization.CultureInfo.InvariantCulture),
-        ComfyValue.Number n => n.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
-        ComfyValue.Text t => t.Value,
-        ComfyValue.Link l => $"{l.SourceNodeId}:{l.OutputIndex}",
-        _ => value.ToJson()?.ToJsonString() ?? string.Empty,
+        ComfyValue.Number n                 => n.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        ComfyValue.Text t                   => t.Value,
+        ComfyValue.Link l                   => $"{l.SourceNodeId}:{l.OutputIndex}",
+        _                                   => value.ToJson()?.ToJsonString() ?? string.Empty,
     };
 
     public static ComfyValue? ToComfyValue(object? value)
     {
         return value switch
         {
-            null => null,
-            ComfyValue comfyValue => comfyValue,
-            bool b => new ComfyValue.Bool(b),
-            byte b => new ComfyValue.Number(b, true),
-            short s => new ComfyValue.Number(s, true),
-            int i => new ComfyValue.Number(i, true),
-            long l => new ComfyValue.Number(l, true),
-            float f => new ComfyValue.Number(f, false),
-            double d => new ComfyValue.Number(d, false),
-            decimal d => new ComfyValue.Number((double)d, false),
-            string s => new ComfyValue.Text(s),
-            JsonElement element => ComfyValue.FromElement(element),
-            IReadOnlyList<object?> list => ToComfyArray(list),
+            null                                      => null,
+            ComfyValue comfyValue                     => comfyValue,
+            bool b                                    => new ComfyValue.Bool(b),
+            byte b                                    => new ComfyValue.Number(b, true),
+            short s                                   => new ComfyValue.Number(s, true),
+            int i                                     => new ComfyValue.Number(i, true),
+            long l                                    => new ComfyValue.Number(l, true),
+            float f                                   => new ComfyValue.Number(f, false),
+            double d                                  => new ComfyValue.Number(d, false),
+            decimal d                                 => new ComfyValue.Number((double)d, false),
+            string s                                  => new ComfyValue.Text(s),
+            JsonElement element                       => ComfyValue.FromElement(element),
+            IReadOnlyList<object?> list               => ToComfyArray(list),
             IReadOnlyDictionary<string, object?> dict => ToComfyObject(dict),
-            _ => new ComfyValue.Text(value.ToString() ?? string.Empty),
+            _                                         => new ComfyValue.Text(value.ToString() ?? string.Empty),
         };
     }
 
@@ -411,16 +411,16 @@ public static class ComfyParamSurfaceHelpers
     {
         return value switch
         {
-            null => null,
-            ComfyValue.Null => null,
-            ComfyValue.Bool b => b.Value,
+            null                                => null,
+            ComfyValue.Null                     => null,
+            ComfyValue.Bool b                   => b.Value,
             ComfyValue.Number n when n.Integral => (long)n.Value,
-            ComfyValue.Number n => n.Value,
-            ComfyValue.Text t => t.Value,
-            ComfyValue.Link l => new object?[] { l.SourceNodeId, l.OutputIndex },
-            ComfyValue.Array a => a.Items.Select(ToObject).ToArray(),
-            ComfyValue.Object o => o.Properties.ToDictionary(kv => kv.Key, kv => ToObject(kv.Value)),
-            _ => null,
+            ComfyValue.Number n                 => n.Value,
+            ComfyValue.Text t                   => t.Value,
+            ComfyValue.Link l                   => new object?[] { l.SourceNodeId, l.OutputIndex },
+            ComfyValue.Array a                  => a.Items.Select(ToObject).ToArray(),
+            ComfyValue.Object o                 => o.Properties.ToDictionary(kv => kv.Key, kv => ToObject(kv.Value)),
+            _                                   => null,
         };
     }
 

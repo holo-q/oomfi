@@ -30,17 +30,15 @@ public sealed class PreviewWindow : BaseWindow<OomfiApp>
 
     private string? _lastDisplaySignature;
 
-    public override string Title => "Preview";
-    public override string? Icon => null;
+    public override string  Title => "Preview";
+    public override string? Icon  => null;
 
-    public PreviewWindow(OomfiApp app) : base(app)
-    {
-    }
+    public PreviewWindow(OomfiApp app) : base(app) { }
 
     /// <summary>Main content: large image area + gallery strip at the bottom.</summary>
     public override void GUI_Inside()
     {
-        var avail = ImGui.GetContentRegionAvail();
+        var         avail     = ImGui.GetContentRegionAvail();
         const float GALLERY_H = 80.0f;
 
         var imgH = MathF.Max(avail.Y - GALLERY_H - 4, 100.0f);
@@ -68,12 +66,12 @@ public sealed class PreviewWindow : BaseWindow<OomfiApp>
     /// <summary>Centered 'No image' text when nothing has been generated yet.</summary>
     private static void GuiEmptyPlaceholder()
     {
-        var avail = ImGui.GetContentRegionAvail();
-        var cur = ImGui.GetCursorPos();
-        const string TEXT = "No image";
-        var tsz = ImGui.CalcTextSize(TEXT);
+        var          avail = ImGui.GetContentRegionAvail();
+        var          cur   = ImGui.GetCursorPos();
+        const string TEXT  = "No image";
+        var          tsz   = ImGui.CalcTextSize(TEXT);
         ImGui.SetCursorPos(new Vec2(cur.X + (avail.X - tsz.X) * 0.5f,
-                                    cur.Y + (avail.Y - tsz.Y) * 0.5f));
+            cur.Y + (avail.Y - tsz.Y) * 0.5f));
         ImGui.TextDisabled(TEXT);
     }
 

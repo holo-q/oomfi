@@ -7,10 +7,10 @@ namespace Oomfi;
 /// </summary>
 public sealed class WorkflowOutputState
 {
-    public required string  WorkflowId      { get; init; }
-    public string           WorkflowLabel   { get; set; } = string.Empty;
-    public string?          ActivePromptId  { get; set; }
-    public OutputEntry?     LivePreview     { get; set; }
-    public List<OutputEntry> Outputs        { get; set; } = new();
-    public string?          SelectedOutputId { get; set; }
+    public required string            WorkflowId       { get; init; }
+    public          string            WorkflowLabel    { get; set; } = string.Empty;
+    public          string?           ActivePromptId   { get; set; }
+    public          OutputEntry?      LivePreview      { get; set; }
+    public          List<OutputEntry> Outputs          { get; set; } = new();
+    public          string?           SelectedOutputId { get; set; }
 }

@@ -20,9 +20,9 @@ public sealed class WorkflowSessionOps
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.session.ops");
 
-    private readonly AppWorkspace _workspace;
-    private readonly NodeRegistry _registry;
-    private readonly INotifier    _notifier;
+    private readonly AppWorkspace            _workspace;
+    private readonly NodeRegistry            _registry;
+    private readonly INotifier               _notifier;
     private readonly Action<Action<string>>? _openFileDialog;
     private readonly Action<Action<string>>? _saveFileDialog;
 
@@ -66,8 +66,8 @@ public sealed class WorkflowSessionOps
         var path = ConsumeStartupLoadPath();
         if (path is null) return;
 
-        using var span = _trace.TraceSpan("workflow.startup_load");
-        var suffix = Path.GetExtension(path).ToLowerInvariant();
+        using var span   = _trace.TraceSpan("workflow.startup_load");
+        var       suffix = Path.GetExtension(path).ToLowerInvariant();
         try
         {
             if (suffix == ".png")
@@ -153,9 +153,9 @@ public sealed class WorkflowSessionOps
     {
         try
         {
-            var wf = WorkflowIo.LoadWorkflow(path, _registry);
+            var wf   = WorkflowIo.LoadWorkflow(path, _registry);
             var stem = Path.GetFileNameWithoutExtension(path);
-            var tab = _workspace.Create(stem, wf, savePath: path);
+            var tab  = _workspace.Create(stem, wf, savePath: path);
             _trace.TraceEvent("workflow.open.loaded", $"path={path} id={tab.ID}");
             _notifier.Push($"Opened: {path}", 3.0);
             return true;
@@ -182,7 +182,7 @@ public sealed class WorkflowSessionOps
                 return false;
             }
             var stem = Path.GetFileNameWithoutExtension(path);
-            var tab = _workspace.Create(stem, wf);
+            var tab  = _workspace.Create(stem, wf);
             _trace.TraceEvent("workflow.open_png.loaded", $"path={path} id={tab.ID}");
             _notifier.Push($"Loaded workflow from {Path.GetFileName(path)}", 3.0);
             return true;

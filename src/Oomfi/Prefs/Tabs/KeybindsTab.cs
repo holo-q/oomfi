@@ -14,8 +14,8 @@ namespace Oomfi;
 /// </summary>
 public sealed class KeybindsTab : IPrefTab
 {
-    public string TabId => "keybinds";
-    public string TabIcon => "keyboard";
+    public string TabId    => "keybinds";
+    public string TabIcon  => "keyboard";
     public string TabLabel => "Keybinds";
 
     private readonly KeybindsGuiWidget _gui;
@@ -28,7 +28,8 @@ public sealed class KeybindsTab : IPrefTab
         _gui = new KeybindsGuiWidget(store, ResolvePlatformKeybindManager(keybindManager), onReload);
     }
 
-    public IReadOnlyList<PrefTabGroup> PrefGroups() => [
+    public IReadOnlyList<PrefTabGroup> PrefGroups() =>
+    [
         new PrefTabGroup(PrefTabGroupKind.Standard, Gui),
     ];
 

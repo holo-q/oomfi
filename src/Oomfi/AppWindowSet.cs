@@ -21,18 +21,18 @@ public sealed class AppWindowSet
 {
     private readonly Action<BaseWindow> _openWindow;
 
-    public NodesWindow? editor;
-    public QueueWindow? queue;
-    public RunnerWindow? runner;
-    public DrawerWindow? drawer;
-    public BenchWindow? bench;
-    public PreviewWindow? preview;
-    public HistoryWindow? history;
-    public ConsoleWindow? console;
-    public PropertiesWindow? properties;
-    public GalleryWindow? gallery;
+    public NodesWindow?        editor;
+    public QueueWindow?        queue;
+    public RunnerWindow?       runner;
+    public DrawerWindow?       drawer;
+    public BenchWindow?        bench;
+    public PreviewWindow?      preview;
+    public HistoryWindow?      history;
+    public ConsoleWindow?      console;
+    public PropertiesWindow?   properties;
+    public GalleryWindow?      gallery;
     public ModelBrowserWindow? modelBrowser;
-    public PreferencesWindow? prefs;
+    public PreferencesWindow?  prefs;
 
     public AppWindowSet(Action<BaseWindow> openWindow)
     {
@@ -46,10 +46,10 @@ public sealed class AppWindowSet
     /// </summary>
     public BaseWindow? Named(string name) => name switch
     {
-        "bench" => bench,
+        "bench"   => bench,
         "preview" => preview,
         "history" => history,
-        _ => null,
+        _         => null,
     };
 
     public bool OpenNamed(string name)
@@ -94,7 +94,7 @@ public sealed class AppWindowSet
 
     public void SetExecutingNodes(HashSet<string> nodeIds)
     {
-        var widget = editor?.ActiveWidget;
+        var widget                                    = editor?.ActiveWidget;
         if (widget is not null) widget.ExecutingNodes = new HashSet<string>(nodeIds);
     }
 

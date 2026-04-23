@@ -20,12 +20,10 @@ public sealed class RunnerWindow : BaseWindow<OomfiApp>
 
     private AppNet? _server;
 
-    public override string Title => "Runner";
-    public override string? Icon => null;
+    public override string  Title => "Runner";
+    public override string? Icon  => null;
 
-    public RunnerWindow(OomfiApp app) : base(app)
-    {
-    }
+    public RunnerWindow(OomfiApp app) : base(app) { }
 
     public void BindServer(AppNet server)
     {

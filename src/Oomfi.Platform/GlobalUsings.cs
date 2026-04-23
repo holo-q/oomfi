@@ -2,6 +2,7 @@
 // Oomfi.Client / Oomfi.Graph / Oomfi.Gui GlobalUsings — the three projects
 // have now been folded into a single embeddable SPI assembly, so the unions
 // of their collection/IO/JSON/ImGui/Vibekit imports all live here.
+
 global using System;
 global using System.Collections.Generic;
 global using System.Collections.Immutable;
@@ -12,9 +13,7 @@ global using System.Text.Json;
 global using System.Text.Json.Serialization;
 global using System.Threading;
 global using System.Threading.Tasks;
-
 global using ImGuiNET;
-
 global using Vibekit.Core;
 // Chrome (toast-style notifier + its INotifier seam) is the cross-project
 // contract QueueController / ModelCatalog / WorkflowSessionOps depend on.

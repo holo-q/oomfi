@@ -10,8 +10,8 @@ namespace Oomfi.Platform;
 public interface IComfyRenderHost // TODO look at what we actually need from OomfiApp and provide those managers instead
 {
     NodeEditorWidget? ActiveEditorWidget { get; }
-    float ActiveCanvasZoom { get; }
-    NodeImageStore? NodeImages { get; }
+    float             ActiveCanvasZoom   { get; }
+    NodeImageStore?   NodeImages         { get; }
 
     void SyncPromptShortcutCapture();
     void ReleasePromptShortcutCapture();

@@ -32,21 +32,21 @@ public static unsafe class Theme
     public static readonly IReadOnlyDictionary<string, (float, float, float, float)> SlotColors =
         new Dictionary<string, (float, float, float, float)>
         {
-            ["IMAGE"] = (0.35f, 0.60f, 0.90f, 1f),
-            ["MODEL"] = (0.40f, 0.75f, 0.45f, 1f),
-            ["CLIP"] = (0.90f, 0.75f, 0.30f, 1f),
-            ["VAE"] = (0.85f, 0.40f, 0.40f, 1f),
+            ["IMAGE"]        = (0.35f, 0.60f, 0.90f, 1f),
+            ["MODEL"]        = (0.40f, 0.75f, 0.45f, 1f),
+            ["CLIP"]         = (0.90f, 0.75f, 0.30f, 1f),
+            ["VAE"]          = (0.85f, 0.40f, 0.40f, 1f),
             ["CONDITIONING"] = (0.70f, 0.45f, 0.80f, 1f),
-            ["LATENT"] = (0.55f, 0.80f, 0.70f, 1f),
-            ["MASK"] = (0.60f, 0.60f, 0.60f, 1f),
-            ["INT"] = (0.30f, 0.70f, 0.30f, 1f),
-            ["FLOAT"] = (0.30f, 0.70f, 0.30f, 1f),
-            ["STRING"] = (0.70f, 0.85f, 0.50f, 1f),
-            ["CONTROL_NET"] = (0.45f, 0.80f, 0.90f, 1f),
-            ["SAMPLER"] = (0.80f, 0.55f, 0.70f, 1f),
-            ["SIGMAS"] = (0.65f, 0.50f, 0.85f, 1f),
-            ["NOISE"] = (0.75f, 0.65f, 0.55f, 1f),
-            ["GUIDER"] = (0.60f, 0.75f, 0.45f, 1f),
+            ["LATENT"]       = (0.55f, 0.80f, 0.70f, 1f),
+            ["MASK"]         = (0.60f, 0.60f, 0.60f, 1f),
+            ["INT"]          = (0.30f, 0.70f, 0.30f, 1f),
+            ["FLOAT"]        = (0.30f, 0.70f, 0.30f, 1f),
+            ["STRING"]       = (0.70f, 0.85f, 0.50f, 1f),
+            ["CONTROL_NET"]  = (0.45f, 0.80f, 0.90f, 1f),
+            ["SAMPLER"]      = (0.80f, 0.55f, 0.70f, 1f),
+            ["SIGMAS"]       = (0.65f, 0.50f, 0.85f, 1f),
+            ["NOISE"]        = (0.75f, 0.65f, 0.55f, 1f),
+            ["GUIDER"]       = (0.60f, 0.75f, 0.45f, 1f),
         };
 
     // Transition-trace bookkeeping: last applied state string.
@@ -54,13 +54,13 @@ public static unsafe class Theme
 
     private static string ThemeApplyState(OmfiThemePrefs themePrefs, object? renderer)
     {
-        var mode = themePrefs.Mode == 0 ? "dark" : "light";
+        var mode         = themePrefs.Mode == 0 ? "dark" : "light";
         var rendererName = renderer?.GetType().Name ?? "<none>";
-        var accent = string.Join(",", themePrefs.Accent.Select(v => v.ToString("F3")));
-        var accentBg = string.Join(",", themePrefs.AccentBg.Select(v => v.ToString("F3")));
+        var accent       = string.Join(",", themePrefs.Accent.Select(v => v.ToString("F3")));
+        var accentBg     = string.Join(",", themePrefs.AccentBg.Select(v => v.ToString("F3")));
         return $"mode={mode} follow={(themePrefs.FollowSystemTheme ? 1 : 0)} " +
-            $"brightness={themePrefs.Brightness:F2} accent=({accent}) " +
-            $"accent_bg=({accentBg}) renderer={rendererName}";
+               $"brightness={themePrefs.Brightness:F2} accent=({accent}) " +
+               $"accent_bg=({accentBg}) renderer={rendererName}";
     }
 
     /// <summary>
@@ -109,10 +109,10 @@ public static unsafe class Theme
     public static (INodeFont? Font, INodeFont? FontBold, INodeFontSource? NodeFontSource)
         InstallOomfiFonts(object impl)
     {
-        var assets = Path.Combine(AppContext.BaseDirectory, "gui", "assets");
+        var assets  = Path.Combine(AppContext.BaseDirectory, "gui", "assets");
         var regular = Path.Combine(assets, "NotoSans.ttf");
-        var bold = Path.Combine(assets, "NotoSans_Condensed-ExtraBold.ttf");
-        var icons = Path.Combine(assets, "Font_Awesome_6_Free-Solid-900.otf");
+        var bold    = Path.Combine(assets, "NotoSans_Condensed-ExtraBold.ttf");
+        var icons   = Path.Combine(assets, "Font_Awesome_6_Free-Solid-900.otf");
 
         if (File.Exists(regular))
         {
@@ -125,14 +125,14 @@ public static unsafe class Theme
                 iconSize: 14f);
             _trace.TraceEvent("fonts.loaded", $"NotoSans 16px assets={assets}");
             var regularFont = new NodeFont("noto-sans", 16f, pair.Regular);
-            var boldFont = new NodeFont("noto-sans-bold", 16f, pair.Bold);
+            var boldFont    = new NodeFont("noto-sans-bold", 16f, pair.Bold);
             return (regularFont, boldFont, new NodeFontSource(regularFont, boldFont));
         }
 
         _trace.TraceEvent("fonts.assets_missing", assets);
         var io = ImGui.GetIO();
         io.Fonts.Clear();
-        var font = io.Fonts.AddFontDefault();
+        var font   = io.Fonts.AddFontDefault();
         var handle = font.NativePtr is null ? IntPtr.Zero : (IntPtr)font.NativePtr;
         Fonts.RebuildFontAtlas(impl);
         var defaultFont = new NodeFont("imgui-default", 16f, handle);
@@ -156,15 +156,18 @@ public static unsafe class Theme
             this._prefs = prefs;
         }
 
-        public Vec4 Accent => ToVec4(_prefs.Accent, new Vec4(0.80f, 0.16f, 0.16f, 1.00f));
-        public Vec4 AccentBg => ToVec4(_prefs.AccentBg, new Vec4(0.61f, 0.23f, 0.23f, 1.00f));
-        public float Brightness => _prefs.Brightness;
-        public ThemeMode Mode => _prefs.Mode == 1 ? ThemeMode.Light : ThemeMode.Dark;
-        public bool FollowSystemTheme => _prefs.FollowSystemTheme;
-        public int NodeSelectionHighlightMode => _prefs.NodeSelectionHighlightMode;
+        public Vec4      Accent                     => ToVec4(_prefs.Accent, new Vec4(0.80f, 0.16f, 0.16f, 1.00f));
+        public Vec4      AccentBg                   => ToVec4(_prefs.AccentBg, new Vec4(0.61f, 0.23f, 0.23f, 1.00f));
+        public float     Brightness                 => _prefs.Brightness;
+        public ThemeMode Mode                       => _prefs.Mode == 1 ? ThemeMode.Light : ThemeMode.Dark;
+        public bool      FollowSystemTheme          => _prefs.FollowSystemTheme;
+        public int       NodeSelectionHighlightMode => _prefs.NodeSelectionHighlightMode;
+
         public Vec4 NodeSelectionHighlightColor =>
             ToVec4(_prefs.NodeSelectionHighlightColor, new Vec4(1f, 1f, 1f, 1f));
+
         public int NodeContextHighlightMode => _prefs.NodeContextHighlightMode;
+
         public Vec4 NodeContextHighlightColor =>
             ToVec4(_prefs.NodeContextHighlightColor, new Vec4(1f, 1f, 1f, 1f));
 

@@ -9,20 +9,22 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed record ComfyNodeDef
 {
-    public string Name { get; init; } = "";
-    public string DisplayName { get; init; } = "";
-    public string Description { get; init; } = "";
-    public string Category { get; init; } = "";
+    public string Name         { get; init; } = "";
+    public string DisplayName  { get; init; } = "";
+    public string Description  { get; init; } = "";
+    public string Category     { get; init; } = "";
     public string PythonModule { get; init; } = "";
+
     /// <summary>Ordered list preserving input_order from the server.</summary>
     public IReadOnlyList<NodeInputDef> Inputs { get; init; } = [];
+
     // Parallel lists (type name, display name, is_list flag).
-    public IReadOnlyList<string> Output { get; init; } = [];
-    public IReadOnlyList<string> OutputName { get; init; } = [];
-    public IReadOnlyList<bool> OutputIsList { get; init; } = [];
-    public bool OutputNode { get; init; }
-    public bool Deprecated { get; init; }
-    public bool Experimental { get; init; }
+    public IReadOnlyList<string> Output       { get; init; } = [];
+    public IReadOnlyList<string> OutputName   { get; init; } = [];
+    public IReadOnlyList<bool>   OutputIsList { get; init; } = [];
+    public bool                  OutputNode   { get; init; }
+    public bool                  Deprecated   { get; init; }
+    public bool                  Experimental { get; init; }
 
     public IEnumerable<NodeInputDef> RequiredInputs => Inputs.Where(i => i.Required);
     public IEnumerable<NodeInputDef> OptionalInputs => Inputs.Where(i => !i.Required);
@@ -33,16 +35,16 @@ public sealed record ComfyNodeDef
     /// </summary>
     public static ComfyNodeDef ParseNodeDef(string name, JsonElement raw)
     {
-        var inp = GetObject(raw, "input");
-        var req = GetObject(inp, "required");
-        var opt = GetObject(inp, "optional");
+        var inp   = GetObject(raw, "input");
+        var req   = GetObject(inp, "required");
+        var opt   = GetObject(inp, "optional");
         var order = GetObject(raw, "input_order");
 
         // Respect input_order if provided, else JSON object order. ComfyUI uses
         // this order as part of the wire contract for widget values.
-        var reqOrder = GetStringArray(order, "required");
+        var reqOrder                      = GetStringArray(order, "required");
         if (reqOrder.Count == 0) reqOrder = GetPropertyNames(req);
-        var optOrder = GetStringArray(order, "optional");
+        var optOrder                      = GetStringArray(order, "optional");
         if (optOrder.Count == 0) optOrder = GetPropertyNames(opt);
 
         var inputs = new List<NodeInputDef>();
@@ -55,17 +57,17 @@ public sealed record ComfyNodeDef
 
         return new ComfyNodeDef
         {
-            Name = name,
-            DisplayName = GetString(raw, "display_name", name),
-            Description = GetString(raw, "description", ""),
-            Category = GetString(raw, "category", ""),
+            Name         = name,
+            DisplayName  = GetString(raw, "display_name", name),
+            Description  = GetString(raw, "description", ""),
+            Category     = GetString(raw, "category", ""),
             PythonModule = GetString(raw, "python_module", ""),
-            Inputs = inputs,
-            Output = GetStringArray(raw, "output"),
-            OutputName = GetStringArray(raw, "output_name"),
+            Inputs       = inputs,
+            Output       = GetStringArray(raw, "output"),
+            OutputName   = GetStringArray(raw, "output_name"),
             OutputIsList = GetBoolArray(raw, "output_is_list"),
-            OutputNode = GetBool(raw, "output_node", false),
-            Deprecated = GetBool(raw, "deprecated", false),
+            OutputNode   = GetBool(raw, "output_node", false),
+            Deprecated   = GetBool(raw, "deprecated", false),
             Experimental = GetBool(raw, "experimental", false),
         };
     }
@@ -99,9 +101,9 @@ public sealed record ComfyNodeDef
         if (!TryGetProperty(raw, key, out var value)) return fallback;
         return value.ValueKind switch
         {
-            JsonValueKind.True => true,
+            JsonValueKind.True  => true,
             JsonValueKind.False => false,
-            _ => fallback,
+            _                   => fallback,
         };
     }
 
@@ -147,11 +149,11 @@ public sealed record ComfyNodeDef
     {
         JsonValueKind.Object => raw.EnumerateObject()
             .ToDictionary(prop => prop.Name, prop => JsonElementToObject(prop.Value)),
-        JsonValueKind.Array => raw.EnumerateArray().Select(JsonElementToObject).ToList(),
+        JsonValueKind.Array  => raw.EnumerateArray().Select(JsonElementToObject).ToList(),
         JsonValueKind.String => raw.GetString(),
         JsonValueKind.Number => raw.TryGetInt64(out var i) ? i : raw.GetDouble(),
-        JsonValueKind.True => true,
-        JsonValueKind.False => false,
-        _ => null,
+        JsonValueKind.True   => true,
+        JsonValueKind.False  => false,
+        _                    => null,
     };
 }

@@ -25,9 +25,9 @@ public static class ServerConnectionStateExtensions
     public static string AsTag(this ServerConnectionState s) => s switch
     {
         ServerConnectionState.Disconnected => "disconnected",
-        ServerConnectionState.Connecting => "connecting",
-        ServerConnectionState.Connected => "connected",
+        ServerConnectionState.Connecting   => "connecting",
+        ServerConnectionState.Connected    => "connected",
         ServerConnectionState.Reconnecting => "reconnecting",
-        _ => s.ToString().ToLowerInvariant(),
+        _                                  => s.ToString().ToLowerInvariant(),
     };
 }

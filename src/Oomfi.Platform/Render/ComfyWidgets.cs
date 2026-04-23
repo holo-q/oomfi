@@ -29,17 +29,20 @@ public static class ComfyWidgets
     /// Returns null if the selection is empty or out of range.
     /// </summary>
     public static (string Text, int NewStart, int NewEnd)? TransformPromptSelection(
-        string text, int selectionStart, int selectionEnd, float delta)
+        string text,
+        int selectionStart,
+        int selectionEnd,
+        float delta)
     {
         var start = Math.Min(selectionStart, selectionEnd);
-        var end = Math.Max(selectionStart, selectionEnd);
+        var end   = Math.Max(selectionStart, selectionEnd);
         if (start == end || start < 0 || end > text.Length) return null;
-        var selected = text[start..end];
-        var m = promptWeightRe.Match(selected);
+        var    selected = text[start..end];
+        var    m        = promptWeightRe.Match(selected);
         string replacement;
         if (m.Success && m.Length == selected.Length)
         {
-            var inner = m.Groups[1].Value;
+            var inner  = m.Groups[1].Value;
             var weight = float.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture) + delta;
             replacement = $"({inner}:{FormatPromptWeight(weight)})";
         }
@@ -103,12 +106,14 @@ public static class ComfyWidgets
     /// <summary>Best-effort float coercion for node widget text fields.</summary>
     public static float CoerceFloat(ComfyValue? value) => value switch
     {
-        ComfyValue.Bool b => b.Value ? 1.0f : 0.0f,
+        ComfyValue.Bool b   => b.Value ? 1.0f : 0.0f,
         ComfyValue.Number n => (float)n.Value,
         ComfyValue.Text s => float.TryParse(s.Value, System.Globalization.NumberStyles.Float,
-            System.Globalization.CultureInfo.InvariantCulture, out var r) ? r : 0.0f,
+            System.Globalization.CultureInfo.InvariantCulture, out var r)
+            ? r
+            : 0.0f,
         null or ComfyValue.Null => 0.0f,
-        _ => 0.0f,
+        _                       => 0.0f,
     };
 
     /// <summary>Legacy coercion shim for non-render callers still holding decoded JSON.</summary>
@@ -117,11 +122,11 @@ public static class ComfyWidgets
     /// <summary>Best-effort int coercion for node widget fields.</summary>
     public static int CoerceInt(ComfyValue? value) => value switch
     {
-        ComfyValue.Bool b => b.Value ? 1 : 0,
-        ComfyValue.Number n => (int)n.Value,
-        ComfyValue.Text s => int.TryParse(s.Value, out var r) ? r : 0,
+        ComfyValue.Bool b       => b.Value ? 1 : 0,
+        ComfyValue.Number n     => (int)n.Value,
+        ComfyValue.Text s       => int.TryParse(s.Value, out var r) ? r : 0,
         null or ComfyValue.Null => 0,
-        _ => 0,
+        _                       => 0,
     };
 
     /// <summary>Legacy coercion shim for non-render callers still holding decoded JSON.</summary>
@@ -150,7 +155,8 @@ public static class ComfyWidgets
         if (options.Count == 0) return null;
         if (value is ComfyValue.Text s)
             foreach (var o in options)
-                if (o.Key == s.Value) return o;
+                if (o.Key == s.Value)
+                    return o;
         return options[0];
     }
 
@@ -166,7 +172,6 @@ public static class ComfyWidgets
 
     public static IReadOnlyList<PinDef> DynamicComboInputs(object pin, object? value) =>
         pin is PinDef p ? DynamicComboInputs(p, ComfyParamSurfaceHelpers.ToComfyValue(value)) : [];
-
 }
 
 /// <summary>One branch of a dynamic-combo widget (key + child pins).</summary>

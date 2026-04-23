@@ -10,11 +10,11 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class HistoryEntry
 {
-    public string PromptId { get; set; } = "";
-    public JsonArray Prompt { get; set; } = new();
-    public Dictionary<string, JsonObject> Outputs { get; set; } = new();
-    public HistoryStatus Status { get; set; } = new();
-    public JsonObject? Extra { get; set; }
+    public string                         PromptId { get; set; } = "";
+    public JsonArray                      Prompt   { get; set; } = new();
+    public Dictionary<string, JsonObject> Outputs  { get; set; } = new();
+    public HistoryStatus                  Status   { get; set; } = new();
+    public JsonObject?                    Extra    { get; set; }
 
     /// <summary>Collect all output images across all nodes.</summary>
     public List<ImageRef> Images
@@ -48,8 +48,8 @@ public sealed class HistoryEntry
         return new HistoryEntry
         {
             PromptId = pid,
-            Prompt = ComfyJson.CloneArray(data["prompt"]),
-            Outputs = outputs,
+            Prompt   = ComfyJson.CloneArray(data["prompt"]),
+            Outputs  = outputs,
             Status = data["status"] is JsonObject status
                 ? HistoryStatus.FromJson(status)
                 : new HistoryStatus(),

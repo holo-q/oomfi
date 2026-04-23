@@ -54,13 +54,13 @@ public sealed class QueueController
         Func<string?, string> workspaceLabel,
         Action onRefresh)
     {
-        _client = client;
-        _listener = listener;
-        _notifier = notifier;
+        _client           = client;
+        _listener         = listener;
+        _notifier         = notifier;
         _workflowProvider = workflowProvider;
-        _outputHistory = outputHistory;
-        _workspaceLabel = workspaceLabel;
-        _onRefresh = onRefresh;
+        _outputHistory    = outputHistory;
+        _workspaceLabel   = workspaceLabel;
+        _onRefresh        = onRefresh;
     }
 
     public QueueStatus QueueStatus => _queueStatus;
@@ -162,7 +162,7 @@ public sealed class QueueController
     /// </summary>
     public void QueuePrompt(int? count = null, bool front = false)
     {
-        var queueId = Guid.NewGuid().ToString("N")[..12];
+        var queueId  = Guid.NewGuid().ToString("N")[..12];
         var provided = _workflowProvider();
         if (provided is null)
         {
@@ -197,16 +197,16 @@ public sealed class QueueController
         _trace.TraceEvent("workflow.queue.requested",
             $"req={queueId} workflow_id={workflowId} node_count={prompt.Count} batch={batch} front={front}");
 
-        var client = _client;
-        var notifier = _notifier;
-        var outputHistory = _outputHistory;
+        var client         = _client;
+        var notifier       = _notifier;
+        var outputHistory  = _outputHistory;
         var workspaceLabel = _workspaceLabel;
-        var onRefresh = _onRefresh;
+        var onRefresh      = _onRefresh;
 
         AsyncThread.Run(async () =>
         {
-            using var span = _trace.TraceSpan($"workflow.queue req={queueId}");
-            var accepted = 0;
+            using var span     = _trace.TraceSpan($"workflow.queue req={queueId}");
+            var       accepted = 0;
             for (var i = 0; i < batch; i++)
             {
                 var result = await client.QueuePromptAsync(prompt, front: front);
@@ -246,8 +246,8 @@ public sealed class QueueController
     {
         _trace.TraceEvent("queue.interrupt.requested",
             $"executing={_listener.isExecuting} remaining={_listener.queueRemaining}");
-        var client = _client;
-        var notifier = _notifier;
+        var client    = _client;
+        var notifier  = _notifier;
         var onRefresh = _onRefresh;
         AsyncThread.Run(async () =>
         {
@@ -261,8 +261,8 @@ public sealed class QueueController
     public void ClearQueue()
     {
         _trace.TraceEvent("queue.clear.requested", $"remaining={_listener.queueRemaining}");
-        var client = _client;
-        var notifier = _notifier;
+        var client    = _client;
+        var notifier  = _notifier;
         var onRefresh = _onRefresh;
         AsyncThread.Run(async () =>
         {
@@ -277,8 +277,8 @@ public sealed class QueueController
     {
         if (promptIds.Count == 0) return;
         _trace.TraceEvent("queue.items.remove.requested", $"count={promptIds.Count}");
-        var client = _client;
-        var notifier = _notifier;
+        var client    = _client;
+        var notifier  = _notifier;
         var onRefresh = _onRefresh;
         AsyncThread.Run(async () =>
         {

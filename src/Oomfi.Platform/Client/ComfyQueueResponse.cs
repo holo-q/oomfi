@@ -9,8 +9,8 @@ public sealed record ComfyQueueResponse(
     string? Error = null,
     JsonObject? Extra = null)
 {
-    public bool Accepted => !string.IsNullOrEmpty(PromptId);
-    public int NodeErrorCount => NodeErrors?.Count ?? 0;
+    public bool Accepted       => !string.IsNullOrEmpty(PromptId);
+    public int  NodeErrorCount => NodeErrors?.Count ?? 0;
 
     public static ComfyQueueResponse FromJson(JsonNode? node)
     {

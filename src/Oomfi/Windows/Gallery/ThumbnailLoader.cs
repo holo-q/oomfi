@@ -21,9 +21,9 @@ public sealed class ThumbnailLoader
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.gallery.thumbnails");
 
-    private readonly BlockingCollection<(int Index, string Path, int MaxSize)?> _work = new();
-    private readonly ConcurrentQueue<ThumbnailResult> _results = new();
-    private readonly Thread _thread;
+    private readonly BlockingCollection<(int Index, string Path, int MaxSize)?> _work    = new();
+    private readonly ConcurrentQueue<ThumbnailResult>                           _results = new();
+    private readonly Thread                                                     _thread;
 
     public ThumbnailLoader()
     {
@@ -65,7 +65,7 @@ public sealed class ThumbnailLoader
         {
             if (req is null) break;
             var (idx, path, maxSize) = req.Value;
-            _ = maxSize;
+            _                        = maxSize;
             try
             {
                 // TODO[integration]: decode + thumbnail + has-workflow probe.

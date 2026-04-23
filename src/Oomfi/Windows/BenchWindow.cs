@@ -15,10 +15,10 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.bench");
 
     private readonly WorkflowOutputHistory _outputHistory;
-    private string? _lastMediaSignature;
+    private          string?               _lastMediaSignature;
 
-    public override string Title => "Bench";
-    public override string? Icon => null;
+    public override string  Title => "Bench";
+    public override string? Icon  => null;
 
     public BenchWindow(OomfiApp app) : base(app)
     {
@@ -54,10 +54,10 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
     private void TraceMediaTarget()
     {
         var workflowId = App.ActiveWorkflowId;
-        var state = _outputHistory.GetWorkflowState(workflowId);
-        var entry = ActiveEntry();
-        var signature = MediaSignature(entry);
-        var prev = _lastMediaSignature;
+        var state      = _outputHistory.GetWorkflowState(workflowId);
+        var entry      = ActiveEntry();
+        var signature  = MediaSignature(entry);
+        var prev       = _lastMediaSignature;
         if (prev == signature) return;
 
         _trace.TraceTransition(
@@ -76,7 +76,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
     {
         _ = entry;
         var workflowId = App.ActiveWorkflowId;
-        var state = _outputHistory.GetWorkflowState(workflowId);
+        var state      = _outputHistory.GetWorkflowState(workflowId);
         if (state is null) return null;
         if (state.LivePreview is not null)
             return $"preview:{state.ActivePromptId ?? workflowId ?? ""}";
@@ -90,10 +90,10 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
         GuiMediaToolbar();
 
         var workflowId = App.ActiveWorkflowId;
-        var entries = _outputHistory.GetHistoryEntries(workflowId);
+        var entries    = _outputHistory.GetHistoryEntries(workflowId);
         if (entries.Count == 0) ImGui.BeginDisabled();
 
-        var current = ActiveEntry();
+        var current   = ActiveEntry();
         var currentId = current?.ID;
         if (ImGui.Button("Prev"))
         {
@@ -144,7 +144,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
         public OutputMediaEntry(OutputEntry entry) => _entry = entry;
 
         public nint TextureId => _entry.TextureId;
-        public int Width => _entry.Width;
-        public int Height => _entry.Height;
+        public int  Width     => _entry.Width;
+        public int  Height    => _entry.Height;
     }
 }

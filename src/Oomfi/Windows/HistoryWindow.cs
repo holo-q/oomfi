@@ -3,8 +3,6 @@ using Vibekit.Platform.Layout;
 
 namespace Oomfi;
 
-
-
 /// <summary>Per-window layout config stored under the window's layout slot.</summary>
 public sealed record HistoryWindowConfig(
     string Scope = "global",
@@ -14,10 +12,10 @@ public sealed record HistoryWindowConfig(
 {
     public JsonObject ToJsonObject() => new()
     {
-        ["scope"] = Scope,
-        ["presentation"] = Presentation,
+        ["scope"]          = Scope,
+        ["presentation"]   = Presentation,
         ["primary_action"] = PrimaryAction,
-        ["shift_action"] = ShiftAction,
+        ["shift_action"]   = ShiftAction,
     };
 }
 
@@ -27,10 +25,10 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.history");
 
     private readonly HistorySurfaceContext _ctx;
-    private HistoryWindowConfig _layout = new();
+    private          HistoryWindowConfig   _layout = new();
 
-    public override string Title => "History";
-    public override string? Icon => null;
+    public override string  Title => "History";
+    public override string? Icon  => null;
 
     public HistoryWindow(OomfiApp app) : base(app)
     {
@@ -74,10 +72,10 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
             $"scope={Scope} presentation={Presentation} primary={PrimaryAction} shift={ShiftAction}");
     }
 
-    private string Scope => _layout.Scope;
-    private string Presentation => _layout.Presentation;
+    private string Scope         => _layout.Scope;
+    private string Presentation  => _layout.Presentation;
     private string PrimaryAction => _layout.PrimaryAction;
-    private string ShiftAction => _layout.ShiftAction;
+    private string ShiftAction   => _layout.ShiftAction;
 
     private static WorkflowOutputHistory ResolveOutputHistory(OomfiApp app)
     {
@@ -94,16 +92,16 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
 
     private static HistoryWindowConfig DecodeHistoryWindowConfig(JsonObject raw)
     {
-        var scope = ReadString(raw, "scope", "global");
+        var scope                                          = ReadString(raw, "scope", "global");
         if (!Contains(HistorySurface.Scopes, scope)) scope = "global";
 
-        var presentation = ReadString(raw, "presentation", "table");
+        var presentation                                                        = ReadString(raw, "presentation", "table");
         if (!Contains(HistorySurface.Presentations, presentation)) presentation = "table";
 
-        var primaryAction = ReadString(raw, "primary_action", "select_output");
+        var primaryAction                                 = ReadString(raw, "primary_action", "select_output");
         if (!ContainsAction(primaryAction)) primaryAction = "select_output";
 
-        var shiftAction = ReadString(raw, "shift_action", "show_on_bench");
+        var shiftAction                               = ReadString(raw, "shift_action", "show_on_bench");
         if (!ContainsAction(shiftAction)) shiftAction = "show_on_bench";
 
         return new HistoryWindowConfig(
@@ -193,7 +191,7 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
             }
         }
 
-        var items = new string[values.Count];
+        var items                                       = new string[values.Count];
         for (var i = 0; i < values.Count; i++) items[i] = values[i];
         if (ImGui.Combo(label, ref index, items, items.Length))
             onChanged(values[index]);
@@ -201,7 +199,7 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
 
     private static void GuiActionChoice(string label, string current, Action<string> onChanged)
     {
-        var index = 0;
+        var index  = 0;
         var labels = new string[HistorySurface.Actions.Count];
         for (var i = 0; i < HistorySurface.Actions.Count; i++)
         {

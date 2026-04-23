@@ -9,10 +9,10 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class ExecutionError
 {
-    public string PromptId { get; set; } = "";
-    public string NodeId { get; set; } = "";
-    public string NodeType { get; set; } = "";
-    public string ExceptionType { get; set; } = "";
-    public string ExceptionMessage { get; set; } = "";
-    public List<string> Traceback { get; set; } = new();
+    public string       PromptId         { get; set; } = "";
+    public string       NodeId           { get; set; } = "";
+    public string       NodeType         { get; set; } = "";
+    public string       ExceptionType    { get; set; } = "";
+    public string       ExceptionMessage { get; set; } = "";
+    public List<string> Traceback        { get; set; } = new();
 }

@@ -45,7 +45,7 @@ public sealed class TextureStore
                 if (_pendingPreview.HasValue)
                 {
                     var (promptId, data)           = _pendingPreview.Value;
-                    _pendingPreview                 = null;
+                    _pendingPreview                = null;
                     var (textureId, width, height) = TextureLoading.ConvertJpegToTexture(data);
                     var workflowId   = WorkflowForPrompt(promptId) ?? _activeWorkflowId();
                     var activeNodeId = ActiveNodeForPrompt(promptId);

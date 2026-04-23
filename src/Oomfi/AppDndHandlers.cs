@@ -41,17 +41,17 @@ public sealed class AppDndHandlers
         Func<EditorPrefs> editorPrefs,
         NodeRegistry registry)
     {
-        _fileOps = fileOps;
-        _nodeImages = nodeImages;
-        _notifier = notifier;
+        _fileOps     = fileOps;
+        _nodeImages  = nodeImages;
+        _notifier    = notifier;
         _editorPrefs = editorPrefs;
-        _registry = registry;
+        _registry    = registry;
     }
 
     /// <summary>Sample modifier keys each frame for drop classification.</summary>
     public void CaptureModifiers()
     {
-        var io = ImGui.GetIO();
+        var io   = ImGui.GetIO();
         var mods = new HashSet<string>();
         if (io.KeyShift) mods.Add("shift");
         if (io.KeyCtrl) mods.Add("ctrl");
@@ -89,10 +89,10 @@ public sealed class AppDndHandlers
             return;
         }
 
-        var suffix = Path.GetExtension(path).ToLowerInvariant();
-        var forceMedia = ForcesMedia();
+        var suffix        = Path.GetExtension(path).ToLowerInvariant();
+        var forceMedia    = ForcesMedia();
         var forceWorkflow = ForcesWorkflow();
-        var forceNewTab = PrefersNewTab();
+        var forceNewTab   = PrefersNewTab();
 
         if (suffix == ".json")
         {

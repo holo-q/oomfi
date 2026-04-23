@@ -18,8 +18,8 @@ namespace Oomfi.Platform;
 /// </summary>
 public static class TextureLoading
 {
-    private static readonly TraceLogger trace = TraceLogger.Get("oomfi.texture_loading");
-    private static TexturePool? _texturePool;
+    private static readonly TraceLogger  trace = TraceLogger.Get("oomfi.texture_loading");
+    private static          TexturePool? _texturePool;
 
     /// <summary>
     /// Static thresholds (milliseconds) used by the Python tracing planes
@@ -106,5 +106,4 @@ public static class TextureLoading
 
         _texturePool.Release(checked((uint)texId));
     }
-
 }

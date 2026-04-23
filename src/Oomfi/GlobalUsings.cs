@@ -2,6 +2,7 @@
 // consolidation (phase 2) this file absorbs the global usings that
 // previously lived in Oomfi.Gui + Oomfi.Session — the app IS the gui,
 // so all window/panel/session code compiles under these namespaces.
+
 global using System;
 global using System.Collections.Generic;
 global using System.Collections.Immutable;
@@ -12,9 +13,7 @@ global using System.Text.Json;
 global using System.Text.Json.Serialization;
 global using System.Threading;
 global using System.Threading.Tasks;
-
 global using ImGuiNET;
-
 global using Vibekit.Core;
 // Hot-reload callback contract (ReloadResult, ReloadMode) lives in the
 // pure Vibekit.DevHost library. Core still owns the AppKit-coupled

@@ -69,28 +69,28 @@ public static class WorkflowTabTrace
         {
             return new Dictionary<string, object?>
             {
-                ["tab_id"]              = null,
-                ["workflow_id"]         = null,
-                ["tab_name"]            = null,
-                ["birth_name"]          = null,
-                ["name_origin"]         = null,
-                ["save_path"]           = null,
-                ["has_workflow"]        = false,
-                ["has_undoable"]        = false,
-                ["has_editor_session"]  = false,
+                ["tab_id"]             = null,
+                ["workflow_id"]        = null,
+                ["tab_name"]           = null,
+                ["birth_name"]         = null,
+                ["name_origin"]        = null,
+                ["save_path"]          = null,
+                ["has_workflow"]       = false,
+                ["has_undoable"]       = false,
+                ["has_editor_session"] = false,
             };
         }
         return new Dictionary<string, object?>
         {
-            ["tab_id"]              = tab.ID,
-            ["workflow_id"]         = tab.ID,
-            ["tab_name"]            = tab.Name,
-            ["birth_name"]          = string.IsNullOrEmpty(tab.BirthName) ? null : tab.BirthName,
-            ["name_origin"]         = tab.NameOrigin.ToSerial(),
-            ["save_path"]           = tab.SavePath,
-            ["has_workflow"]        = tab.Workflow is not null,
-            ["has_undoable"]        = tab.Undoable is not null,
-            ["has_editor_session"]  = tab.EditorSession is not null,
+            ["tab_id"]             = tab.ID,
+            ["workflow_id"]        = tab.ID,
+            ["tab_name"]           = tab.Name,
+            ["birth_name"]         = string.IsNullOrEmpty(tab.BirthName) ? null : tab.BirthName,
+            ["name_origin"]        = tab.NameOrigin.ToSerial(),
+            ["save_path"]          = tab.SavePath,
+            ["has_workflow"]       = tab.Workflow is not null,
+            ["has_undoable"]       = tab.Undoable is not null,
+            ["has_editor_session"] = tab.EditorSession is not null,
         };
     }
 }

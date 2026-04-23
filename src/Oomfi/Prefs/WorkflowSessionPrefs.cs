@@ -16,9 +16,9 @@ namespace Oomfi;
 /// </summary>
 public sealed class WorkflowSessionPrefs : Prefs, IEquatable<WorkflowSessionPrefs>
 {
-    public string ActiveTabId { get; init; } = string.Empty;
-    public int NextTabCounter { get; init; }
-    public IReadOnlyList<WorkflowTabSessionPrefs> Tabs { get; init; } = new List<WorkflowTabSessionPrefs>();
+    public string                                 ActiveTabId    { get; init; } = string.Empty;
+    public int                                    NextTabCounter { get; init; }
+    public IReadOnlyList<WorkflowTabSessionPrefs> Tabs           { get; init; } = new List<WorkflowTabSessionPrefs>();
 
     public bool Equals(WorkflowSessionPrefs? other)
     {
@@ -27,7 +27,8 @@ public sealed class WorkflowSessionPrefs : Prefs, IEquatable<WorkflowSessionPref
         if (NextTabCounter != other.NextTabCounter) return false;
         if (Tabs.Count != other.Tabs.Count) return false;
         for (var i = 0; i < Tabs.Count; i++)
-            if (!Tabs[i].Equals(other.Tabs[i])) return false;
+            if (!Tabs[i].Equals(other.Tabs[i]))
+                return false;
         return true;
     }
 
@@ -38,22 +39,22 @@ public sealed class WorkflowSessionPrefs : Prefs, IEquatable<WorkflowSessionPref
 /// <summary>One workflow tab, serialized for persistence.</summary>
 public sealed class WorkflowTabSessionPrefs : IEquatable<WorkflowTabSessionPrefs>
 {
-    public string TabId { get; init; } = string.Empty;
-    public string Name { get; init; } = string.Empty;
-    public string BirthName { get; init; } = string.Empty;
-    public WorkflowNameOrigin NameOrigin { get; init; } = WorkflowNameOrigin.Explicit;
-    public string? SavePath { get; init; }
-    public JsonObject? WorkflowData { get; init; }
-    public EditorSessionState Editor { get; init; } = new();
+    public string             TabId        { get; init; } = string.Empty;
+    public string             Name         { get; init; } = string.Empty;
+    public string             BirthName    { get; init; } = string.Empty;
+    public WorkflowNameOrigin NameOrigin   { get; init; } = WorkflowNameOrigin.Explicit;
+    public string?            SavePath     { get; init; }
+    public JsonObject?        WorkflowData { get; init; }
+    public EditorSessionState Editor       { get; init; } = new();
 
     public bool Equals(WorkflowTabSessionPrefs? other)
     {
         if (other is null) return false;
         return TabId == other.TabId
-            && Name == other.Name
-            && BirthName == other.BirthName
-            && NameOrigin == other.NameOrigin
-            && SavePath == other.SavePath;
+               && Name == other.Name
+               && BirthName == other.BirthName
+               && NameOrigin == other.NameOrigin
+               && SavePath == other.SavePath;
     }
 
     public override bool Equals(object? obj) => obj is WorkflowTabSessionPrefs w && Equals(w);

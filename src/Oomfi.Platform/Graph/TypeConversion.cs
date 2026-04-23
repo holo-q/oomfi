@@ -5,7 +5,6 @@ namespace Oomfi.Platform;
 // and comfy_node_def.py). GetCategoryColor is expected from
 // Oomfi.Gui.ComfyLayout once that is ported.
 
-
 /// <summary>
 /// ComfyUI type conversion — ComfyNodeDef to NodeTypeDef bridge.
 ///
@@ -55,9 +54,9 @@ public static class TypeConversion
             return v switch
             {
                 ComfyValue.Number n => (float)n.Value,
-                ComfyValue.Text s => float.Parse(s.Value, System.Globalization.CultureInfo.InvariantCulture),
-                ComfyValue.Bool b => b.Value ? 1.0f : 0.0f,
-                _ => null,
+                ComfyValue.Text s   => float.Parse(s.Value, System.Globalization.CultureInfo.InvariantCulture),
+                ComfyValue.Bool b   => b.Value ? 1.0f : 0.0f,
+                _                   => null,
             };
         }
         catch (Exception e) when (e is FormatException or InvalidCastException or OverflowException)
@@ -75,12 +74,12 @@ public static class TypeConversion
     /// </summary>
     public static PinDef MakePinFromInputDef(NodeInputDef inp)
     {
-        var c = inp.Constraints ?? new Dictionary<string, ComfyValue>();
+        var c         = inp.Constraints ?? new Dictionary<string, ComfyValue>();
         var multiline = c.TryGetValue("multiline", out var ml) && ml is ComfyValue.Bool { Value: true };
 
         // Options: static combo list, or dynamic combo branch keys
-        List<string>? options = null;
-        var dynamicOptions = inp.DynamicComboOptions;
+        List<string>? options        = null;
+        var           dynamicOptions = inp.DynamicComboOptions;
         if (inp.Combo is not null)
             options = new List<string>(inp.Combo);
         else if (!dynamicOptions.IsDefaultOrEmpty)
@@ -96,19 +95,19 @@ public static class TypeConversion
 
         return new PinDef
         {
-            Name             = inp.Name,
-            Direction        = PinDirection.Input,
-            TypeName         = inp.Type,
-            Default          = NodeInputDefs.GetResolvedInputDefault(inp),
-            Tooltip          = c.TryGetValue("tooltip", out var tt) && tt is ComfyValue.Text tooltip ? tooltip.Value : "",
-            Multiline        = multiline,
+            Name              = inp.Name,
+            Direction         = PinDirection.Input,
+            TypeName          = inp.Type,
+            Default           = NodeInputDefs.GetResolvedInputDefault(inp),
+            Tooltip           = c.TryGetValue("tooltip", out var tt) && tt is ComfyValue.Text tooltip ? tooltip.Value : "",
+            Multiline         = multiline,
             WidgetEmbedsLabel = multiline,
-            Options          = options,
-            MinValue         = FloatOrNull(c.TryGetValue("min", out var mn) ? mn : null),
-            MaxValue         = FloatOrNull(c.TryGetValue("max", out var mx) ? mx : null),
-            DisplayMode      = c.TryGetValue("display", out var dm) && dm is ComfyValue.Text display ? display.Value : "",
-            WidgetKind       = c.TryGetValue("widget", out var wk) && wk is ComfyValue.Text widget ? widget.Value : "",
-            Metadata         = residual.Count > 0 ? residual : null,
+            Options           = options,
+            MinValue          = FloatOrNull(c.TryGetValue("min", out var mn) ? mn : null),
+            MaxValue          = FloatOrNull(c.TryGetValue("max", out var mx) ? mx : null),
+            DisplayMode       = c.TryGetValue("display", out var dm) && dm is ComfyValue.Text display ? display.Value : "",
+            WidgetKind        = c.TryGetValue("widget", out var wk) && wk is ComfyValue.Text widget ? widget.Value : "",
+            Metadata          = residual.Count > 0 ? residual : null,
         };
     }
 
@@ -176,7 +175,7 @@ public static class TypeConversion
             Description  = cdef.Description,
             IsOutputNode = cdef.OutputNode,
             // TODO[integration]: ComfyLayout.GetCategoryColor lives in Oomfi.Gui.
-            Color        = null,
+            Color = null,
         };
     }
 }

@@ -374,8 +374,8 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         if (pin.Options is not null)
         {
             var isEmpty = value is null
-                || value is NodeValue.Null
-                || (value is NodeValue.Text t && t.Value.Length == 0);
+                          || value is NodeValue.Null
+                          || (value is NodeValue.Text t && t.Value.Length == 0);
             if (isEmpty && pin.Options.Count > 0)
                 value = new NodeValue.Text(pin.Options[0]);
             var s = ComfyParamSurfaceHelpers.DisplayString(comfyValue);
@@ -580,9 +580,9 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
             default:
             {
                 if (pin.Options is not { Count: > 0 }) return false;
-                var preview = ComfyParamSurfaceHelpers.DisplayString(value);
+                var preview                      = ComfyParamSurfaceHelpers.DisplayString(value);
                 if (preview.Length == 0) preview = pin.Options[0];
-                var capture = false;
+                var capture                      = false;
                 if (ImGui.BeginCombo(wid, preview))
                 {
                     capture = true;

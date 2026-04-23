@@ -22,8 +22,8 @@ public sealed class AppearanceTab : IPrefTab
     private const int DarkMode  = 0;
     private const int LightMode = 1;
 
-    public string TabId => "appearance";
-    public string TabIcon => "palette";
+    public string TabId    => "appearance";
+    public string TabIcon  => "palette";
     public string TabLabel => "Appearance";
 
     private readonly OmfiThemePrefs _theme;
@@ -36,9 +36,9 @@ public sealed class AppearanceTab : IPrefTab
         Action onThemeChanged,
         Action<string> notify)
     {
-        _theme = theme;
+        _theme          = theme;
         _onThemeChanged = onThemeChanged;
-        _notify = notify;
+        _notify         = notify;
         _lastThemeState = ThemeState();
     }
 
@@ -61,12 +61,12 @@ public sealed class AppearanceTab : IPrefTab
 
     private string ThemeState()
     {
-        var t = _theme;
-        var accent = string.Join(",", t.Accent.Select(v => v.ToString("F3")));
+        var t        = _theme;
+        var accent   = string.Join(",", t.Accent.Select(v => v.ToString("F3")));
         var accentBg = string.Join(",", t.AccentBg.Select(v => v.ToString("F3")));
         return $"mode={t.Mode} follow={(t.FollowSystemTheme ? 1 : 0)} " +
-            $"brightness={t.Brightness:F2} accent=({accent}) accent_bg=({accentBg}) " +
-            $"selection={t.NodeSelectionHighlightMode} context={t.NodeContextHighlightMode}";
+               $"brightness={t.Brightness:F2} accent=({accent}) accent_bg=({accentBg}) " +
+               $"selection={t.NodeSelectionHighlightMode} context={t.NodeContextHighlightMode}";
     }
 
     private void TraceThemeChange()
@@ -77,7 +77,8 @@ public sealed class AppearanceTab : IPrefTab
         _lastThemeState = state;
     }
 
-    public IReadOnlyList<PrefTabGroup> PrefGroups() => [
+    public IReadOnlyList<PrefTabGroup> PrefGroups() =>
+    [
         new PrefTabGroup(PrefTabGroupKind.Standard, GuiStandard),
         new PrefTabGroup(PrefTabGroupKind.Extension, GuiExtensions),
     ];
@@ -89,7 +90,7 @@ public sealed class AppearanceTab : IPrefTab
 
     private void GuiModePref()
     {
-        var prefs = _theme;
+        var prefs    = _theme;
         var defaults = OmfiThemePrefs.CreateDefault();
 
         ImGui.TableNextRow();
@@ -131,16 +132,16 @@ public sealed class AppearanceTab : IPrefTab
             _theme,
             modeOverride: mode,
             followSystemThemeOverride: false));
-        var draw = ImGui.GetWindowDrawList();
-        var pos = ImGui.GetCursorScreenPos();
-        var size = new Vector2(84, 34);
+        var draw    = ImGui.GetWindowDrawList();
+        var pos     = ImGui.GetCursorScreenPos();
+        var size    = new Vector2(84, 34);
         var clicked = ImGui.InvisibleButton($"##{uid}", size);
 
-        var xmin = pos.X;
-        var ymin = pos.Y;
-        var xmax = pos.X + size.X;
-        var ymax = pos.Y + size.Y;
-        var mid = xmin + size.X * 0.62f;
+        var xmin    = pos.X;
+        var ymin    = pos.Y;
+        var xmax    = pos.X + size.X;
+        var ymax    = pos.Y + size.Y;
+        var mid     = xmin + size.X * 0.62f;
         var headerY = ymin + 8f;
         var accentY = ymin + size.Y * 0.52f;
 
@@ -159,7 +160,7 @@ public sealed class AppearanceTab : IPrefTab
 
     private void GuiStandard()
     {
-        var prefs = _theme;
+        var prefs    = _theme;
         var defaults = OmfiThemePrefs.CreateDefault();
 
         if (PrefEditor.BeginTable("appearance_standard", 2, PrefEditor.PrefsTableFlags))
@@ -196,7 +197,7 @@ public sealed class AppearanceTab : IPrefTab
 
     private void GuiExtensions()
     {
-        var prefs = _theme;
+        var prefs    = _theme;
         var defaults = OmfiThemePrefs.CreateDefault();
 
         if (PrefEditor.BeginTable("appearance_extensions", 2, PrefEditor.PrefsTableFlags))
@@ -244,9 +245,9 @@ public sealed class AppearanceTab : IPrefTab
         string modeTip,
         string colorTip)
     {
-        var prefs = _theme;
+        var prefs    = _theme;
         var defaults = OmfiThemePrefs.CreateDefault();
-        var palette = HoloqTheme.ResolveThemePalette(new ThemePrefsAdapter(prefs));
+        var palette  = HoloqTheme.ResolveThemePalette(new ThemePrefsAdapter(prefs));
         var style = HoloqTheme.ResolveNodeEditorStyle(new ThemePrefsAdapter(
             prefs,
             selectionModeOverride: modeAttr == nameof(prefs.NodeSelectionHighlightMode) ? 0 : null,
@@ -257,9 +258,9 @@ public sealed class AppearanceTab : IPrefTab
             : (Vec4)style["node_border_context"];
         var accentLane = palette[PaletteSlot.AccentActive];
 
-        var currentMode = (int)PrefEditor.GetAttr(prefs, modeAttr)!;
+        var currentMode  = (int)PrefEditor.GetAttr(prefs, modeAttr)!;
         var currentColor = ToTuple((float[])PrefEditor.GetAttr(prefs, colorAttr)!);
-        var defaultMode = (int)PrefEditor.GetAttr(defaults, modeAttr)!;
+        var defaultMode  = (int)PrefEditor.GetAttr(defaults, modeAttr)!;
         var defaultColor = ToTuple((float[])PrefEditor.GetAttr(defaults, colorAttr)!);
 
         var result = PrefEditor.RowRoutedColor(
@@ -292,10 +293,10 @@ public sealed class AppearanceTab : IPrefTab
     private sealed class ThemePrefsAdapter : IThemePrefs
     {
         private readonly OmfiThemePrefs _prefs;
-        private readonly int? _modeOverride;
-        private readonly bool? _followSystemThemeOverride;
-        private readonly int? _selectionModeOverride;
-        private readonly int? _contextModeOverride;
+        private readonly int?           _modeOverride;
+        private readonly bool?          _followSystemThemeOverride;
+        private readonly int?           _selectionModeOverride;
+        private readonly int?           _contextModeOverride;
 
         public ThemePrefsAdapter(
             OmfiThemePrefs prefs,
@@ -304,22 +305,25 @@ public sealed class AppearanceTab : IPrefTab
             int? selectionModeOverride = null,
             int? contextModeOverride = null)
         {
-            this._prefs = prefs;
-            this._modeOverride = modeOverride;
+            this._prefs                     = prefs;
+            this._modeOverride              = modeOverride;
             this._followSystemThemeOverride = followSystemThemeOverride;
-            this._selectionModeOverride = selectionModeOverride;
-            this._contextModeOverride = contextModeOverride;
+            this._selectionModeOverride     = selectionModeOverride;
+            this._contextModeOverride       = contextModeOverride;
         }
 
-        public Vec4 Accent => ToVec4(_prefs.Accent, new Vec4(0.80f, 0.16f, 0.16f, 1.00f));
-        public Vec4 AccentBg => ToVec4(_prefs.AccentBg, new Vec4(0.61f, 0.23f, 0.23f, 1.00f));
-        public float Brightness => _prefs.Brightness;
-        public ThemeMode Mode => (_modeOverride ?? _prefs.Mode) == LightMode ? ThemeMode.Light : ThemeMode.Dark;
-        public bool FollowSystemTheme => _followSystemThemeOverride ?? _prefs.FollowSystemTheme;
-        public int NodeSelectionHighlightMode => _selectionModeOverride ?? _prefs.NodeSelectionHighlightMode;
+        public Vec4      Accent                     => ToVec4(_prefs.Accent, new Vec4(0.80f, 0.16f, 0.16f, 1.00f));
+        public Vec4      AccentBg                   => ToVec4(_prefs.AccentBg, new Vec4(0.61f, 0.23f, 0.23f, 1.00f));
+        public float     Brightness                 => _prefs.Brightness;
+        public ThemeMode Mode                       => (_modeOverride ?? _prefs.Mode) == LightMode ? ThemeMode.Light : ThemeMode.Dark;
+        public bool      FollowSystemTheme          => _followSystemThemeOverride ?? _prefs.FollowSystemTheme;
+        public int       NodeSelectionHighlightMode => _selectionModeOverride ?? _prefs.NodeSelectionHighlightMode;
+
         public Vec4 NodeSelectionHighlightColor =>
             ToVec4(_prefs.NodeSelectionHighlightColor, new Vec4(1f, 1f, 1f, 1f));
+
         public int NodeContextHighlightMode => _contextModeOverride ?? _prefs.NodeContextHighlightMode;
+
         public Vec4 NodeContextHighlightColor =>
             ToVec4(_prefs.NodeContextHighlightColor, new Vec4(1f, 1f, 1f, 1f));
 

@@ -3,7 +3,6 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json.Nodes;
 using SixLabors.ImageSharp;
-
 using Vibekit.Core.Util;
 
 namespace Oomfi.Platform;
@@ -59,7 +58,7 @@ public static class WorkflowIo
         }
 
         using var stream = File.OpenRead(path);
-        var data = JsonNode.Parse(stream) as JsonObject;
+        var       data   = JsonNode.Parse(stream) as JsonObject;
         if (data is null)
             return new WorkflowGraph(registry);
 
@@ -107,14 +106,14 @@ public static class WorkflowIo
         IReadOnlyDictionary<string, (float X, float Y)>? Positions,
         IReadOnlyDictionary<string, (float W, float H)>? Sizes,
         IReadOnlyDictionary<string, NodeTypeDef> Fallbacks
-    ) PrepareLoad(JsonObject data, NodeRegistry registry)
+        ) PrepareLoad(JsonObject data, NodeRegistry registry)
     {
         if (IsWebFormat(data))
             return LoadWebFormat(data, registry);
 
-        var document = ComfyPromptDocument.FromJson(data);
+        var document  = ComfyPromptDocument.FromJson(data);
         var positions = ReadVec2Map(data["_positions"] as JsonObject);
-        var sizes = ReadVec2Map(data["_sizes"] as JsonObject);
+        var sizes     = ReadVec2Map(data["_sizes"] as JsonObject);
         var fallbacks = SynthesizeApiFallbackTypes(registry, document);
         return (document, positions, sizes, fallbacks);
     }
@@ -135,7 +134,7 @@ public static class WorkflowIo
         IReadOnlyDictionary<string, (float X, float Y)>? Positions,
         IReadOnlyDictionary<string, (float W, float H)>? Sizes,
         IReadOnlyDictionary<string, NodeTypeDef> Fallbacks
-    ) LoadWebFormat(JsonObject data, NodeRegistry registry)
+        ) LoadWebFormat(JsonObject data, NodeRegistry registry)
     {
         var nodesList = data["nodes"] as JsonArray ?? [];
         var linksList = data["links"] as JsonArray ?? [];
@@ -261,7 +260,7 @@ public static class WorkflowIo
             // No definition — preserve positional data for fallback synthesis.
             for (var i = 0; i < widgetValues.Count; i++)
             {
-                var key = $"_widget_{i}";
+                var key                                   = $"_widget_{i}";
                 if (!inputs.ContainsKey(key)) inputs[key] = widgetValues[i];
             }
             return;
@@ -298,9 +297,9 @@ public static class WorkflowIo
             return value switch
             {
                 string s => inpDef.Combo.Contains(s),
-                bool    => false,
-                int i   => 0 <= i && i < inpDef.Combo.Count,
-                _ => false,
+                bool     => false,
+                int i    => 0 <= i && i < inpDef.Combo.Count,
+                _        => false,
             };
         }
         return inpDef.Type switch
@@ -309,7 +308,7 @@ public static class WorkflowIo
             "FLOAT"   => (value is int or float or double) && value is not bool,
             "BOOLEAN" => value is bool,
             "STRING"  => value is string,
-            _ => true, // connection-only inputs should already have been skipped
+            _         => true, // connection-only inputs should already have been skipped
         };
     }
 
@@ -319,9 +318,9 @@ public static class WorkflowIo
         {
             return value switch
             {
-                ComfyValue.Text text => inpDef.Combo.Contains(text.Value),
+                ComfyValue.Text text                          => inpDef.Combo.Contains(text.Value),
                 ComfyValue.Number number when number.Integral => 0 <= number.Value && number.Value < inpDef.Combo.Count,
-                _ => false,
+                _                                             => false,
             };
         }
 
@@ -331,7 +330,7 @@ public static class WorkflowIo
             "FLOAT"   => value is ComfyValue.Number,
             "BOOLEAN" => value is ComfyValue.Bool,
             "STRING"  => value is ComfyValue.Text,
-            _ => true, // connection-only inputs should already have been skipped
+            _         => true, // connection-only inputs should already have been skipped
         };
     }
 
@@ -374,9 +373,9 @@ public static class WorkflowIo
             foreach (var inpObj in nodeInputs)
             {
                 if (inpObj is not JsonObject inp) continue;
-                var isVirtual = inp["widget"] is not null;
-                object? dflt = null;
-                var multiline = false;
+                var     isVirtual = inp["widget"] is not null;
+                object? dflt      = null;
+                var     multiline = false;
                 if (isVirtual)
                 {
                     if (widgetIndex < widgetValues.Count)
@@ -404,11 +403,11 @@ public static class WorkflowIo
                 var val = widgetValues[i];
                 var wtype = val switch
                 {
-                    ComfyValue.Bool   => "BOOLEAN",
+                    ComfyValue.Bool                     => "BOOLEAN",
                     ComfyValue.Number n when n.Integral => "INT",
-                    ComfyValue.Number => "FLOAT",
-                    ComfyValue.Text => "STRING",
-                    _      => "STRING",
+                    ComfyValue.Number                   => "FLOAT",
+                    ComfyValue.Text                     => "STRING",
+                    _                                   => "STRING",
                 };
                 inputPins.Add(new PinDef
                 {
@@ -492,11 +491,12 @@ public static class WorkflowIo
             if (!classes.TryGetValue(ct, out var bucket))
             {
                 var label = ndata.Title ?? ct;
-                bucket = (label, new Dictionary<string, (bool, ComfyValue?)>(), new HashSet<int>());
+                bucket      = (label, new Dictionary<string, (bool, ComfyValue?)>(), new HashSet<int>());
                 classes[ct] = bucket;
             }
             if (outputsByNode.TryGetValue(nid, out var nodeOuts))
-                foreach (var idx in nodeOuts) bucket.Outputs.Add(idx);
+                foreach (var idx in nodeOuts)
+                    bucket.Outputs.Add(idx);
 
             foreach (var (key, val) in ndata.Inputs)
             {
@@ -535,13 +535,13 @@ public static class WorkflowIo
                 var sample = entry.Sample;
                 var typeName = sample switch
                 {
-                    ComfyValue.Bool => "BOOLEAN",
+                    ComfyValue.Bool                     => "BOOLEAN",
                     ComfyValue.Number n when n.Integral => "INT",
-                    ComfyValue.Number => "FLOAT",
-                    _      => "STRING",
+                    ComfyValue.Number                   => "FLOAT",
+                    _                                   => "STRING",
                 };
                 var defaultValue = sample is null ? null : JsonHelpers.JsonNodeToLegacyObject(sample.ToJson());
-                var multiline = defaultValue is string s && s.Contains('\n');
+                var multiline    = defaultValue is string s && s.Contains('\n');
                 inputPins.Add(new PinDef
                 {
                     Name              = key,
@@ -596,7 +596,7 @@ public static class WorkflowIo
         var dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
-        var data = wf.Serialize();
+        var       data   = wf.Serialize();
         using var stream = File.Create(path);
         using var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
         data.WriteTo(writer, OomfiPlatformJson.Default.Options);
@@ -755,7 +755,8 @@ public static class WorkflowIo
 
     private static bool TryReadVec2(JsonNode? raw, out float x, out float y)
     {
-        x = 0; y = 0;
+        x = 0;
+        y = 0;
         if (raw is JsonArray list && list.Count >= 2)
         {
             x = JsonHelpers.ToFloat(list[0]) ?? 0f;
@@ -767,9 +768,9 @@ public static class WorkflowIo
 
     private static Dictionary<string, string> ReadPngTextViaImageSharp(string path)
     {
-        using var image = Image.Load(path);
-        var png = image.Metadata.GetPngMetadata();
-        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        using var image  = Image.Load(path);
+        var       png    = image.Metadata.GetPngMetadata();
+        var       result = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var text in png.TextData)
         {
             if (!string.IsNullOrEmpty(text.Keyword))
@@ -780,7 +781,7 @@ public static class WorkflowIo
 
     private static Dictionary<string, string> ReadPngTextChunksRaw(string path)
     {
-        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        var       result = new Dictionary<string, string>(StringComparer.Ordinal);
         using var stream = File.OpenRead(path);
 
         Span<byte> signature = stackalloc byte[8];
@@ -791,7 +792,7 @@ public static class WorkflowIo
         Span<byte> header = stackalloc byte[8];
         while (ReadExactly(stream, header))
         {
-            var length = BinaryPrimitives.ReadUInt32BigEndian(header[..4]);
+            var length    = BinaryPrimitives.ReadUInt32BigEndian(header[..4]);
             var chunkType = Encoding.ASCII.GetString(header[4..8]);
             if (length > int.MaxValue) break;
 
@@ -814,32 +815,32 @@ public static class WorkflowIo
         out string value)
     {
         keyword = "";
-        value = "";
+        value   = "";
         return chunkType switch
         {
             "tEXt" => TryDecodeTextChunk(data, out keyword, out value),
             "zTXt" => TryDecodeCompressedTextChunk(data, out keyword, out value),
             "iTXt" => TryDecodeInternationalTextChunk(data, out keyword, out value),
-            _ => false,
+            _      => false,
         };
     }
 
     private static bool TryDecodeTextChunk(byte[] data, out string keyword, out string value)
     {
         keyword = "";
-        value = "";
+        value   = "";
         var split = Array.IndexOf(data, (byte)0);
         if (split <= 0) return false;
 
         keyword = Encoding.Latin1.GetString(data, 0, split);
-        value = Encoding.Latin1.GetString(data, split + 1, data.Length - split - 1);
+        value   = Encoding.Latin1.GetString(data, split + 1, data.Length - split - 1);
         return !string.IsNullOrEmpty(keyword);
     }
 
     private static bool TryDecodeCompressedTextChunk(byte[] data, out string keyword, out string value)
     {
         keyword = "";
-        value = "";
+        value   = "";
         var split = Array.IndexOf(data, (byte)0);
         if (split <= 0 || split + 2 > data.Length) return false;
         if (data[split + 1] != 0) return false; // PNG zTXt compression method: zlib/deflate.
@@ -847,13 +848,13 @@ public static class WorkflowIo
         try
         {
             keyword = Encoding.Latin1.GetString(data, 0, split);
-            value = InflateZlibText(data.AsSpan(split + 2));
+            value   = InflateZlibText(data.AsSpan(split + 2));
             return !string.IsNullOrEmpty(keyword);
         }
         catch (InvalidDataException)
         {
             keyword = "";
-            value = "";
+            value   = "";
             return false;
         }
     }
@@ -861,14 +862,14 @@ public static class WorkflowIo
     private static bool TryDecodeInternationalTextChunk(byte[] data, out string keyword, out string value)
     {
         keyword = "";
-        value = "";
+        value   = "";
         var split = Array.IndexOf(data, (byte)0);
         if (split <= 0 || split + 3 > data.Length) return false;
 
         keyword = Encoding.Latin1.GetString(data, 0, split);
-        var compressed = data[split + 1] == 1;
+        var compressed        = data[split + 1] == 1;
         var compressionMethod = data[split + 2];
-        var cursor = split + 3;
+        var cursor            = split + 3;
 
         var languageEnd = Array.IndexOf(data, (byte)0, cursor);
         if (languageEnd < 0) return false;
@@ -889,7 +890,7 @@ public static class WorkflowIo
             catch (InvalidDataException)
             {
                 keyword = "";
-                value = "";
+                value   = "";
                 return false;
             }
         }
@@ -902,8 +903,8 @@ public static class WorkflowIo
 
     private static string InflateZlibText(ReadOnlySpan<byte> compressed)
     {
-        using var input = new MemoryStream(compressed.ToArray());
-        using var zlib = new ZLibStream(input, CompressionMode.Decompress);
+        using var input  = new MemoryStream(compressed.ToArray());
+        using var zlib   = new ZLibStream(input, CompressionMode.Decompress);
         using var output = new MemoryStream();
         zlib.CopyTo(output);
         return Encoding.UTF8.GetString(output.ToArray());

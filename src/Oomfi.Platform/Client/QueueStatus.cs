@@ -10,7 +10,7 @@ public sealed class QueueStatus
 {
     public List<QueueItem> Running { get; set; } = new();
     public List<QueueItem> Pending { get; set; } = new();
-    public JsonObject? Extra { get; set; }
+    public JsonObject?     Extra   { get; set; }
 
     public static QueueStatus FromJson(JsonNode? node)
     {
@@ -32,7 +32,7 @@ public sealed class QueueStatus
         {
             Running = Parse(obj, "queue_running"),
             Pending = Parse(obj, "queue_pending"),
-            Extra = ComfyJson.ExtraOrNull(obj, "queue_running", "queue_pending"),
+            Extra   = ComfyJson.ExtraOrNull(obj, "queue_running", "queue_pending"),
         };
     }
 
@@ -43,9 +43,11 @@ public sealed class QueueStatus
             if (!d.TryGetValue(key, out var v) || v is not IEnumerable<object?> list) return new();
             var result = new List<QueueItem>();
             foreach (var e in list)
-                if (e is IReadOnlyList<object?> tup) result.Add(QueueItem.FromRaw(tup));
+                if (e is IReadOnlyList<object?> tup)
+                    result.Add(QueueItem.FromRaw(tup));
             return result;
         }
+
         return new QueueStatus
         {
             Running = Parse(data, "queue_running"),

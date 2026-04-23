@@ -66,7 +66,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
     // supervisor derives the correct env-var key (OOMFI_DEV_CHILD).
     public const    string TITLE = "oomfi";
     public override string AppId => "oomfi";
-    public const    string DESCRIPTION   = "Native ComfyUI frontend";
+    public const    string DESCRIPTION    = "Native ComfyUI frontend";
     public const    string PREFER_BACKEND = "sdl3";
 
     // --- construction inputs -----------------------------------------------
@@ -194,7 +194,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
 
         // Breadcrumb palette — severity still overrides when warn/err hit.
         TraceColors.Register("app.run", TraceColors.Error);
-        TraceColors.Register("oomfi",   TraceColors.Highlight);
+        TraceColors.Register("oomfi", TraceColors.Highlight);
     }
 
     // ════════════════════════════════════════════════════════════════════

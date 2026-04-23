@@ -11,11 +11,11 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class QueueItem
 {
-    public int Number { get; set; }
-    public string PromptId { get; set; } = "";
-    public ComfyPromptDocument? Prompt { get; set; }
-    public JsonObject? ExtraData { get; set; }
-    public List<string> OutputNodeIds { get; set; } = new();
+    public int                  Number        { get; set; }
+    public string               PromptId      { get; set; } = "";
+    public ComfyPromptDocument? Prompt        { get; set; }
+    public JsonObject?          ExtraData     { get; set; }
+    public List<string>         OutputNodeIds { get; set; } = new();
 
     public static QueueItem FromJson(JsonArray entry)
     {
@@ -43,8 +43,8 @@ public sealed class QueueItem
             PromptId = entry.Count > 1 && entry[1] is not null
                 ? entry[1]!.GetValue<string>()
                 : "",
-            Prompt = prompt,
-            ExtraData = extraData,
+            Prompt        = prompt,
+            ExtraData     = extraData,
             OutputNodeIds = outputNodeIds,
         };
     }
@@ -56,7 +56,7 @@ public sealed class QueueItem
 
         return new QueueItem
         {
-            Number = entry.Count > 0 && entry[0] is int n ? n : 0,
+            Number   = entry.Count > 0 && entry[0] is int n ? n : 0,
             PromptId = Get(entry, 1, ""),
             Prompt = entry.Count > 2 && entry[2] is IReadOnlyDictionary<string, object?> p
                 ? ComfyPromptDocument.FromJson(JsonSerializer.SerializeToNode(p) as JsonObject ?? new JsonObject())
@@ -65,7 +65,8 @@ public sealed class QueueItem
                 ? JsonSerializer.SerializeToNode(ex) as JsonObject
                 : null,
             OutputNodeIds = entry.Count > 4 && entry[4] is IEnumerable<object?> onids
-                ? onids.OfType<string>().ToList() : new(),
+                ? onids.OfType<string>().ToList()
+                : new(),
         };
     }
 }

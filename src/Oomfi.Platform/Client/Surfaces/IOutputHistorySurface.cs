@@ -12,12 +12,13 @@ namespace Oomfi.Platform;
 /// </summary>
 public interface IOutputHistorySurface
 {
-    IReadOnlyList<OutputEntry> Entries { get; }
-    OutputEntry? Selected { get; }
+    IReadOnlyList<OutputEntry> Entries  { get; }
+    OutputEntry?               Selected { get; }
     string? WorkflowForPrompt(string? promptId);
     string? ActiveNodeForPrompt(string? promptId);
     void Select(OutputEntry entry);
     void Reveal(OutputEntry entry);
+
     void RecordLivePreview(
         string workflowId,
         int textureId,
@@ -26,6 +27,7 @@ public interface IOutputHistorySurface
         string? promptId = null,
         string? nodeId = null,
         byte[]? imageBytes = null);
+
     void RecordOutput(
         string workflowId,
         int textureId,

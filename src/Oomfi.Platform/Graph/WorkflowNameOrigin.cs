@@ -31,7 +31,7 @@ public static class WorkflowNameOrigins
         WorkflowNameOrigin.Default  => DefaultValue,
         WorkflowNameOrigin.Auto     => AutoValue,
         WorkflowNameOrigin.Explicit => ExplicitValue,
-        _ => ExplicitValue,
+        _                           => ExplicitValue,
     };
 
     public static WorkflowNameOrigin FromSerial(string? raw) => raw switch

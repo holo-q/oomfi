@@ -19,8 +19,8 @@ public sealed class OmfiThemePrefs : Prefs
     /// <summary>0 = dark, 1 = light. Matches Python's DARK_MODE / LIGHT_MODE.</summary>
     public int Mode { get; set; }
 
-    public bool FollowSystemTheme { get; set; }
-    public float Brightness { get; set; } = 1f;
+    public bool  FollowSystemTheme { get; set; }
+    public float Brightness        { get; set; } = 1f;
 
     /// <summary>Primary accent color (red room crimson). RGBA in 0..1.</summary>
     public float[] Accent { get; set; } = [0.80f, 0.16f, 0.16f, 1.00f];
@@ -30,10 +30,12 @@ public sealed class OmfiThemePrefs : Prefs
 
     /// <summary>Selected-node ring and marquee source. 0=theme, 1=accent, 2=custom.</summary>
     public int NodeSelectionHighlightMode { get; set; }
+
     public float[] NodeSelectionHighlightColor { get; set; } = [1f, 1f, 1f, 1f];
 
     /// <summary>Right-click context target outline. 0=theme, 1=accent, 2=custom.</summary>
     public int NodeContextHighlightMode { get; set; }
+
     public float[] NodeContextHighlightColor { get; set; } = [1f, 1f, 1f, 1f];
 
     public static OmfiThemePrefs CreateDefault() => new();
@@ -48,7 +50,7 @@ public sealed class OmfiThemePrefs : Prefs
     {
         // Minimal faithful rendering — expand as palette grows.
         return $"new OmfiThemePrefs {{ Mode = {p.Mode}, FollowSystemTheme = {p.FollowSystemTheme.ToString().ToLowerInvariant()}, " +
-            $"Brightness = {p.Brightness:F2}f, " +
-            $"Accent = new float[] {{ {string.Join("f, ", p.Accent.Select(v => v.ToString("F3")))}f }} }}";
+               $"Brightness = {p.Brightness:F2}f, " +
+               $"Accent = new float[] {{ {string.Join("f, ", p.Accent.Select(v => v.ToString("F3")))}f }} }}";
     }
 }

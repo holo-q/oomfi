@@ -13,7 +13,7 @@ public sealed record ComfyObjectInfoResponse(
 
     public static ComfyObjectInfoResponse FromJson(JsonNode? node)
     {
-        var obj = ComfyJson.AsObject(node);
+        var obj   = ComfyJson.AsObject(node);
         var nodes = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
         var extra = new JsonObject();
         foreach (var (key, value) in obj)

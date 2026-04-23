@@ -8,8 +8,8 @@ namespace Oomfi.Platform;
 /// </summary>
 public interface IWorkflowWorkspace
 {
-    IReadOnlyList<IWorkflowTab> Tabs { get; }
-    IWorkflowTab? Active { get; }
+    IReadOnlyList<IWorkflowTab> Tabs   { get; }
+    IWorkflowTab?               Active { get; }
     IWorkflowTab? FindById(string? workflowId);
     IWorkflowTab GetOrCreate(string workflowId, string? label = null);
     IWorkflowTab Create(string label, WorkflowGraph workflow);
@@ -21,7 +21,7 @@ public interface IWorkflowWorkspace
 
 public interface IWorkflowTab
 {
-    string ID { get; }
-    string Label { get; }
+    string         ID       { get; }
+    string         Label    { get; }
     WorkflowGraph? Workflow { get; }
 }

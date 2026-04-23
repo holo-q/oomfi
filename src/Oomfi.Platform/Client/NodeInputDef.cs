@@ -7,10 +7,10 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class NodeInputDef
 {
-    public string Name { get; set; } = "";
-    public string Type { get; set; } = "";
-    public bool Required { get; set; } = true;
-    public List<string>? Combo { get; set; }
+    public string                                  Name        { get; set; } = "";
+    public string                                  Type        { get; set; } = "";
+    public bool                                    Required    { get; set; } = true;
+    public List<string>?                           Combo       { get; set; }
     public IReadOnlyDictionary<string, ComfyValue> Constraints { get; set; } = new Dictionary<string, ComfyValue>();
 
     /// <summary>Shorthand for Constraints["default"], or null.</summary>
@@ -68,19 +68,19 @@ public static class NodeInputParsing
             trace.TraceEvent("nodeinput.parse.combo", $"name={name} options={combo.Count}");
             return new NodeInputDef
             {
-                Name = name,
-                Type = "COMBO",
-                Required = required,
-                Combo = combo,
+                Name        = name,
+                Type        = "COMBO",
+                Required    = required,
+                Combo       = combo,
                 Constraints = spec.Constraints,
             };
         }
 
         var result = new NodeInputDef
         {
-            Name = name,
-            Type = spec.TypeSpec as string ?? "",
-            Required = required,
+            Name        = name,
+            Type        = spec.TypeSpec as string ?? "",
+            Required    = required,
             Constraints = spec.Constraints,
         };
         trace.TraceEvent("nodeinput.parse.typed", $"name={name} type={result.Type} constraints={result.Constraints.Count}");
@@ -128,13 +128,15 @@ public static class NodeInputParsing
     }
 
     public static DynamicComboOptionDef? GetDynamicComboOption(
-        ImmutableArray<DynamicComboOptionDef> options, ComfyValue? value)
+        ImmutableArray<DynamicComboOptionDef> options,
+        ComfyValue? value)
     {
         if (options.IsDefaultOrEmpty) return null;
         if (value is ComfyValue.Text key)
         {
             foreach (var opt in options)
-                if (opt.Key == key.Value) return opt;
+                if (opt.Key == key.Value)
+                    return opt;
         }
         return options[0];
     }
@@ -212,9 +214,9 @@ public static class NodeInputParsing
 
     private static object? ToLegacyObject(ComfyValue value) => value switch
     {
-        ComfyValue.Text text => text.Value,
+        ComfyValue.Text text   => text.Value,
         ComfyValue.Array array => array.Items.Select(ToLegacyObject).ToList(),
-        _ => JsonHelpers.JsonNodeToLegacyObject(value.ToJson()),
+        _                      => JsonHelpers.JsonNodeToLegacyObject(value.ToJson()),
     };
 
     private static bool TryGetText(IReadOnlyDictionary<string, ComfyValue> props, string key, out string value)

@@ -4,8 +4,11 @@ namespace Oomfi.Platform;
 public abstract record ParamValue
 {
     public sealed record Str(string Value) : ParamValue;
+
     public sealed record Int(int Value) : ParamValue;
+
     public sealed record Float(float Value) : ParamValue;
+
     public sealed record Bool(bool Value) : ParamValue;
 }
 

@@ -98,8 +98,8 @@ public static class WorkflowNaming
         }
 
         var text = (raw?.ToString() ?? string.Empty).Trim();
-        if (text == WorkflowNameOrigins.DefaultValue)  return WorkflowNameOrigin.Default;
-        if (text == WorkflowNameOrigins.AutoValue)     return WorkflowNameOrigin.Auto;
+        if (text == WorkflowNameOrigins.DefaultValue) return WorkflowNameOrigin.Default;
+        if (text == WorkflowNameOrigins.AutoValue) return WorkflowNameOrigin.Auto;
         if (text == WorkflowNameOrigins.ExplicitValue) return WorkflowNameOrigin.Explicit;
 
         if (savePath is null && IsDefaultBirthName(name))
@@ -170,9 +170,9 @@ public static class WorkflowNaming
             roots = nodes.Keys.ToList();
 
         roots.Sort(SortCompare);
-        WorkflowNameSignal? best = null;
-        var seen  = new Dictionary<string, int>();
-        var queue = new Queue<(string NodeId, int Distance)>();
+        WorkflowNameSignal? best  = null;
+        var                 seen  = new Dictionary<string, int>();
+        var                 queue = new Queue<(string NodeId, int Distance)>();
         foreach (var r in roots) queue.Enqueue((r, 0));
 
         while (queue.Count > 0)
@@ -180,7 +180,7 @@ public static class WorkflowNaming
             var (nodeId, distance) = queue.Dequeue();
             if (seen.TryGetValue(nodeId, out var prev) && prev <= distance) continue;
             seen[nodeId] = distance;
-            var match = MatchNode(facts[nodeId], distance);
+            var match                           = MatchNode(facts[nodeId], distance);
             if (SignalBetter(match, best)) best = match;
             if (incoming.TryGetValue(nodeId, out var parents))
             {
@@ -195,8 +195,8 @@ public static class WorkflowNaming
 
     private static NodeFacts ComputeNodeFacts(WorkflowGraph workflow, string nodeId)
     {
-        var node = workflow.GetNode(nodeId) ?? throw new InvalidOperationException($"node {nodeId} not found");
-        var tdef = workflow.GetNodeType(node.typeId);
+        var node      = workflow.GetNode(nodeId) ?? throw new InvalidOperationException($"node {nodeId} not found");
+        var tdef      = workflow.GetNodeType(node.typeId);
         var textParts = new List<string> { node.typeId };
         var pinTypes  = new HashSet<string>(StringComparer.Ordinal);
         if (tdef is not null)
@@ -255,7 +255,7 @@ public static class WorkflowNaming
     private static string AllocateFamilyName(string family, string currentName, IReadOnlyList<string> siblingNames)
     {
         var currentIdx = FamilyNameIndex(currentName, family);
-        var used = new HashSet<int>();
+        var used       = new HashSet<int>();
         foreach (var name in siblingNames)
         {
             var idx = FamilyNameIndex(name, family);
@@ -282,7 +282,8 @@ public static class WorkflowNaming
     {
         var sb = new System.Text.StringBuilder(text.Length);
         foreach (var ch in text)
-            if (char.IsLetterOrDigit(ch)) sb.Append(char.ToLowerInvariant(ch));
+            if (char.IsLetterOrDigit(ch))
+                sb.Append(char.ToLowerInvariant(ch));
         return sb.ToString();
     }
 

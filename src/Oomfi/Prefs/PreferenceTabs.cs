@@ -1,5 +1,3 @@
-
-
 using Vibekit.Core.Chrome;
 using Vibekit.Core.Render;
 using Vibekit.Platform.Windows;
@@ -32,7 +30,8 @@ public static class PreferenceTabs
     /// The extension method <see cref="BuildPreferencesTabs"/> wraps this
     /// so the actual call site in <c>OomfiApp</c> stays typed.</para>
     /// </summary>
-    public static IReadOnlyList<IPrefTab> Build(OomfiApp host) => [
+    public static IReadOnlyList<IPrefTab> Build(OomfiApp host) =>
+    [
         new AppearanceTab(
             theme: host.Prefs.Get<OmfiThemePrefs>(),
             onThemeChanged: host.Theme.ApplyAndSave,

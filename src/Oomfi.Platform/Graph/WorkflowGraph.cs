@@ -33,13 +33,13 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.workflow_graph");
+    private static readonly TraceLogger _trace       = TraceLogger.Get("oomfi.workflow_graph");
     private static readonly TraceLogger _bridgeTrace = TraceLogger.Get("oomfi.comfy.bridge");
 
-    private readonly NodeRegistry                    _registry;
-    private readonly Dictionary<string, NodeTypeDef> _typeCache     = new();
-    private readonly Dictionary<string, NodeTypeDef> _fallbackTypes = new();
-    private readonly Dictionary<string, Dictionary<string, ComfyValue>> _nodeParams = new();
+    private readonly NodeRegistry                                       _registry;
+    private readonly Dictionary<string, NodeTypeDef>                    _typeCache     = new();
+    private readonly Dictionary<string, NodeTypeDef>                    _fallbackTypes = new();
+    private readonly Dictionary<string, Dictionary<string, ComfyValue>> _nodeParams    = new();
 
     public WorkflowGraph(NodeRegistry registry)
     {
@@ -61,7 +61,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
     /// </summary>
     public static WorkflowGraph Load(ComfyPromptDocument document, NodeRegistry registry)
     {
-        var wf = new WorkflowGraph(registry);
+        var wf        = new WorkflowGraph(registry);
         var fallbacks = WorkflowIo.SynthesizeApiFallbackTypes(registry, document);
         wf.LoadApiFormat(document, fallbackTypes: fallbacks);
         return wf;
@@ -84,7 +84,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
     {
         graphNodes.TryGetValue(nodeId, out var node);
         var resolvedTypeId = typeId ?? node?.typeId ?? string.Empty;
-        var storedTitle = node?.title ?? string.Empty;
+        var storedTitle    = node?.title ?? string.Empty;
         var defaultTitle = (tdef is not null && !string.IsNullOrEmpty(tdef.Label))
             ? tdef.Label
             : DefaultNodeTitle(resolvedTypeId);
@@ -201,8 +201,8 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
         static int Cmp(string a, string b) => NodeIdSortKey(a).CompareTo(NodeIdSortKey(b));
 
         var ready = indegree.Where(kv => kv.Value == 0)
-                            .Select(kv => kv.Key)
-                            .ToList();
+            .Select(kv => kv.Key)
+            .ToList();
         ready.Sort(Cmp);
         var ordered = new List<string>();
         while (ready.Count > 0)
@@ -226,7 +226,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
             }
         }
 
-        var seen = new HashSet<string>(ordered);
+        var seen      = new HashSet<string>(ordered);
         var leftovers = graphNodes.Keys.Where(nid => !seen.Contains(nid)).ToList();
         leftovers.Sort(Cmp);
         ordered.AddRange(leftovers);
@@ -259,8 +259,8 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
         }
         ComboHelpers.NormalizeInputs(comfyParameters, cdef.Inputs);
 
-        var title = !string.IsNullOrEmpty(cdef.DisplayName) ? cdef.DisplayName : typeId;
-        var tdef  = TypeConversion.ConvertComfyToTypeDef(cdef);
+        var title    = !string.IsNullOrEmpty(cdef.DisplayName) ? cdef.DisplayName : typeId;
+        var tdef     = TypeConversion.ConvertComfyToTypeDef(cdef);
         var bodySize = NodeSizing.CalcNodeBodySize(tdef, title);
         _nodeParams[nid] = comfyParameters;
 
@@ -272,8 +272,8 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
             size: new Size2(bodySize.X, bodySize.Y),
             title: title,
             flags: new NodeFlags());
-        graphNodes[nid] = node;
-        version += 1;
+        graphNodes[nid] =  node;
+        version         += 1;
         return node;
     }
 
@@ -340,7 +340,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
     /// <summary>Restart-stable JSON payload with positions and sizes.</summary>
     public JsonObject Serialize()
     {
-        var data = ToApiJson();
+        var data    = ToApiJson();
         var posData = new JsonObject();
         var szData  = new JsonObject();
         foreach (var (nid, node) in graphNodes)
@@ -527,10 +527,12 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
         if (cdef is not null)
         {
             for (var i = 0; i < cdef.OutputName.Count; i++)
-                if (cdef.OutputName[i] == pinName) return i;
+                if (cdef.OutputName[i] == pinName)
+                    return i;
             // Fallback: try output type names
             for (var i = 0; i < cdef.Output.Count; i++)
-                if (cdef.Output[i] == pinName) return i;
+                if (cdef.Output[i] == pinName)
+                    return i;
             return null;
         }
 
@@ -539,7 +541,8 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
         {
             var outPins = fb.Outputs.Where(p => p.Direction == PinDirection.Output).ToList();
             for (var i = 0; i < outPins.Count; i++)
-                if (outPins[i].Name == pinName) return i;
+                if (outPins[i].Name == pinName)
+                    return i;
         }
         return null;
     }
@@ -565,8 +568,8 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
         if (val is NodeValue.Array nodeArray)
             return nodeArray.Items.Count == 2 && nodeArray.Items[0] is NodeValue.Text && nodeArray.Items[1] is NodeValue.Number { Integral: true };
         if (val is not IReadOnlyList<object?> list || list.Count != 2) return false;
-        var a = list[0];
-        var b = list[1];
+        var a     = list[0];
+        var b     = list[1];
         var isStr = a is string;
         var isInt = b is int or long or short or byte ||
                     (b is JsonElement je && je.ValueKind == JsonValueKind.Number);
@@ -584,7 +587,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
         if (!graphNodes.TryGetValue(nodeId, out var node)) return;
         var comfyValue = value ?? new ComfyValue.Null();
         var parameters = GetComfyParams(nodeId);
-        parameters[key] = comfyValue;
+        parameters[key]   = comfyValue;
         node.@params[key] = ToGraphParam(comfyValue);
         version++;
     }
@@ -630,29 +633,29 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
 
     internal static NodeValue ToNodeValue(ComfyValue value) => value switch
     {
-        ComfyValue.Null => NodeValue.NullValue,
-        ComfyValue.Bool b => new NodeValue.Bool(b.Value),
+        ComfyValue.Null     => NodeValue.NullValue,
+        ComfyValue.Bool b   => new NodeValue.Bool(b.Value),
         ComfyValue.Number n => new NodeValue.Number(n.Value, n.Integral),
-        ComfyValue.Text t => new NodeValue.Text(t.Value),
-        ComfyValue.Link l => new NodeValue.Array([new NodeValue.Text(l.SourceNodeId), new NodeValue.Number(l.OutputIndex, true)]),
-        ComfyValue.Array a => new NodeValue.Array(a.Items.Select(ToNodeValue).ToArray()),
+        ComfyValue.Text t   => new NodeValue.Text(t.Value),
+        ComfyValue.Link l   => new NodeValue.Array([new NodeValue.Text(l.SourceNodeId), new NodeValue.Number(l.OutputIndex, true)]),
+        ComfyValue.Array a  => new NodeValue.Array(a.Items.Select(ToNodeValue).ToArray()),
         ComfyValue.Object o => new NodeValue.Object(o.Properties.ToDictionary(kv => kv.Key, kv => ToNodeValue(kv.Value), StringComparer.Ordinal)),
-        _ => NodeValue.NullValue,
+        _                   => NodeValue.NullValue,
     };
 
     internal static ComfyValue ToComfyValue(NodeValue? value)
     {
         var comfyValue = value switch
         {
-            null => new ComfyValue.Null(),
-            NodeValue.Null => new ComfyValue.Null(),
-            NodeValue.Bool b => new ComfyValue.Bool(b.Value),
-            NodeValue.Number n => new ComfyValue.Number(n.Value, n.Integral),
-            NodeValue.Text t => new ComfyValue.Text(t.Value),
-            NodeValue.Array a => ToComfyArray(a.Items),
-            NodeValue.Object o => new ComfyValue.Object(o.Props.ToDictionary(kv => kv.Key, kv => ToComfyValue(kv.Value), StringComparer.Ordinal)),
+            null                      => new ComfyValue.Null(),
+            NodeValue.Null            => new ComfyValue.Null(),
+            NodeValue.Bool b          => new ComfyValue.Bool(b.Value),
+            NodeValue.Number n        => new ComfyValue.Number(n.Value, n.Integral),
+            NodeValue.Text t          => new ComfyValue.Text(t.Value),
+            NodeValue.Array a         => ToComfyArray(a.Items),
+            NodeValue.Object o        => new ComfyValue.Object(o.Props.ToDictionary(kv => kv.Key, kv => ToComfyValue(kv.Value), StringComparer.Ordinal)),
             NodeValue.OpaqueJson json => ComfyValue.FromJson(json.Payload),
-            _ => new ComfyValue.Null(),
+            _                         => new ComfyValue.Null(),
         };
         _bridgeTrace.TraceBoundary("node_value.to_comfy", $"node_kind={value?.GetType().Name ?? "null"} kind={comfyValue.GetType().Name}");
         return comfyValue;

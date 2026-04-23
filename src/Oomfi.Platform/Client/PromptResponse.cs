@@ -9,18 +9,19 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class PromptResponse
 {
-    public string PromptId { get; set; } = "";
-    public int Number { get; set; }
+    public string                      PromptId   { get; set; } = "";
+    public int                         Number     { get; set; }
     public Dictionary<string, object?> NodeErrors { get; set; } = new();
-    public string? Error { get; set; }
+    public string?                     Error      { get; set; }
 
     public static PromptResponse FromRaw(IReadOnlyDictionary<string, object?> data) => new()
     {
         PromptId = data.TryGetValue("prompt_id", out var p) && p is string ps ? ps : "",
-        Number = data.TryGetValue("number", out var n) && n is int ni ? ni : 0,
+        Number   = data.TryGetValue("number", out var n) && n is int ni ? ni : 0,
         NodeErrors = data.TryGetValue("node_errors", out var ne)
-            && ne is IReadOnlyDictionary<string, object?> ned
-                ? new Dictionary<string, object?>(ned) : new(),
+                     && ne is IReadOnlyDictionary<string, object?> ned
+            ? new Dictionary<string, object?>(ned)
+            : new(),
         Error = data.TryGetValue("error", out var e) ? e as string : null,
     };
 }

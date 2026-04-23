@@ -27,16 +27,14 @@ public sealed class ConsoleWindow : BaseWindow<OomfiApp>
 
     public sealed record LogEntry(double Timestamp, string Text, Vec4 Color);
 
-    private readonly List<LogEntry> _entries = [];
-    private bool _autoScroll = true;
-    private string _filterText = "";
+    private readonly List<LogEntry> _entries    = [];
+    private          bool           _autoScroll = true;
+    private          string         _filterText = "";
 
-    public override string Title => "Console";
-    public override string? Icon => null;
+    public override string  Title => "Console";
+    public override string? Icon  => null;
 
-    public ConsoleWindow(OomfiApp app) : base(app)
-    {
-    }
+    public ConsoleWindow(OomfiApp app) : base(app) { }
 
     /// <summary>Add a log entry. Evicts oldest when exceeding MaxEntries.</summary>
     public void Log(string text, Vec4? color = null)
@@ -53,7 +51,7 @@ public sealed class ConsoleWindow : BaseWindow<OomfiApp>
     public void OnNodeComplete(string promptId, string nodeId, IReadOnlyList<object> images)
     {
         // TODO[integration]: ImageRef type from Oomfi.Client (W12)
-        var n = images.Count;
+        var n      = images.Count;
         var suffix = n != 0 ? $" ({n} image{(n != 1 ? "s" : "")})" : "";
         Log($"  Node complete: {nodeId}{suffix}", colSuccess);
     }

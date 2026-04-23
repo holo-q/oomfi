@@ -19,11 +19,11 @@ public static class JsonHelpers
     {
         return v switch
         {
-            null => null,
-            JsonValue value when value.TryGetValue<float>(out var f) => f,
+            null                                                      => null,
+            JsonValue value when value.TryGetValue<float>(out var f)  => f,
             JsonValue value when value.TryGetValue<double>(out var d) => (float)d,
-            JsonValue value when value.TryGetValue<int>(out var i) => i,
-            JsonValue value when value.TryGetValue<long>(out var l) => l,
+            JsonValue value when value.TryGetValue<int>(out var i)    => i,
+            JsonValue value when value.TryGetValue<long>(out var l)   => l,
             JsonValue value when value.TryGetValue<string>(out var s) =>
                 float.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var r) ? r : null,
             _ => null,

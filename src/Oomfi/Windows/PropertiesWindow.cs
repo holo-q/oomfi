@@ -28,8 +28,8 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
 
     private readonly ParamSurface _params;
 
-    public override string Title => "Properties";
-    public override string? Icon => null;
+    public override string  Title => "Properties";
+    public override string? Icon  => null;
 
     public PropertiesWindow(OomfiApp app) : base(app)
     {
@@ -65,7 +65,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
             }
 
             var nodeId = selectedNodes[0];
-            var node = workflow.GetNode(nodeId);
+            var node   = workflow.GetNode(nodeId);
             if (node is null)
             {
                 ImGui.TextDisabled($"Node {nodeId} not found");
@@ -97,7 +97,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
             }
 
             var rendered = 0;
-            var inputs = typeDef.Inputs;
+            var inputs   = typeDef.Inputs;
             for (var i = 0; i < inputs.Count; i++)
             {
                 var pin = inputs[i];

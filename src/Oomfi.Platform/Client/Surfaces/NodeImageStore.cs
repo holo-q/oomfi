@@ -18,22 +18,22 @@ public sealed class NodeImageStore
         ("All files", "*"),
     ];
 
-    private readonly INotifier? _notifier;
-    private readonly NodeRegistry _registry;
-    private readonly IWorkflowWorkspace _workspace;
-    private readonly Func<string?> _activeWorkflowId;
+    private readonly INotifier?          _notifier;
+    private readonly NodeRegistry        _registry;
+    private readonly IWorkflowWorkspace  _workspace;
+    private readonly Func<string?>       _activeWorkflowId;
     private readonly Func<IWorkflowTab?> _activeWorkflow;
-    private readonly Func<string?> _selectedEditorNodeId;
-    private readonly Func<int, string?> _resolveGalleryDragPath;
-    private IComfyMediaServer? _server;
+    private readonly Func<string?>       _selectedEditorNodeId;
+    private readonly Func<int, string?>  _resolveGalleryDragPath;
+    private          IComfyMediaServer?  _server;
 
-    private readonly Dictionary<(string FolderType, string Path), NodeImagePreview> _previews = new();
-    private readonly HashSet<(string FolderType, string Path)> _previewFetches = new();
-    private readonly HashSet<(string FolderType, string Path)> _previewMisses = new();
-    private readonly List<PendingNodeImagePreview> _pendingPreviews = new();
-    private readonly List<PendingNodeImageAssignment> _pendingAssignments = new();
-    private PendingNodeImagePicker? _pendingPicker;
-    private string? _pendingPickerPath;
+    private readonly Dictionary<(string FolderType, string Path), NodeImagePreview> _previews           = new();
+    private readonly HashSet<(string FolderType, string Path)>                      _previewFetches     = new();
+    private readonly HashSet<(string FolderType, string Path)>                      _previewMisses      = new();
+    private readonly List<PendingNodeImagePreview>                                  _pendingPreviews    = new();
+    private readonly List<PendingNodeImageAssignment>                               _pendingAssignments = new();
+    private          PendingNodeImagePicker?                                        _pendingPicker;
+    private          string?                                                        _pendingPickerPath;
 
     public NodeImageStore(
         INotifier? notifier,
@@ -45,14 +45,14 @@ public sealed class NodeImageStore
         Func<int, string?> resolveGalleryDragPath,
         IComfyMediaServer? server = null)
     {
-        this._notifier = notifier;
-        this._registry = registry ?? throw new ArgumentNullException(nameof(registry));
-        this._workspace = workspace ?? throw new ArgumentNullException(nameof(workspace));
-        this._activeWorkflowId = activeWorkflowId ?? throw new ArgumentNullException(nameof(activeWorkflowId));
-        this._activeWorkflow = activeWorkflow ?? throw new ArgumentNullException(nameof(activeWorkflow));
-        this._selectedEditorNodeId = selectedEditorNodeId ?? throw new ArgumentNullException(nameof(selectedEditorNodeId));
+        this._notifier               = notifier;
+        this._registry               = registry ?? throw new ArgumentNullException(nameof(registry));
+        this._workspace              = workspace ?? throw new ArgumentNullException(nameof(workspace));
+        this._activeWorkflowId       = activeWorkflowId ?? throw new ArgumentNullException(nameof(activeWorkflowId));
+        this._activeWorkflow         = activeWorkflow ?? throw new ArgumentNullException(nameof(activeWorkflow));
+        this._selectedEditorNodeId   = selectedEditorNodeId ?? throw new ArgumentNullException(nameof(selectedEditorNodeId));
         this._resolveGalleryDragPath = resolveGalleryDragPath ?? throw new ArgumentNullException(nameof(resolveGalleryDragPath));
-        this._server = server;
+        this._server                 = server;
     }
 
     public void BindServer(IComfyMediaServer server) => this._server = server;
@@ -61,7 +61,7 @@ public sealed class NodeImageStore
     {
         _pendingPreviews.Clear();
         _pendingAssignments.Clear();
-        _pendingPicker = null;
+        _pendingPicker     = null;
         _pendingPickerPath = null;
         foreach (var preview in _previews.Values)
         {
@@ -117,7 +117,7 @@ public sealed class NodeImageStore
     {
         var workflowId = _activeWorkflowId();
         if (workflowId is null) return;
-        _pendingPicker = new PendingNodeImagePicker(workflowId, nodeId, pinName);
+        _pendingPicker     = new PendingNodeImagePicker(workflowId, nodeId, pinName);
         _pendingPickerPath = null;
         trace.TraceEvent("node_images.picker.open", $"workflow={workflowId} node={nodeId} pin={pinName}");
     }
@@ -152,10 +152,10 @@ public sealed class NodeImageStore
             }
             _previews[key] = new NodeImagePreview
             {
-                TextureId = checked((uint)textureId),
-                Width = width,
-                Height = height,
-                ImagePath = pending.ImagePath,
+                TextureId  = checked((uint)textureId),
+                Width      = width,
+                Height     = height,
+                ImagePath  = pending.ImagePath,
                 FolderType = pending.FolderType,
             };
             _previewMisses.Remove(key);
@@ -164,10 +164,10 @@ public sealed class NodeImageStore
 
     public void DrainDialogs()
     {
-        var path = _pendingPickerPath;
+        var path   = _pendingPickerPath;
         var picker = _pendingPicker;
         _pendingPickerPath = null;
-        _pendingPicker = null;
+        _pendingPicker     = null;
         if (!string.IsNullOrEmpty(path) && picker is not null)
         {
             RouteImagePath(path, workflowId: picker.WorkflowId, nodeId: picker.NodeId, pinName: picker.PinName);
@@ -220,9 +220,9 @@ public sealed class NodeImageStore
 
     private (string WorkflowId, string NodeId, string PinName)? SelectedLoadImageTarget()
     {
-        var workflow = _activeWorkflow()?.Workflow;
+        var workflow   = _activeWorkflow()?.Workflow;
         var workflowId = _activeWorkflowId();
-        var nodeId = _selectedEditorNodeId();
+        var nodeId     = _selectedEditorNodeId();
         if (workflow is null || workflowId is null || nodeId is null) return null;
         var node = workflow.GetNode(nodeId);
         if (node is null || !node.typeId.StartsWith("LoadImage", StringComparison.Ordinal)) return null;
@@ -236,14 +236,14 @@ public sealed class NodeImageStore
         if (selected is not null && !forceNewTab) return selected;
 
         var workflowId = _activeWorkflowId();
-        var workflow = _activeWorkflow()?.Workflow;
-        var tab = _workspace.Active;
+        var workflow   = _activeWorkflow()?.Workflow;
+        var tab        = _workspace.Active;
         if (workflow is null || workflowId is null || forceNewTab)
         {
-            var name = Path.GetFileNameWithoutExtension(path);
+            var name                             = Path.GetFileNameWithoutExtension(path);
             if (string.IsNullOrEmpty(name)) name = "Workflow";
-            tab = _workspace.Create(name, new WorkflowGraph(_registry));
-            workflow = tab.Workflow;
+            tab        = _workspace.Create(name, new WorkflowGraph(_registry));
+            workflow   = tab.Workflow;
             workflowId = tab.ID;
         }
         if (workflow is null || workflowId is null) return null;
@@ -271,7 +271,7 @@ public sealed class NodeImageStore
 
     private void ApplyAssignment(PendingNodeImageAssignment assignment)
     {
-        var tab = _workspace.FindById(assignment.WorkflowId);
+        var tab   = _workspace.FindById(assignment.WorkflowId);
         var model = tab?.Workflow;
         if (model is null) return;
         model.SetNodeParam(assignment.NodeId, assignment.PinName, new ComfyValue.Text(assignment.ImagePath));

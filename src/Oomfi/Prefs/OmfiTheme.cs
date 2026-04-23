@@ -24,7 +24,7 @@ public sealed class OmfiTheme
 
     public OmfiTheme(PrefsRegistry prefs, Func<object?> getRenderer)
     {
-        _prefs = prefs;
+        _prefs       = prefs;
         _getRenderer = getRenderer;
     }
 
@@ -32,8 +32,8 @@ public sealed class OmfiTheme
 
     public void Apply()
     {
-        var prefs = ThemePrefs();
-        var adapter = new ThemePrefsAdapter(prefs);
+        var prefs    = ThemePrefs();
+        var adapter  = new ThemePrefsAdapter(prefs);
         var renderer = _getRenderer();
         trace.TraceEvent("theme.runtime.apply", HoloqTheme.GetThemeSignature(adapter));
         HoloqTheme.ApplyHoloqTheme(adapter);
@@ -52,9 +52,9 @@ public sealed class OmfiTheme
     public void ToggleModeQuick()
     {
         var current = GetEffectiveMode();
-        var prefs = ThemePrefs();
+        var prefs   = ThemePrefs();
         prefs.FollowSystemTheme = false;
-        prefs.Mode = current == LightMode ? DarkMode : LightMode;
+        prefs.Mode              = current == LightMode ? DarkMode : LightMode;
         ApplyAndSave();
     }
 
@@ -72,16 +72,16 @@ public sealed class OmfiTheme
 
     public string GetModeTooltip()
     {
-        var prefs = ThemePrefs();
+        var prefs   = ThemePrefs();
         var current = GetEffectiveMode() == LightMode ? "light" : "dark";
         if (prefs.FollowSystemTheme)
         {
             return $"Following the automatic day/night heuristic and currently {current}. " +
-                "Click to pin the opposite mode. Full controls live in Edit > Preferences > Appearance.";
+                   "Click to pin the opposite mode. Full controls live in Edit > Preferences > Appearance.";
         }
         var opposite = current == "light" ? "dark" : "light";
         return $"Click to switch to {opposite} mode. " +
-            "Full controls live in Edit > Preferences > Appearance.";
+               "Full controls live in Edit > Preferences > Appearance.";
     }
 
     private sealed class ThemePrefsAdapter : IThemePrefs
@@ -93,15 +93,18 @@ public sealed class OmfiTheme
             this._prefs = prefs;
         }
 
-        public Vec4 Accent => ToVec4(_prefs.Accent, new Vec4(0.80f, 0.16f, 0.16f, 1.00f));
-        public Vec4 AccentBg => ToVec4(_prefs.AccentBg, new Vec4(0.61f, 0.23f, 0.23f, 1.00f));
-        public float Brightness => _prefs.Brightness;
-        public ThemeMode Mode => _prefs.Mode == LightMode ? ThemeMode.Light : ThemeMode.Dark;
-        public bool FollowSystemTheme => _prefs.FollowSystemTheme;
-        public int NodeSelectionHighlightMode => _prefs.NodeSelectionHighlightMode;
+        public Vec4      Accent                     => ToVec4(_prefs.Accent, new Vec4(0.80f, 0.16f, 0.16f, 1.00f));
+        public Vec4      AccentBg                   => ToVec4(_prefs.AccentBg, new Vec4(0.61f, 0.23f, 0.23f, 1.00f));
+        public float     Brightness                 => _prefs.Brightness;
+        public ThemeMode Mode                       => _prefs.Mode == LightMode ? ThemeMode.Light : ThemeMode.Dark;
+        public bool      FollowSystemTheme          => _prefs.FollowSystemTheme;
+        public int       NodeSelectionHighlightMode => _prefs.NodeSelectionHighlightMode;
+
         public Vec4 NodeSelectionHighlightColor =>
             ToVec4(_prefs.NodeSelectionHighlightColor, new Vec4(1f, 1f, 1f, 1f));
+
         public int NodeContextHighlightMode => _prefs.NodeContextHighlightMode;
+
         public Vec4 NodeContextHighlightColor =>
             ToVec4(_prefs.NodeContextHighlightColor, new Vec4(1f, 1f, 1f, 1f));
 
@@ -120,7 +123,7 @@ public sealed class OmfiTheme
 public sealed class OmfiThemeChromeProvider : ChromeRailProvider
 {
     public override string ProviderId => "oomfi-theme-mode";
-    public override int Priority => 20;
+    public override int    Priority   => 20;
 
     private readonly OmfiTheme _theme;
 
@@ -134,7 +137,7 @@ public sealed class OmfiThemeChromeProvider : ChromeRailProvider
         // TODO[integration]: ImGui.CalcTextSize returns Vec2; use current
         // style's frame padding once Vibekit.Core exposes Im.Style helper.
         var padded = ImGui.CalcTextSize(_theme.GetModeIcon()).X +
-            ImGui.GetStyle().FramePadding.X * 2f;
+                     ImGui.GetStyle().FramePadding.X * 2f;
         return Math.Max(ImGui.GetFrameHeight(), padded);
     }
 
