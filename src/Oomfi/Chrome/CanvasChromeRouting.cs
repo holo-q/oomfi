@@ -14,18 +14,6 @@ namespace Oomfi;
 /// </summary>
 public sealed record CanvasChromeRouting(TopToolbarMode TopToolbarMode, QueuePlacement QueuePlacement)
 {
-    public static CanvasChromeRouting FromLayoutConfig(IReadOnlyDictionary<string, object?> raw)
-    {
-        var rawTopToolbarMode = raw.TryGetValue("top_toolbar_mode", out var v) ? v : null;
-        if (rawTopToolbarMode is null)
-            rawTopToolbarMode = raw.TryGetValue("tools_layout", out var v2) ? v2 : "floating";
-        var top = CoerceTopToolbarMode(rawTopToolbarMode);
-        var queue = CoerceQueuePlacement(raw.TryGetValue("queue_placement", out var q) ? q : "card");
-        if (top == TopToolbarMode.Off && queue == QueuePlacement.Toolbar)
-            queue = QueuePlacement.Card;
-        return new CanvasChromeRouting(top, queue);
-    }
-
     public static CanvasChromeRouting FromLayoutConfig(JsonObject raw)
     {
         var rawTopToolbarMode = ReadString(raw, "top_toolbar_mode");
@@ -38,7 +26,7 @@ public sealed record CanvasChromeRouting(TopToolbarMode TopToolbarMode, QueuePla
         return new CanvasChromeRouting(top, queue);
     }
 
-    public static TopToolbarMode CoerceTopToolbarMode(object? raw) => raw switch
+    public static TopToolbarMode CoerceTopToolbarMode(string? raw) => raw switch
     {
         "above" or "inline" => TopToolbarMode.Inline,
         "floating" => TopToolbarMode.Floating,
@@ -46,7 +34,7 @@ public sealed record CanvasChromeRouting(TopToolbarMode TopToolbarMode, QueuePla
         _ => TopToolbarMode.Floating,
     };
 
-    public static QueuePlacement CoerceQueuePlacement(object? raw) => raw switch
+    public static QueuePlacement CoerceQueuePlacement(string? raw) => raw switch
     {
         "toolbar" => QueuePlacement.Toolbar,
         "card" => QueuePlacement.Card,

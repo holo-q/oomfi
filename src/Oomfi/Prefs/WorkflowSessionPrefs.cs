@@ -4,6 +4,7 @@
 // Prefs port. When the Prefs worker lands real types, these stubs should
 // be replaced in place (same namespace + same field names).
 
+using System.Text.Json.Nodes;
 using Oomfi.Platform;
 using Vibekit.Nodes;
 
@@ -42,7 +43,7 @@ public sealed class WorkflowTabSessionPrefs : IEquatable<WorkflowTabSessionPrefs
     public string BirthName { get; init; } = string.Empty;
     public WorkflowNameOrigin NameOrigin { get; init; } = WorkflowNameOrigin.Explicit;
     public string? SavePath { get; init; }
-    public IReadOnlyDictionary<string, object?>? WorkflowData { get; init; }
+    public JsonObject? WorkflowData { get; init; }
     public EditorSessionState Editor { get; init; } = new();
 
     public bool Equals(WorkflowTabSessionPrefs? other)
@@ -72,7 +73,7 @@ public sealed class ActiveLayoutPrefs : Prefs
     // TODO[integration]: OomfiApp.Layouts assigns this property (CS8852);
     // the init-only setter needs to become a regular setter when the
     // layout migration code is folded into the integration pass.
-    public string Value { get; init; } = "Nodes";
+    public string Value { get; set; } = "Nodes";
 }
 
 /// <summary>
