@@ -187,29 +187,57 @@ public partial class OomfiApp
     }
 
     /// <summary>
-    /// Per-frame GUI hook. Port of Python ``on_gui``. Captures drop
-    /// modifiers and drains deferred actors that must run on the frame
-    /// thread (file dialogs, node-image loads, texture uploads).
+    /// <summary>
+    /// Pre-dockspace hook. Layout ApplyDeferred calls DockBuilder* which
+    /// must finish before DockSpace() finds the pre-built dock tree.
+    /// Drop-modifier capture and shortcut pre-claims also live here.
     /// </summary>
-    protected override void OnGui()
+    protected override void OnFrameBegin()
     {
         _dnd?.CaptureModifiers();
         _layoutManager?.ApplyDeferred(DockspaceId);
-        _menuKeybinds.Gui();
-        _quickPalette?.Gui();
+    }
 
-        // Frame-span thresholds — each span only emits when the category's
-        // trace plane is armed and its threshold would be crossed.
+    /// <summary>
+    /// Main menu bar — renders between the dockspace and windows so
+    /// the bar sits above the dock area.
+    /// </summary>
+    protected override void OnMainMenu()
+    {
+        _menuManager?.Gui();
+        _menuKeybinds.Gui();
+    }
+
+    /// <summary>
+    /// Per-frame GUI hook. Drains deferred actors that must run on the
+    /// frame thread (file dialogs, node-image loads, texture uploads).
+    /// </summary>
+    protected override void OnGui()
+    {
         using (_trace.TraceSpan("oomfi.frame"))
         {
             using (_trace.TraceSpan("oomfi.frame.dialogs"))
             {
                 _fileOps?.Drain();
-                _nodeImages?.DrainDialogs();  // TODO this should be handled in the render delegate
+                _nodeImages?.DrainDialogs();
             }
-            _nodeImages?.Drain();  // TODO this should be handled in the render delegate
+            _nodeImages?.Drain();
             _textures?.Drain();
         }
+    }
+
+    /// <summary>
+    /// Post-frame overlay: chrome rails (execution status, theme indicator),
+    /// toasts, quick palette — everything that paints on top.
+    /// </summary>
+    protected override void OnFrameEnd()
+    {
+        // Chrome rails use a data-driven model (GetMenuItems/GetStatusItems
+        // → ChromeRailStrip → Menubar.Items / StatusBar renderer). The
+        // full render pass needs a StatusBar widget that doesn't exist yet
+        // — for now the providers contribute items to the menu bar via the
+        // menu manager and the status bar is TODO.
+        _quickPalette?.Gui();
         _notifier?.Gui();
     }
 
