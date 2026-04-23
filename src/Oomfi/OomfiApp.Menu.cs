@@ -164,6 +164,7 @@ public partial class OomfiApp
         _notifier?.Push("Copied appearance preset literal to clipboard", 2.0);
     }
 
+    [Vibekit.Platform.Keybinds.Shortcut("c-s-r")]
     [MenuCommand("Dev/Reload GUI", Icon = "rotate-right", EnabledWhen = nameof(DevUiEnabled))]
     public void ReloadGui()
     {

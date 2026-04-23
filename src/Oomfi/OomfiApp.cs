@@ -459,8 +459,9 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
         Keybinds.Register("default", "f5", () => ApplyGuiHotreload());
         Keybinds.Register("default", "escape", Quit);
 
-        _menuKeybinds.Load(new object(), this);
-        _trace.TraceEvent("keybinds.reload", "core=f5,escape menu=decorators");
+        _menuKeybinds.Clear();
+        _menuKeybinds.AddContributor(this);
+        _trace.TraceEvent("keybinds.reload", "core=f5,escape menu=shortcuts");
     }
 
     // ════════════════════════════════════════════════════════════════════
