@@ -21,14 +21,14 @@ public sealed class OmfiKeybindStore : IKeybindStore
         {
             [KeybindContext.Main]   = typeof(OmfiKeys),
             [KeybindContext.AppKit] = typeof(AppKitKeys),
-            [KeybindContext.Node]   = typeof(NodeKeys),
+            [KeybindContext.Node]   = typeof(NodeKeys)
         };
     private static readonly IReadOnlyDictionary<KeybindContext, string> contextLabels =
         new Dictionary<KeybindContext, string>
         {
             [KeybindContext.Main]   = "Global",
             [KeybindContext.AppKit] = "Framework",
-            [KeybindContext.Node]   = "Node Selection",
+            [KeybindContext.Node]   = "Node Selection"
         };
     private static IReadOnlyDictionary<KeybindContext, IReadOnlyDictionary<string, ActionSpec>>? _actionSpecs;
 
@@ -36,7 +36,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
 
     public OmfiKeybindStore(PrefsRegistry prefs)
     {
-        this._prefs = prefs;
+        _prefs = prefs;
     }
 
     public ChordDisplayStyle DisplayStyle
@@ -44,9 +44,9 @@ public sealed class OmfiKeybindStore : IKeybindStore
         get => ParseDisplayStyle(KeyPrefs().DisplayStyle);
         set
         {
-            var kp   = KeyPrefs();
-            var prev = kp.DisplayStyle;
-            var next = SerializeDisplayStyle(value);
+            KeybindPrefs kp   = KeyPrefs();
+            var          prev = kp.DisplayStyle;
+            var          next = SerializeDisplayStyle(value);
             if (prev == next) return;
             kp.DisplayStyle = next;
             Persist(kp);
@@ -56,15 +56,15 @@ public sealed class OmfiKeybindStore : IKeybindStore
 
     public IReadOnlyDictionary<string, string> GetContextLabels()
     {
-        var result = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (ctx, label) in contextLabels)
+        Dictionary<string, string> result = new(StringComparer.Ordinal);
+        foreach ((KeybindContext ctx, var label) in contextLabels)
             result[SerializeContext(ctx)] = label;
         return result;
     }
 
     public IReadOnlyDictionary<string, ActionSpec> GetActionSpecs(string context)
     {
-        var ctx = CoerceContext(context);
+        KeybindContext ctx = CoerceContext(context);
         return new Dictionary<string, ActionSpec>(ActionSpecs().GetValueOrDefault(ctx)
                                                   ?? new Dictionary<string, ActionSpec>(), StringComparer.Ordinal);
     }
@@ -77,16 +77,16 @@ public sealed class OmfiKeybindStore : IKeybindStore
 
     public IReadOnlyDictionary<string, ChordBinding?> GetOverrides()
     {
-        var result = new Dictionary<string, ChordBinding?>(StringComparer.Ordinal);
-        foreach (var (key, value) in KeyPrefs().Overrides)
+        Dictionary<string, ChordBinding?> result = new(StringComparer.Ordinal);
+        foreach ((var key, var value) in KeyPrefs().Overrides)
             result[key] = DeserializeStoredBinding(value);
         return result;
     }
 
     public ChordBinding? GetDefaultChord(string context, string action)
     {
-        var defaults = GetDefaults(context);
-        return defaults.TryGetValue(action, out var binding) ? binding : null;
+        IReadOnlyDictionary<string, ChordBinding> defaults = GetDefaults(context);
+        return defaults.TryGetValue(action, out ChordBinding binding) ? binding : null;
     }
 
     public bool IsOverridden(string context, string action) =>
@@ -94,8 +94,8 @@ public sealed class OmfiKeybindStore : IKeybindStore
 
     public void SaveOverride(string context, string action, ChordBinding? chord)
     {
-        var qualified = Qualify(context, action);
-        var kp        = KeyPrefs();
+        var          qualified = Qualify(context, action);
+        KeybindPrefs kp        = KeyPrefs();
         kp.Overrides.TryGetValue(qualified, out var prev);
         var stored = chord is null ? null : SerializeStoredBinding(CanonicalizeBinding(chord.Value));
         kp.Overrides[qualified] = stored;
@@ -111,8 +111,8 @@ public sealed class OmfiKeybindStore : IKeybindStore
 
     public void RemoveOverride(string context, string action)
     {
-        var qualified = Qualify(context, action);
-        var kp        = KeyPrefs();
+        var          qualified = Qualify(context, action);
+        KeybindPrefs kp        = KeyPrefs();
         if (!kp.Overrides.Remove(qualified, out var prev)) return;
         Persist(kp);
         trace.TraceTransition("keybind.override", prev ?? "(default)", "(default)");
@@ -120,7 +120,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
 
     public void ResetAll()
     {
-        var kp = KeyPrefs();
+        KeybindPrefs kp = KeyPrefs();
         if (kp.Overrides.Count == 0) return;
         var prev = kp.Overrides.Count;
         kp.Overrides.Clear();
@@ -134,14 +134,14 @@ public sealed class OmfiKeybindStore : IKeybindStore
     /// </summary>
     public static object GetEffectiveKeys(KeybindContext context, PrefsRegistry prefs)
     {
-        var target    = CreateDefaults(context);
-        var overrides = prefs.Get<KeybindPrefs>().Overrides;
-        foreach (var field in KeyFields(target.GetType()))
+        var                         target    = CreateDefaults(context);
+        Dictionary<string, string?> overrides = prefs.Get<KeybindPrefs>().Overrides;
+        foreach (FieldInfo field in KeyFields(target.GetType()))
         {
             var qualified = $"{SerializeContext(context)}.{field.Name}";
             if (overrides.TryGetValue(qualified, out var raw))
             {
-                var binding = DeserializeStoredBinding(raw);
+                ChordBinding? binding = DeserializeStoredBinding(raw);
                 field.SetValue(target, binding is null
                     ? string.Empty
                     : string.Join('\n', NormalizeBinding(binding.Value).Chords));
@@ -160,10 +160,10 @@ public sealed class OmfiKeybindStore : IKeybindStore
         PrefsRegistry prefs,
         ChordDisplayStyle? style = null)
     {
-        var store     = new OmfiKeybindStore(prefs);
-        var overrides = store.GetOverrides();
-        var qualified = Qualify(context, action);
-        var binding = overrides.TryGetValue(qualified, out var overrideBinding)
+        OmfiKeybindStore                           store     = new(prefs);
+        IReadOnlyDictionary<string, ChordBinding?> overrides = store.GetOverrides();
+        var                                        qualified = Qualify(context, action);
+        ChordBinding? binding = overrides.TryGetValue(qualified, out ChordBinding? overrideBinding)
             ? overrideBinding
             : store.GetDefaultChord(context, action);
         return binding is null ? string.Empty : KeybindFormatting.FormatKeybindBinding(binding.Value, style ?? store.DisplayStyle);
@@ -180,27 +180,27 @@ public sealed class OmfiKeybindStore : IKeybindStore
         {
             [KeybindContext.Main]   = ScanMenuActionSpecs(typeof(OomfiApp), SerializeContext(KeybindContext.Main)),
             [KeybindContext.AppKit] = AppKitActionSpecs(),
-            [KeybindContext.Node]   = NodeActionSpecs(),
+            [KeybindContext.Node]   = NodeActionSpecs()
         };
         return _actionSpecs;
     }
 
     private static IReadOnlyDictionary<string, ActionSpec> ScanMenuActionSpecs(Type targetType, string context)
     {
-        var result  = new Dictionary<string, ActionSpec>(StringComparer.Ordinal);
-        var methods = targetType.GetMethods(BindingFlags.Public | BindingFlags.Instance);
+        Dictionary<string, ActionSpec> result  = new(StringComparer.Ordinal);
+        MethodInfo[]                   methods = targetType.GetMethods(BindingFlags.Public | BindingFlags.Instance);
         for (var i = 0; i < methods.Length; i++)
         {
-            var method = methods[i];
-            var attr   = method.GetCustomAttribute<MenuCommandAttribute>();
+            MethodInfo            method = methods[i];
+            MenuCommandAttribute? attr   = method.GetCustomAttribute<MenuCommandAttribute>();
             if (attr is null || string.IsNullOrEmpty(attr.Path) || string.IsNullOrEmpty(attr.Icon)) continue;
             var action = ToSnakeCase(method.Name);
             result[action] = new ActionSpec(
-                Action: action,
-                Label: attr.Path.Split('/')[^1],
-                Icon: attr.Icon ?? string.Empty,
-                Context: context,
-                Path: attr.Path);
+                action,
+                attr.Path.Split('/')[^1],
+                attr.Icon ?? string.Empty,
+                context,
+                attr.Path);
         }
         return result;
     }
@@ -227,7 +227,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
             ["layout6"]              = new("layout6", "Layout 6", "6", "appkit", "Layout/6"),
             ["layout7"]              = new("layout7", "Layout 7", "7", "appkit", "Layout/7"),
             ["layout8"]              = new("layout8", "Layout 8", "8", "appkit", "Layout/8"),
-            ["layout9"]              = new("layout9", "Layout 9", "9", "appkit", "Layout/9"),
+            ["layout9"]              = new("layout9", "Layout 9", "9", "appkit", "Layout/9")
         };
     }
 
@@ -243,7 +243,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
             ["resize_nodes_to_fit"]  = new("resize_nodes_to_fit", "Resize to Fit", "arrows-to-circle", "node", "Node/Resize to Fit"),
             ["clone_nodes"]          = new("clone_nodes", "Clone Nodes", "clone", "node", "Node/Clone"),
             ["open_node_info"]       = new("open_node_info", "Node Info", "circle-info", "node", "Node/Info"),
-            ["remove_nodes"]         = new("remove_nodes", "Remove Nodes", "trash", "node", "Node/Remove"),
+            ["remove_nodes"]         = new("remove_nodes", "Remove Nodes", "trash", "node", "Node/Remove")
         };
     }
 
@@ -253,8 +253,8 @@ public sealed class OmfiKeybindStore : IKeybindStore
 
     private static Dictionary<string, ChordBinding> BindingFields(object target)
     {
-        var result = new Dictionary<string, ChordBinding>(StringComparer.Ordinal);
-        foreach (var field in KeyFields(target.GetType()))
+        Dictionary<string, ChordBinding> result = new(StringComparer.Ordinal);
+        foreach (FieldInfo field in KeyFields(target.GetType()))
         {
             if (field.GetValue(target) is not string value || value.Length == 0) continue;
             result[field.Name] = NormalizeBinding(ChordBinding.Single(value));
@@ -273,7 +273,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
             "main"   => KeybindContext.Main,
             "appkit" => KeybindContext.AppKit,
             "node"   => KeybindContext.Node,
-            _        => throw new ArgumentException($"Unknown keybind context: {context}", nameof(context)),
+            var _    => throw new ArgumentException($"Unknown keybind context: {context}", nameof(context))
         };
     }
 
@@ -282,7 +282,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
         KeybindContext.Main   => "main",
         KeybindContext.AppKit => "appkit",
         KeybindContext.Node   => "node",
-        _                     => throw new ArgumentOutOfRangeException(nameof(context), context, null),
+        var _                 => throw new ArgumentOutOfRangeException(nameof(context), context, null)
     };
 
     private static string Qualify(string context, string action) => $"{SerializeContext(CoerceContext(context))}.{action}";
@@ -296,13 +296,13 @@ public sealed class OmfiKeybindStore : IKeybindStore
     private static string CanonicalizeChord(string chord) => RewriteKeyToken(chord, new Dictionary<string, string>
     {
         ["enter"]  = "cr",
-        ["return"] = "cr",
+        ["return"] = "cr"
     });
 
     private static string NormalizeChord(string chord) => RewriteKeyToken(chord, new Dictionary<string, string>
     {
         ["cr"]     = "enter",
-        ["return"] = "enter",
+        ["return"] = "enter"
     });
 
     private static string RewriteKeyToken(string chordString, IReadOnlyDictionary<string, string> aliases)
@@ -316,8 +316,8 @@ public sealed class OmfiKeybindStore : IKeybindStore
 
     private static List<string> Dedupe(IEnumerable<string> chords)
     {
-        var result = new List<string>();
-        var seen   = new HashSet<string>(StringComparer.Ordinal);
+        List<string>    result = new();
+        HashSet<string> seen   = new(StringComparer.Ordinal);
         foreach (var chord in chords)
         {
             if (string.IsNullOrEmpty(chord) || !seen.Add(chord)) continue;
@@ -346,7 +346,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
         "short" => ChordDisplayStyle.Short,
         "long"  => ChordDisplayStyle.Long,
         "human" => ChordDisplayStyle.Long,
-        _       => ChordDisplayStyle.Short,
+        var _   => ChordDisplayStyle.Short
     };
 
     private static string SerializeDisplayStyle(ChordDisplayStyle style) => style switch
@@ -355,12 +355,12 @@ public sealed class OmfiKeybindStore : IKeybindStore
         ChordDisplayStyle.Lower => "lower",
         ChordDisplayStyle.Short => "short",
         ChordDisplayStyle.Long  => "long",
-        _                       => "short",
+        var _                   => "short"
     };
 
     private static string ToSnakeCase(string name)
     {
-        var sb = new StringBuilder(name.Length + 4);
+        StringBuilder sb = new(name.Length + 4);
         for (var i = 0; i < name.Length; i++)
         {
             var ch = name[i];
@@ -379,7 +379,7 @@ public enum KeybindContext
 {
     Main,
     AppKit,
-    Node,
+    Node
 }
 
 /// <summary>
@@ -390,7 +390,7 @@ public static class KeybindFormatting
 {
     public static string FormatKeybindBinding(ChordBinding binding, ChordDisplayStyle displayStyle)
     {
-        var formatted = new List<string>(binding.Chords.Count);
+        List<string> formatted = new(binding.Chords.Count);
         foreach (var chord in binding.Chords)
         {
             var canonical = chord.Replace("-enter", "-cr", StringComparison.Ordinal);

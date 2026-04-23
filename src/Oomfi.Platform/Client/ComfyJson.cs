@@ -21,7 +21,7 @@ internal static class ComfyJson
 
     public static int Int(JsonObject obj, string key, int fallback = 0)
     {
-        var node = obj[key];
+        JsonNode? node = obj[key];
         if (node is null) return fallback;
         try { return node.GetValue<int>(); }
         catch (InvalidOperationException) { }
@@ -34,7 +34,7 @@ internal static class ComfyJson
 
     public static long Long(JsonObject obj, string key, long fallback = 0)
     {
-        var node = obj[key];
+        JsonNode? node = obj[key];
         if (node is null) return fallback;
         try { return node.GetValue<long>(); }
         catch (InvalidOperationException) { }
@@ -48,9 +48,9 @@ internal static class ComfyJson
 
     public static JsonObject Extra(JsonObject obj, params string[] knownKeys)
     {
-        var known = knownKeys.ToHashSet(StringComparer.Ordinal);
-        var extra = new JsonObject();
-        foreach (var (key, value) in obj)
+        HashSet<string> known = knownKeys.ToHashSet(StringComparer.Ordinal);
+        JsonObject      extra = new();
+        foreach ((var key, JsonNode? value) in obj)
         {
             if (!known.Contains(key))
                 extra[key] = value?.DeepClone();
@@ -60,7 +60,7 @@ internal static class ComfyJson
 
     public static JsonObject? ExtraOrNull(JsonObject obj, params string[] knownKeys)
     {
-        var extra = Extra(obj, knownKeys);
+        JsonObject extra = Extra(obj, knownKeys);
         return extra.Count > 0 ? extra : null;
     }
 }

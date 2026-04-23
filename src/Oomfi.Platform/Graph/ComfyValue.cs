@@ -38,15 +38,15 @@ public abstract record ComfyValue
     {
         if (node is null) return new Null();
 
-        using var doc   = JsonDocument.Parse(node.ToJsonString());
-        var       value = FromElement(doc.RootElement);
+        using JsonDocument doc   = JsonDocument.Parse(node.ToJsonString());
+        ComfyValue         value = FromElement(doc.RootElement);
         _trace.TraceBoundary("comfy.value.load", $"kind={value.GetType().Name}");
         return value;
     }
 
     public JsonNode? ToJson()
     {
-        var node = ToJsonNode();
+        JsonNode? node = ToJsonNode();
         _trace.TraceBoundary("comfy.value.encode", $"kind={GetType().Name}");
         return node;
     }
@@ -60,7 +60,7 @@ public abstract record ComfyValue
         JsonValueKind.String => new Text(el.GetString() ?? string.Empty),
         JsonValueKind.Array  => ReadArray(el),
         JsonValueKind.Object => ReadObject(el),
-        _                    => new Null(),
+        var _                => new Null()
     };
 
     private static Number ReadNumber(JsonElement el)
@@ -72,7 +72,7 @@ public abstract record ComfyValue
 
     private static ComfyValue ReadArray(JsonElement el)
     {
-        var items = el.EnumerateArray().ToList();
+        List<JsonElement> items = el.EnumerateArray().ToList();
         if (items.Count == 2 &&
             items[0].ValueKind == JsonValueKind.String &&
             IsJsonInt32(items[1], out var outputIndex))
@@ -93,8 +93,8 @@ public abstract record ComfyValue
 
     private static Object ReadObject(JsonElement el)
     {
-        var props = new Dictionary<string, ComfyValue>(StringComparer.Ordinal);
-        foreach (var prop in el.EnumerateObject())
+        Dictionary<string, ComfyValue> props = new(StringComparer.Ordinal);
+        foreach (JsonProperty prop in el.EnumerateObject())
             props[prop.Name] = FromElement(prop.Value);
         return new Object(props);
     }
@@ -110,21 +110,21 @@ public abstract record ComfyValue
         Link l   => new JsonArray(JsonValue.Create(l.SourceNodeId), JsonValue.Create(l.OutputIndex)),
         Array a  => ToJsonArray(a.Items),
         Object o => ToJsonObject(o.Properties),
-        _        => null,
+        var _    => null
     };
 
     private static JsonArray ToJsonArray(IReadOnlyList<ComfyValue> items)
     {
-        var arr = new JsonArray();
-        foreach (var item in items)
+        JsonArray arr = new();
+        foreach (ComfyValue item in items)
             arr.Add(item.ToJsonNode());
         return arr;
     }
 
     private static JsonObject ToJsonObject(IReadOnlyDictionary<string, ComfyValue> props)
     {
-        var obj = new JsonObject();
-        foreach (var (key, value) in props)
+        JsonObject obj = new();
+        foreach ((var key, ComfyValue value) in props)
             obj[key] = value.ToJsonNode();
         return obj;
     }
@@ -134,13 +134,13 @@ internal sealed class ComfyValueJsonConverter : JsonConverter<ComfyValue>
 {
     public override ComfyValue Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        using var doc = JsonDocument.ParseValue(ref reader);
+        using JsonDocument doc = JsonDocument.ParseValue(ref reader);
         return ComfyValue.FromElement(doc.RootElement);
     }
 
     public override void Write(Utf8JsonWriter writer, ComfyValue value, JsonSerializerOptions options)
     {
-        var node = value.ToJson();
+        JsonNode? node = value.ToJson();
         if (node is null) writer.WriteNullValue();
         else node.WriteTo(writer, options);
     }

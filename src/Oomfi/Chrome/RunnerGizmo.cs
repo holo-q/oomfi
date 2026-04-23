@@ -47,7 +47,7 @@ public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
     {
         if (target is GizmoBindArgs args)
         {
-            var values                                                       = args.Values;
+            IReadOnlyList<object> values                                     = args.Values;
             if (values.Count > 0 && values[0] is AppNet server) _server      = server;
             if (values.Count > 1 && values[1] is NodesWindow editor) _editor = editor;
             return;
@@ -58,16 +58,16 @@ public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
 
     private bool ShowNodeToolsSection()
     {
-        var editor = _editor;
+        NodesWindow? editor = _editor;
         if (editor is null) return false;
         return editor.GetTopToolbarMode() == TopToolbarMode.Floating;
     }
 
     public override GizmoSize? Measure(GizmoContext ctx)
     {
-        var server       = _server;
-        var hasRunner    = server is not null;
-        var hasNodeTools = ShowNodeToolsSection();
+        AppNet? server       = _server;
+        var     hasRunner    = server is not null;
+        var     hasNodeTools = ShowNodeToolsSection();
         if (!hasRunner && !hasNodeTools) return null;
 
         var width    = MathF.Max(1.0f, ctx.FrameSize.X - ctx.Pad * 2) / MathF.Max(ctx.ScaleX, 1e-6f);
@@ -86,11 +86,12 @@ public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
         return changed;
     }
 
-    public override Dictionary<string, object> GetConfig() => new()
-    {
-        ["compact"]       = _compact,
-        ["show_progress"] = _showProgress,
-    };
+    public override Dictionary<string, object> GetConfig() =>
+        new()
+        {
+            ["compact"]       = _compact,
+            ["show_progress"] = _showProgress
+        };
 
     public override void SetConfig(IReadOnlyDictionary<string, object> data)
     {
@@ -100,23 +101,23 @@ public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
 
     public override void Draw(GizmoContext ctx)
     {
-        var server        = _server;
-        var editor        = _editor;
-        var showNodeTools = ShowNodeToolsSection();
+        AppNet?      server        = _server;
+        NodesWindow? editor        = _editor;
+        var          showNodeTools = ShowNodeToolsSection();
         if (server is null && !showNodeTools) return;
 
-        var widthPx = MathF.Max(64.0f, (ctx.Right - ctx.Left) * ctx.ScaleX);
-        var compact = _compact || widthPx < COMPACT_WIDTH_PX;
-        var view    = server?.ExecutionView();
+        var                  widthPx = MathF.Max(64.0f, (ctx.Right - ctx.Left) * ctx.ScaleX);
+        var                  compact = _compact || widthPx < COMPACT_WIDTH_PX;
+        ServerExecutionView? view    = server?.ExecutionView();
 
-        using var opened = FloatingGizmoWindow.OpenFloatingHostWindow(
-            windowId: $"##nodes_top_toolbar_{GetHashCode()}",
-            pos: ctx.ToScreen(ctx.Left, ctx.Top),
-            widthPx: widthPx,
-            minWidthPx: 64.0f,
-            drawChrome: null,
-            displayFront: false,
-            displayFrontOnAppearing: true);
+        using FloatingHostScope opened = FloatingGizmoWindow.OpenFloatingHostWindow(
+            $"##nodes_top_toolbar_{GetHashCode()}",
+            ctx.ToScreen(ctx.Left, ctx.Top),
+            widthPx,
+            64.0f,
+            null,
+            false,
+            true);
         if (!opened.Opened) return;
 
         if (showNodeTools)

@@ -46,7 +46,7 @@ public static unsafe class Theme
             ["SAMPLER"]      = (0.80f, 0.55f, 0.70f, 1f),
             ["SIGMAS"]       = (0.65f, 0.50f, 0.85f, 1f),
             ["NOISE"]        = (0.75f, 0.65f, 0.55f, 1f),
-            ["GUIDER"]       = (0.60f, 0.75f, 0.45f, 1f),
+            ["GUIDER"]       = (0.60f, 0.75f, 0.45f, 1f)
         };
 
     // Transition-trace bookkeeping: last applied state string.
@@ -72,7 +72,7 @@ public static unsafe class Theme
     public static void SyncCanvasChecker(object? renderer)
     {
         if (renderer is null) return;
-        var palette = HoloqTheme.ResolveActiveThemePalette();
+        ThemePalette palette = HoloqTheme.ResolveActiveThemePalette();
         Invoke(renderer, "SetCanvasCheckerColors", palette[PaletteSlot.BgChild], palette[PaletteSlot.BgFrame]);
         Invoke(renderer, "SetCanvasCheckerContrastRange", 0f, 1f);
     }
@@ -87,10 +87,10 @@ public static unsafe class Theme
         if (state != _lastThemeApplyState)
         {
             _trace.TraceTransition("theme.apply",
-                from: _lastThemeApplyState ?? "<init>", to: state);
+                _lastThemeApplyState ?? "<init>", state);
             _lastThemeApplyState = state;
         }
-        var adapter = new ThemePrefsAdapter(themePrefs);
+        ThemePrefsAdapter adapter = new(themePrefs);
         HoloqTheme.ApplyHoloqTheme(adapter);
         HoloqTheme.ApplyHoloqImplotTheme(adapter);
         SyncCanvasChecker(renderer);
@@ -116,32 +116,32 @@ public static unsafe class Theme
 
         if (File.Exists(regular))
         {
-            var pair = Fonts.InstallFontPairWithIcons(
+            (IntPtr Regular, IntPtr Bold) pair = Fonts.InstallFontPairWithIcons(
                 impl,
-                regularFontPath: regular,
-                regularFontSize: 16f,
-                boldFontPath: File.Exists(bold) ? bold : null,
-                iconPath: File.Exists(icons) ? icons : null,
-                iconSize: 14f);
+                regular,
+                16f,
+                File.Exists(bold) ? bold : null,
+                File.Exists(icons) ? icons : null,
+                14f);
             _trace.TraceEvent("fonts.loaded", $"NotoSans 16px assets={assets}");
-            var regularFont = new NodeFont("noto-sans", 16f, pair.Regular);
-            var boldFont    = new NodeFont("noto-sans-bold", 16f, pair.Bold);
+            NodeFont regularFont = new("noto-sans", 16f, pair.Regular);
+            NodeFont boldFont    = new("noto-sans-bold", 16f, pair.Bold);
             return (regularFont, boldFont, new NodeFontSource(regularFont, boldFont));
         }
 
         _trace.TraceEvent("fonts.assets_missing", assets);
-        var io = ImGui.GetIO();
+        ImGuiIOPtr io = ImGui.GetIO();
         io.Fonts.Clear();
-        var font   = io.Fonts.AddFontDefault();
-        var handle = font.NativePtr is null ? IntPtr.Zero : (IntPtr)font.NativePtr;
+        ImFontPtr font   = io.Fonts.AddFontDefault();
+        var       handle = font.NativePtr is null ? IntPtr.Zero : (IntPtr)font.NativePtr;
         Fonts.RebuildFontAtlas(impl);
-        var defaultFont = new NodeFont("imgui-default", 16f, handle);
+        NodeFont defaultFont = new("imgui-default", 16f, handle);
         return (defaultFont, defaultFont, new NodeFontSource(defaultFont));
     }
 
     private static void Invoke(object target, string name, params object[] args)
     {
-        var method = target.GetType().GetMethod(
+        MethodInfo? method = target.GetType().GetMethod(
             name,
             BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
         method?.Invoke(target, args);
@@ -153,7 +153,7 @@ public static unsafe class Theme
 
         public ThemePrefsAdapter(OmfiThemePrefs prefs)
         {
-            this._prefs = prefs;
+            _prefs = prefs;
         }
 
         public Vec4      Accent                     => ToVec4(_prefs.Accent, new Vec4(0.80f, 0.16f, 0.16f, 1.00f));

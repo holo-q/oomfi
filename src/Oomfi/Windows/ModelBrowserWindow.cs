@@ -32,7 +32,7 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
         _catalog        = catalog;
         _activeWorkflow = activeWorkflow;
         _selectedNodeId = selectedNodeId;
-        var sections = _catalog.GetSections();
+        ImmutableArray<ModelCatalogSection> sections = _catalog.GetSections();
         _selectedFolder = sections.Length > 0 ? sections[0].Name : "";
         RequestRefresh();
     }
@@ -51,8 +51,8 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
             return;
         }
 
-        var avail = ImGui.GetContentRegionAvail();
-        var leftW = MathF.Min(180.0f, MathF.Max(140.0f, avail.X * 0.28f));
+        Vector2 avail = ImGui.GetContentRegionAvail();
+        var     leftW = MathF.Min(180.0f, MathF.Max(140.0f, avail.X * 0.28f));
 
         ImGui.BeginChild("##model_folders", new Vec2(leftW, 0), ImGuiChildFlags.Borders);
         GuiFolders();
@@ -82,11 +82,11 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
 
     private void GuiFolders()
     {
-        foreach (var section in _catalog.GetSections())
+        foreach (ModelCatalogSection section in _catalog.GetSections())
         {
             var folderName = section.Name;
             var label      = section.Label;
-            var count      = Models.TryGetValue(folderName, out var items) ? items.Count : 0;
+            var count      = Models.TryGetValue(folderName, out List<string>? items) ? items.Count : 0;
             var selected   = folderName == _selectedFolder;
             if (ImGui.Selectable($"{label} ({count})", selected))
                 _selectedFolder = folderName;
@@ -95,7 +95,7 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
 
     private void GuiModels()
     {
-        var models = MatchingModels(_selectedFolder);
+        List<string> models = MatchingModels(_selectedFolder);
         if (models.Count == 0)
         {
             ImGui.TextDisabled("No models in this category");
@@ -110,7 +110,7 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
 
     private void GuiTargets()
     {
-        var targets = AssignableTargets();
+        List<ModelAssignmentTarget> targets = AssignableTargets();
         if (targets.Count == 0)
         {
             ImGui.TextDisabled("Select a node with model-like inputs to assign directly");
@@ -122,7 +122,7 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
         if (string.IsNullOrEmpty(model))
             ImGui.TextDisabled("Pick a model above");
 
-        foreach (var target in targets)
+        foreach (ModelAssignmentTarget target in targets)
         {
             ImGui.Separator();
             ImGui.Text($"{target.NodeLabel}  {target.PinName}");
@@ -143,10 +143,10 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
 
     private List<string> MatchingModels(string folderName)
     {
-        if (!Models.TryGetValue(folderName, out var items)) return new List<string>();
+        if (!Models.TryGetValue(folderName, out List<string>? items)) return new List<string>();
         var needle = FilterText.Trim().ToLowerInvariant();
         if (needle.Length == 0) return items;
-        var filtered = new List<string>();
+        List<string> filtered = new();
         foreach (var item in items)
         {
             if (item.ToLowerInvariant().Contains(needle))
@@ -157,24 +157,24 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
 
     private List<ModelAssignmentTarget> AssignableTargets()
     {
-        var workflow = _activeWorkflow();
-        var nodeId   = _selectedNodeId();
+        WorkflowGraph? workflow = _activeWorkflow();
+        var            nodeId   = _selectedNodeId();
         if (workflow is null || nodeId is null) return new List<ModelAssignmentTarget>();
         return _catalog.QueryTargets(
             workflow,
             nodeId,
-            editable: ComfyParamSurfaceHelpers.IsEditable);
+            ComfyParamSurfaceHelpers.IsEditable);
     }
 
     private void AssignModel(ModelAssignmentTarget target, string modelName)
     {
-        var workflow = _activeWorkflow();
+        WorkflowGraph? workflow = _activeWorkflow();
         if (workflow is null) return;
         _catalog.Assign(
             workflow,
-            nodeId: target.NodeId,
-            pinName: target.PinName,
-            modelName: modelName);
+            target.NodeId,
+            target.PinName,
+            modelName);
     }
 
     public void RequestRefresh()
@@ -205,10 +205,10 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
         _loading       = false;
         if (!Models.ContainsKey(_selectedFolder))
         {
-            var sections = _catalog.GetSections();
+            ImmutableArray<ModelCatalogSection> sections = _catalog.GetSections();
             _selectedFolder = FirstModelKey() ?? (sections.Length > 0 ? sections[0].Name : _selectedFolder);
         }
-        if (_selectedModel is not null && (!Models.TryGetValue(_selectedFolder, out var list) || !list.Contains(_selectedModel)))
+        if (_selectedModel is not null && (!Models.TryGetValue(_selectedFolder, out List<string>? list) || !list.Contains(_selectedModel)))
             _selectedModel = null;
     }
 

@@ -39,13 +39,13 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
 
     public override void GUI_Inside()
     {
-        var server = _server;
+        AppNet? server = _server;
         if (server is null)
         {
             ImGui.TextDisabled("Not connected");
             return;
         }
-        var view = server.ExecutionView();
+        ServerExecutionView view = server.ExecutionView();
 
         PollQueue();
         DrainQueue();
@@ -105,7 +105,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
 
     private static void GuiError(ServerExecutionView view)
     {
-        var err = view.Error;
+        ExecutionError? err = view.Error;
         if (err is null) return;
         ImGui.Separator();
         ImGui.TextColored(colError, "Last Error:");
@@ -116,8 +116,8 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
     {
         GuiQueueListing(
             server.QueueStatus,
-            onReveal: OnRevealPrompt,
-            onRemove: promptId => server.DeleteQueueItems([promptId]));
+            OnRevealPrompt,
+            promptId => server.DeleteQueueItems([promptId]));
     }
 
     private static void GuiStats(ServerExecutionView view) =>
@@ -125,16 +125,16 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
 
     private static void GuiServerStats(AppNet server)
     {
-        var stats = server.SystemStats;
+        SystemStats? stats = server.SystemStats;
         if (stats is null) return;
         ImGui.Separator();
         ImGui.TextDisabled("Server");
         if (!string.IsNullOrEmpty(stats.ComfyuiVersion))
             ImGui.TextDisabled($"ComfyUI {stats.ComfyuiVersion}");
         if (stats.Devices.Count == 0) return;
-        var device   = stats.Devices[0];
-        var totalGib = device.VramTotal != 0 ? device.VramTotal / Math.Pow(1024, 3) : 0.0;
-        var usedGib  = device.VramTotal != 0 ? device.VramUsed / Math.Pow(1024, 3) : 0.0;
+        DeviceInfo device   = stats.Devices[0];
+        var        totalGib = device.VramTotal != 0 ? device.VramTotal / Math.Pow(1024, 3) : 0.0;
+        var        usedGib  = device.VramTotal != 0 ? device.VramUsed / Math.Pow(1024, 3) : 0.0;
         ImGui.Text($"{device.Name}: {usedGib:F1} / {totalGib:F1} GiB");
     }
 
@@ -149,7 +149,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         if (ImGui.Button("Refresh"))
         {
             _lastPollAt = 0.0;
-            PollQueue(force: true);
+            PollQueue(true);
         }
     }
 
@@ -171,7 +171,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
             ImGui.TextDisabled("Running");
             for (var i = 0; i < status.Running.Count; i++)
             {
-                GuiQueueItem(status.Running[i], running: true, onReveal, onRemove: null);
+                GuiQueueItem(status.Running[i], true, onReveal, null);
             }
         }
 
@@ -182,7 +182,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
             var limit = Math.Min(status.Pending.Count, maxPending);
             for (var i = 0; i < limit; i++)
             {
-                GuiQueueItem(status.Pending[i], running: false, onReveal, onRemove);
+                GuiQueueItem(status.Pending[i], false, onReveal, onRemove);
             }
         }
         else if (status.Running.Count == 0)
@@ -200,9 +200,9 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         ImGui.PushID(item.PromptId);
         try
         {
-            var run           = _outputHistory.RunForPrompt(item.PromptId);
-            var workflowLabel = "";
-            var statusText    = running ? "running" : "queued";
+            PromptRun? run           = _outputHistory.RunForPrompt(item.PromptId);
+            var        workflowLabel = "";
+            var        statusText    = running ? "running" : "queued";
             if (run is not null)
             {
                 workflowLabel = !string.IsNullOrEmpty(run.WorkflowLabel)
@@ -253,7 +253,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
 
     private void PollQueue(bool force = false)
     {
-        var server = _server;
+        AppNet? server = _server;
         if (server is null || !server.IsConnected || _pollInFlight) return;
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
         if (!force && now - _lastPollAt < 1.0) return;
@@ -267,7 +267,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
     private void DrainQueue()
     {
         if (_pendingQueue is null) return;
-        var server = _server;
+        AppNet? server = _server;
         if (server is null)
         {
             _pendingQueue = null;

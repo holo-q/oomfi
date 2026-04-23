@@ -17,16 +17,13 @@ public sealed class GalleryScanner
     /// <summary>Extensions considered as gallery images (case-insensitive).</summary>
     private static readonly HashSet<string> imageExts = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".png", ".jpg", ".jpeg", ".webp",
+        ".png", ".jpg", ".jpeg", ".webp"
     };
 
     private readonly ConcurrentQueue<List<GalleryEntry>> _results = new();
 
     /// <summary>Start a background scan of <paramref name="directory"/>. Non-blocking.</summary>
-    public void Scan(string directory, string sortOrder)
-    {
-        _ = Task.Run(() => ScanThread(directory, sortOrder, _results));
-    }
+    public void Scan(string directory, string sortOrder) => _ = Task.Run(() => ScanThread(directory, sortOrder, _results));
 
     /// <summary>
     /// Poll for completed scan results. Returns null if nothing new.
@@ -34,8 +31,8 @@ public sealed class GalleryScanner
     /// </summary>
     public List<GalleryEntry>? Drain()
     {
-        List<GalleryEntry>? latest                    = null;
-        while (_results.TryDequeue(out var r)) latest = r;
+        List<GalleryEntry>? latest                                    = null;
+        while (_results.TryDequeue(out List<GalleryEntry>? r)) latest = r;
         return latest;
     }
 
@@ -47,7 +44,7 @@ public sealed class GalleryScanner
             return;
         }
 
-        var entries = new List<GalleryEntry>();
+        List<GalleryEntry> entries = new();
         try
         {
             foreach (var p in Directory.EnumerateFiles(directory))
@@ -56,12 +53,12 @@ public sealed class GalleryScanner
                 if (!imageExts.Contains(ext)) continue;
                 try
                 {
-                    var fi = new FileInfo(p);
+                    FileInfo fi = new(p);
                     entries.Add(new GalleryEntry
                     {
                         Path     = p,
                         Mtime    = ((DateTimeOffset)fi.LastWriteTimeUtc).ToUnixTimeMilliseconds() / 1000.0,
-                        Filename = fi.Name,
+                        Filename = fi.Name
                     });
                 }
                 catch (IOException) { }
@@ -80,7 +77,7 @@ public sealed class GalleryScanner
             "oldest"    => entries.OrderBy(e => e.Mtime).ToList(),
             "name_asc"  => entries.OrderBy(e => e.Filename, StringComparer.OrdinalIgnoreCase).ToList(),
             "name_desc" => entries.OrderByDescending(e => e.Filename, StringComparer.OrdinalIgnoreCase).ToList(),
-            _           => entries.OrderByDescending(e => e.Mtime).ToList(),
+            var _       => entries.OrderByDescending(e => e.Mtime).ToList()
         };
 
         @out.Enqueue(entries);

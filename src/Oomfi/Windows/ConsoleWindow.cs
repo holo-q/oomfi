@@ -91,7 +91,7 @@ public sealed class ConsoleWindow : BaseWindow<OomfiApp>
         ImGui.BeginChild("log_area", new Vec2(0, 0));
 
         var filt = _filterText.ToLowerInvariant();
-        foreach (var e in _entries)
+        foreach (LogEntry e in _entries)
         {
             if (filt.Length > 0 && !e.Text.ToLowerInvariant().Contains(filt)) continue;
             var t = DateTimeOffset.FromUnixTimeMilliseconds((long)(e.Timestamp * 1000)).ToLocalTime().ToString("HH:mm:ss");

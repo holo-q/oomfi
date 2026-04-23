@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json.Nodes;
 using Vibekit.Platform.Layout;
 
@@ -10,13 +11,14 @@ public sealed record HistoryWindowConfig(
     string PrimaryAction = "select_output",
     string ShiftAction = "show_on_bench") : ILayoutState
 {
-    public JsonObject ToJsonObject() => new()
-    {
-        ["scope"]          = Scope,
-        ["presentation"]   = Presentation,
-        ["primary_action"] = PrimaryAction,
-        ["shift_action"]   = ShiftAction,
-    };
+    public JsonObject ToJsonObject() =>
+        new()
+        {
+            ["scope"]          = Scope,
+            ["presentation"]   = Presentation,
+            ["primary_action"] = PrimaryAction,
+            ["shift_action"]   = ShiftAction
+        };
 }
 
 /// <summary>Global-first output history with workflow drill-down.</summary>
@@ -33,9 +35,9 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
     public HistoryWindow(OomfiApp app) : base(app)
     {
         _ctx = new HistorySurfaceContext(
-            outputHistory: ResolveOutputHistory(app),
-            workspace: app.Workspace,
-            activeWorkflowId: () => app.Workspace.ActiveId);
+            ResolveOutputHistory(app),
+            app.Workspace,
+            () => app.Workspace.ActiveId);
     }
 
     public override void GUI_Inside()
@@ -52,13 +54,13 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
         // window now passes the same context/action contract as python
         // history_window.py; the shared surface must finish querying/rendering.
         HistorySurface.Gui(_ctx,
-            surfaceId: "history_window",
-            scope: Scope,
-            presentation: Presentation,
-            primaryAction: PrimaryAction,
-            shiftAction: ShiftAction,
-            emptyMessage: empty,
-            onFallbackAction: App.Net.DeleteHistoryEntry);
+            "history_window",
+            Scope,
+            Presentation,
+            PrimaryAction,
+            ShiftAction,
+            empty,
+            App.Net.DeleteHistoryEntry);
     }
 
     public override JsonObject? CaptureLayoutState() => _layout.ToJsonObject();
@@ -82,9 +84,9 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
         // TODO[integration]: replace this scoped bridge with
         // OomfiApp.OutputHistory once the composition root exposes the same
         // narrow collaborator property that Python history_window.py reads.
-        var field = typeof(OomfiApp).GetField("_outputHistory",
-            System.Reflection.BindingFlags.Instance |
-            System.Reflection.BindingFlags.NonPublic);
+        FieldInfo? field = typeof(OomfiApp).GetField("_outputHistory",
+            BindingFlags.Instance |
+            BindingFlags.NonPublic);
         if (field?.GetValue(app) is WorkflowOutputHistory history)
             return history;
         throw new InvalidOperationException("HistoryWindow constructed before OomfiApp output history exists.");
@@ -105,15 +107,15 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
         if (!ContainsAction(shiftAction)) shiftAction = "show_on_bench";
 
         return new HistoryWindowConfig(
-            Scope: scope,
-            Presentation: presentation,
-            PrimaryAction: primaryAction,
-            ShiftAction: shiftAction);
+            scope,
+            presentation,
+            primaryAction,
+            shiftAction);
     }
 
     private static string ReadString(JsonObject raw, string key, string fallback)
     {
-        if (!raw.TryGetPropertyValue(key, out var value) || value is null) return fallback;
+        if (!raw.TryGetPropertyValue(key, out JsonNode? value) || value is null) return fallback;
         var converted = value.GetValueKind() == JsonValueKind.String
             ? value.GetValue<string>()
             : value.ToString();
@@ -203,7 +205,7 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
         var labels = new string[HistorySurface.Actions.Count];
         for (var i = 0; i < HistorySurface.Actions.Count; i++)
         {
-            var action = HistorySurface.Actions[i];
+            (string Name, string Label) action = HistorySurface.Actions[i];
             labels[i] = action.Label;
             if (action.Name == current) index = i;
         }

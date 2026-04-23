@@ -66,8 +66,8 @@ public sealed class WorkflowSessionOps
         var path = ConsumeStartupLoadPath();
         if (path is null) return;
 
-        using var span   = _trace.TraceSpan("workflow.startup_load");
-        var       suffix = Path.GetExtension(path).ToLowerInvariant();
+        using IDisposable span   = _trace.TraceSpan("workflow.startup_load");
+        var               suffix = Path.GetExtension(path).ToLowerInvariant();
         try
         {
             if (suffix == ".png")
@@ -114,7 +114,7 @@ public sealed class WorkflowSessionOps
     /// <summary>Save to current path, or fall through to save_as if no path set.</summary>
     public void Save()
     {
-        var workflow = _workspace.Workflow;
+        WorkflowGraph? workflow = _workspace.Workflow;
         if (workflow is null) return;
         var path = _workspace.LastSavePath;
         if (string.IsNullOrEmpty(path))
@@ -153,9 +153,9 @@ public sealed class WorkflowSessionOps
     {
         try
         {
-            var wf   = WorkflowIo.LoadWorkflow(path, _registry);
-            var stem = Path.GetFileNameWithoutExtension(path);
-            var tab  = _workspace.Create(stem, wf, savePath: path);
+            WorkflowGraph wf   = WorkflowIo.LoadWorkflow(path, _registry);
+            var           stem = Path.GetFileNameWithoutExtension(path);
+            WorkflowTab   tab  = _workspace.Create(stem, wf, path);
             _trace.TraceEvent("workflow.open.loaded", $"path={path} id={tab.ID}");
             _notifier.Push($"Opened: {path}", 3.0);
             return true;
@@ -171,18 +171,18 @@ public sealed class WorkflowSessionOps
     /// <summary>Load a workflow embedded in a PNG image, or open a pre-parsed one.</summary>
     public bool OpenFromPng(string path, WorkflowGraph? workflow = null)
     {
-        using var span = _trace.TraceSpan("workflow.open_png");
+        using IDisposable span = _trace.TraceSpan("workflow.open_png");
         try
         {
-            var wf = workflow ?? WorkflowIo.LoadWorkflowFromPng(path, _registry);
+            WorkflowGraph? wf = workflow ?? WorkflowIo.LoadWorkflowFromPng(path, _registry);
             if (wf is null)
             {
                 _trace.TraceEvent("workflow.open_png.missing", path);
                 _notifier.Push("No workflow found in image", 3.0);
                 return false;
             }
-            var stem = Path.GetFileNameWithoutExtension(path);
-            var tab  = _workspace.Create(stem, wf);
+            var         stem = Path.GetFileNameWithoutExtension(path);
+            WorkflowTab tab  = _workspace.Create(stem, wf);
             _trace.TraceEvent("workflow.open_png.loaded", $"path={path} id={tab.ID}");
             _notifier.Push($"Loaded workflow from {Path.GetFileName(path)}", 3.0);
             return true;
@@ -256,7 +256,7 @@ public sealed class WorkflowSessionOps
 
     private void SaveTo(string path)
     {
-        var workflow = _workspace.Workflow;
+        WorkflowGraph? workflow = _workspace.Workflow;
         if (workflow is null) return;
         try
         {

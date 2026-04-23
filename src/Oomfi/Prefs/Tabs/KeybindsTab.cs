@@ -30,13 +30,10 @@ public sealed class KeybindsTab : IPrefTab
 
     public IReadOnlyList<PrefTabGroup> PrefGroups() =>
     [
-        new PrefTabGroup(PrefTabGroupKind.Standard, Gui),
+        new(PrefTabGroupKind.Standard, Gui)
     ];
 
-    public void Gui()
-    {
-        _gui.Gui();
-    }
+    public void Gui() => _gui.Gui();
 
     private static PlatformKeybindManager ResolvePlatformKeybindManager(KeybindManager keybindManager)
     {

@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Oomfi.Platform;
@@ -55,9 +56,7 @@ internal sealed record NodeFacts(
 /// </summary>
 public static class WorkflowNaming
 {
-    private static readonly Regex _defaultBirthName = new(
-        @"^(?:Workflow|New Workflow|Untitled Workflow)(?: \d+)?$",
-        RegexOptions.Compiled);
+    private static readonly Regex _defaultBirthName = new(@"^(?:Workflow|New Workflow|Untitled Workflow)(?: \d+)?$", RegexOptions.Compiled);
 
     private static readonly ImmutableArray<WorkflowNameRule> _rules = ImmutableArray.Create(
         new WorkflowNameRule(
@@ -129,7 +128,7 @@ public static class WorkflowNaming
         string currentName,
         IReadOnlyList<string> siblingNames)
     {
-        var signal = ResolveWorkflowNameSignal(workflow);
+        WorkflowNameSignal? signal = ResolveWorkflowNameSignal(workflow);
         if (signal is null)
         {
             var fallback = !string.IsNullOrWhiteSpace(birthName) ? birthName.Trim() : currentName.Trim();
@@ -141,12 +140,12 @@ public static class WorkflowNaming
 
     public static WorkflowNameSignal? ResolveWorkflowNameSignal(WorkflowGraph workflow)
     {
-        var nodes = workflow.GetNodes().ToDictionary(n => n.id, n => n);
+        Dictionary<string, GraphNode> nodes = workflow.GetNodes().ToDictionary(n => n.id, n => n);
         if (nodes.Count == 0) return null;
 
-        var incoming  = nodes.Keys.ToDictionary(k => k, _ => new List<string>());
-        var outDegree = nodes.Keys.ToDictionary(k => k, _ => 0);
-        foreach (var edge in workflow.GetEdges())
+        Dictionary<string, List<string>> incoming  = nodes.Keys.ToDictionary(k => k, _ => new List<string>());
+        Dictionary<string, int>          outDegree = nodes.Keys.ToDictionary(k => k, _ => 0);
+        foreach (GraphEdge edge in workflow.GetEdges())
         {
             if (nodes.ContainsKey(edge.srcNode) && nodes.ContainsKey(edge.dstNode))
             {
@@ -155,12 +154,12 @@ public static class WorkflowNaming
             }
         }
 
-        var facts = nodes.Keys.ToDictionary(id => id, id => ComputeNodeFacts(workflow, id));
+        Dictionary<string, NodeFacts> facts = nodes.Keys.ToDictionary(id => id, id => ComputeNodeFacts(workflow, id));
 
-        var roots = new List<string>();
-        foreach (var (id, node) in nodes)
+        List<string> roots = new();
+        foreach ((var id, GraphNode node) in nodes)
         {
-            var tdef = workflow.GetNodeType(node.typeId);
+            NodeTypeDef? tdef = workflow.GetNodeType(node.typeId);
             if (tdef is not null && tdef.IsOutputNode)
                 roots.Add(id);
         }
@@ -170,21 +169,21 @@ public static class WorkflowNaming
             roots = nodes.Keys.ToList();
 
         roots.Sort(SortCompare);
-        WorkflowNameSignal? best  = null;
-        var                 seen  = new Dictionary<string, int>();
-        var                 queue = new Queue<(string NodeId, int Distance)>();
+        WorkflowNameSignal?                  best  = null;
+        Dictionary<string, int>              seen  = new();
+        Queue<(string NodeId, int Distance)> queue = new();
         foreach (var r in roots) queue.Enqueue((r, 0));
 
         while (queue.Count > 0)
         {
-            var (nodeId, distance) = queue.Dequeue();
+            (var nodeId, var distance) = queue.Dequeue();
             if (seen.TryGetValue(nodeId, out var prev) && prev <= distance) continue;
             seen[nodeId] = distance;
-            var match                           = MatchNode(facts[nodeId], distance);
+            WorkflowNameSignal? match           = MatchNode(facts[nodeId], distance);
             if (SignalBetter(match, best)) best = match;
-            if (incoming.TryGetValue(nodeId, out var parents))
+            if (incoming.TryGetValue(nodeId, out List<string>? parents))
             {
-                var sortedParents = new List<string>(parents);
+                List<string> sortedParents = new(parents);
                 sortedParents.Sort(SortCompare);
                 foreach (var src in sortedParents) queue.Enqueue((src, distance + 1));
             }
@@ -195,16 +194,16 @@ public static class WorkflowNaming
 
     private static NodeFacts ComputeNodeFacts(WorkflowGraph workflow, string nodeId)
     {
-        var node      = workflow.GetNode(nodeId) ?? throw new InvalidOperationException($"node {nodeId} not found");
-        var tdef      = workflow.GetNodeType(node.typeId);
-        var textParts = new List<string> { node.typeId };
-        var pinTypes  = new HashSet<string>(StringComparer.Ordinal);
+        GraphNode       node      = workflow.GetNode(nodeId) ?? throw new InvalidOperationException($"node {nodeId} not found");
+        NodeTypeDef?    tdef      = workflow.GetNodeType(node.typeId);
+        List<string>    textParts = new() { node.typeId };
+        HashSet<string> pinTypes  = new(StringComparer.Ordinal);
         if (tdef is not null)
         {
             textParts.Add(tdef.Label);
             textParts.Add(tdef.Category);
             textParts.Add(tdef.Description);
-            foreach (var pin in tdef.Inputs.Concat(tdef.Outputs))
+            foreach (PinDef pin in tdef.Inputs.Concat(tdef.Outputs))
                 pinTypes.Add((pin.TypeName ?? string.Empty).ToUpperInvariant());
         }
         var joined = string.Join(" ", textParts.Where(s => !string.IsNullOrEmpty(s)));
@@ -217,7 +216,7 @@ public static class WorkflowNaming
 
     private static WorkflowNameSignal? MatchNode(NodeFacts facts, int distance)
     {
-        foreach (var rule in _rules)
+        foreach (WorkflowNameRule rule in _rules)
         {
             if (rule.PinTypes.Length > 0 && rule.PinTypes.Any(p => facts.PinTypes.Contains(p)))
             {
@@ -254,8 +253,8 @@ public static class WorkflowNaming
 
     private static string AllocateFamilyName(string family, string currentName, IReadOnlyList<string> siblingNames)
     {
-        var currentIdx = FamilyNameIndex(currentName, family);
-        var used       = new HashSet<int>();
+        var          currentIdx = FamilyNameIndex(currentName, family);
+        HashSet<int> used       = new();
         foreach (var name in siblingNames)
         {
             var idx = FamilyNameIndex(name, family);
@@ -280,7 +279,7 @@ public static class WorkflowNaming
 
     private static string NormalizeText(string text)
     {
-        var sb = new System.Text.StringBuilder(text.Length);
+        StringBuilder sb = new(text.Length);
         foreach (var ch in text)
             if (char.IsLetterOrDigit(ch))
                 sb.Append(char.ToLowerInvariant(ch));

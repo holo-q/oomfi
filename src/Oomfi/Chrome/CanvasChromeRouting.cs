@@ -19,8 +19,8 @@ public sealed record CanvasChromeRouting(TopToolbarMode TopToolbarMode, QueuePla
         var rawTopToolbarMode = ReadString(raw, "top_toolbar_mode");
         if (rawTopToolbarMode is null)
             rawTopToolbarMode = ReadString(raw, "tools_layout") ?? "floating";
-        var top   = CoerceTopToolbarMode(rawTopToolbarMode);
-        var queue = CoerceQueuePlacement(ReadString(raw, "queue_placement") ?? "card");
+        TopToolbarMode top   = CoerceTopToolbarMode(rawTopToolbarMode);
+        QueuePlacement queue = CoerceQueuePlacement(ReadString(raw, "queue_placement") ?? "card");
         if (top == TopToolbarMode.Off && queue == QueuePlacement.Toolbar)
             queue = QueuePlacement.Card;
         return new CanvasChromeRouting(top, queue);
@@ -31,7 +31,7 @@ public sealed record CanvasChromeRouting(TopToolbarMode TopToolbarMode, QueuePla
         "above" or "inline" => TopToolbarMode.Inline,
         "floating"          => TopToolbarMode.Floating,
         "off"               => TopToolbarMode.Off,
-        _                   => TopToolbarMode.Floating,
+        var _               => TopToolbarMode.Floating
     };
 
     public static QueuePlacement CoerceQueuePlacement(string? raw) => raw switch
@@ -39,7 +39,7 @@ public sealed record CanvasChromeRouting(TopToolbarMode TopToolbarMode, QueuePla
         "toolbar" => QueuePlacement.Toolbar,
         "card"    => QueuePlacement.Card,
         "off"     => QueuePlacement.Off,
-        _         => QueuePlacement.Card,
+        var _     => QueuePlacement.Card
     };
 
     public static string LegacyToolsLayout(TopToolbarMode mode) => mode switch
@@ -47,12 +47,12 @@ public sealed record CanvasChromeRouting(TopToolbarMode TopToolbarMode, QueuePla
         TopToolbarMode.Inline   => "above",
         TopToolbarMode.Floating => "floating",
         TopToolbarMode.Off      => "off",
-        _                       => "floating",
+        var _                   => "floating"
     };
 
     private static string? ReadString(JsonObject raw, string key)
     {
-        if (!raw.TryGetPropertyValue(key, out var value) || value is null) return null;
+        if (!raw.TryGetPropertyValue(key, out JsonNode? value) || value is null) return null;
         return value.GetValueKind() == JsonValueKind.String
             ? value.GetValue<string>()
             : value.ToString();

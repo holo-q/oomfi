@@ -7,7 +7,7 @@ public static class NodeInputDefs
         NodeInputParsing.GetResolvedInputDefault(inp);
 
     public static DynamicComboOptionDef? GetDynamicComboOption(
-        System.Collections.Immutable.ImmutableArray<DynamicComboOptionDef> options,
+        ImmutableArray<DynamicComboOptionDef> options,
         ComfyValue? value) =>
         NodeInputParsing.GetDynamicComboOption(options, value);
 }

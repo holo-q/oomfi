@@ -164,8 +164,7 @@ public partial class OomfiApp
         _notifier?.Push("Copied appearance preset literal to clipboard", 2.0);
     }
 
-    [Vibekit.Platform.Keybinds.Shortcut("c-s-r")]
-    [MenuCommand("Dev/Reload GUI", Icon = "rotate-right", EnabledWhen = nameof(DevUiEnabled))]
+    [Vibekit.Platform.Keybinds.Shortcut("c-s-r"), MenuCommand("Dev/Reload GUI", Icon = "rotate-right", EnabledWhen = nameof(DevUiEnabled))]
     public void ReloadGui()
     {
         TraceMenuAction("dev.reload_gui");
@@ -216,7 +215,7 @@ public partial class OomfiApp
     public bool IsWorkflowActive() => _workspace?.Workflow is not null;
     public bool HasActiveTab() => _workspace?.ActiveId is not null;
     public bool IsConnected() => _net?.IsConnected ?? false;
-    public bool IsDisconnected() => !(IsConnected());
+    public bool IsDisconnected() => !IsConnected();
     public bool DevUiEnabled() => _devUiEnabled && _hotReloader is not null;
     public bool CtrlShiftHeld() => ImGui.GetIO().KeyCtrl && ImGui.GetIO().KeyShift;
 
@@ -230,7 +229,7 @@ public partial class OomfiApp
     {
         if (_workspace is null) return;
         ImGui.Separator();
-        var items = _workspace.Tabs.Select(t => (ID: t.ID, t.Name)).ToList();
+        List<(string ID, string Name)> items = _workspace.Tabs.Select(t => (ID: t.ID, t.Name)).ToList();
         // TODO[integration]: tab_strip widget. TabStrip.Render(…) isn't in
         // Vibekit.Core.Widgets yet — sibling worker owns the port. When it
         // lands restore:

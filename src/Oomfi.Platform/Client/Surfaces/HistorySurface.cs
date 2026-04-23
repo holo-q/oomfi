@@ -46,7 +46,7 @@ public static class HistorySurface
         ("show_on_bench", "Show on Bench"),
         ("show_on_preview", "Show on Preview"),
         ("focus_workflow", "Focus workflow"),
-        ("noop", "Do nothing"),
+        ("noop", "Do nothing")
     ];
 
     public const float STRIP_THUMB_H = 88.0f;
@@ -64,10 +64,8 @@ public static class HistorySurface
         string currentScope,
         string currentPresentation,
         Action<string> onScope,
-        Action<string> onPresentation)
-    {
+        Action<string> onPresentation) =>
         GuiToolbar(currentScope, currentPresentation, onScope, onPresentation, "history_toolbar");
-    }
 
     public static void GuiToolbar(
         string currentScope,
@@ -111,7 +109,7 @@ public static class HistorySurface
         string emptyMessage,
         Action<string>? onFallbackAction)
     {
-        var entries = QueryEntries(ctx, scope);
+        IReadOnlyList<OutputEntry> entries = QueryEntries(ctx, scope);
         if (entries.Count == 0)
         {
             ImGui.TextDisabled(emptyMessage);
@@ -133,13 +131,13 @@ public static class HistorySurface
         string primaryAction,
         string shiftAction)
     {
-        var selected   = GetSelectedHistoryEntry(ctx, scope, entries);
-        var selectedId = selected?.ID;
+        OutputEntry? selected   = GetSelectedHistoryEntry(ctx, scope, entries);
+        var          selectedId = selected?.ID;
 
         ImGui.BeginChild($"{surfaceId}_strip", new Vec2(0, 0));
         for (var i = 0; i < entries.Count; i++)
         {
-            var entry = entries[i];
+            OutputEntry entry = entries[i];
             if (entry.TextureId == 0 || entry.Height <= 0) continue;
             if (i > 0) ImGui.SameLine();
             var thumbW     = STRIP_THUMB_H * (entry.Width / Math.Max(1.0f, entry.Height));
@@ -181,16 +179,16 @@ public static class HistorySurface
         ImGui.TableSetupColumn("When", ImGuiTableColumnFlags.WidthFixed, 88.0f);
         ImGui.TableHeadersRow();
 
-        var selected   = GetSelectedHistoryEntry(ctx, scope, entries);
-        var selectedId = selected?.ID;
+        OutputEntry? selected   = GetSelectedHistoryEntry(ctx, scope, entries);
+        var          selectedId = selected?.ID;
 
         for (var i = 0; i < entries.Count; i++)
         {
-            var entry         = entries[i];
-            var entryId       = entry.ID;
-            var workflowId    = entry.WorkflowId;
-            var promptId      = entry.PromptId;
-            var workflowLabel = WorkspaceLabel(ctx, workflowId);
+            OutputEntry entry         = entries[i];
+            var         entryId       = entry.ID;
+            var         workflowId    = entry.WorkflowId;
+            var         promptId      = entry.PromptId;
+            var         workflowLabel = WorkspaceLabel(ctx, workflowId);
             var promptLabel = string.IsNullOrEmpty(promptId)
                 ? "-"
                 : promptId[..Math.Min(10, promptId.Length)];
@@ -328,7 +326,7 @@ public static class HistorySurface
         string scope,
         IReadOnlyList<OutputEntry> entries)
     {
-        var selected = ctx.OutputHistory.Selected;
+        OutputEntry? selected = ctx.OutputHistory.Selected;
         if (scope != "workflow") return selected;
         return entries.FirstOrDefault(entry => selected is not null && entry.ID == selected.ID)
                ?? entries.FirstOrDefault();
@@ -360,7 +358,7 @@ public static class HistorySurface
 
     private static void FocusWorkflow(HistorySurfaceContext ctx, string? workflowId)
     {
-        var tab = ctx.Workspace.FindById(workflowId);
+        IWorkflowTab? tab = ctx.Workspace.FindById(workflowId);
         if (tab is not null) ctx.Workspace.Activate(tab);
     }
 

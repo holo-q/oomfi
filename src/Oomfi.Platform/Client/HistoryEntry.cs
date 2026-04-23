@@ -21,8 +21,8 @@ public sealed class HistoryEntry
     {
         get
         {
-            var result = new List<ImageRef>();
-            foreach (var nodeOut in Outputs.Values)
+            List<ImageRef> result = new();
+            foreach (JsonObject nodeOut in Outputs.Values)
             {
                 if (nodeOut["images"] is JsonArray raw)
                     result.AddRange(ImageRef.FromJson(raw));
@@ -35,10 +35,10 @@ public sealed class HistoryEntry
 
     public static HistoryEntry FromJson(string pid, JsonObject data)
     {
-        var outputs = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        Dictionary<string, JsonObject> outputs = new(StringComparer.Ordinal);
         if (data["outputs"] is JsonObject rawOutputs)
         {
-            foreach (var (nodeId, nodeOut) in rawOutputs)
+            foreach ((var nodeId, JsonNode? nodeOut) in rawOutputs)
             {
                 if (nodeOut is JsonObject nodeObj)
                     outputs[nodeId] = (JsonObject)nodeObj.DeepClone();
@@ -53,13 +53,13 @@ public sealed class HistoryEntry
             Status = data["status"] is JsonObject status
                 ? HistoryStatus.FromJson(status)
                 : new HistoryStatus(),
-            Extra = ComfyJson.ExtraOrNull(data, "prompt", "outputs", "status"),
+            Extra = ComfyJson.ExtraOrNull(data, "prompt", "outputs", "status")
         };
     }
 
     public static HistoryEntry FromRaw(string pid, IReadOnlyDictionary<string, object?> data)
     {
-        var json = JsonSerializer.SerializeToNode(data) as JsonObject ?? new JsonObject();
+        JsonObject json = JsonSerializer.SerializeToNode(data) as JsonObject ?? new JsonObject();
         return FromJson(pid, json);
     }
 }

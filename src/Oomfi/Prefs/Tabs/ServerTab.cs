@@ -22,13 +22,13 @@ public sealed class ServerTab : IPrefTab
 
     public IReadOnlyList<PrefTabGroup> PrefGroups() =>
     [
-        new PrefTabGroup(PrefTabGroupKind.Extension, Gui),
+        new(PrefTabGroupKind.Extension, Gui)
     ];
 
     public void Gui()
     {
-        var prefs    = _server;
-        var defaults = new ServerConfig();
+        ServerConfig prefs    = _server;
+        ServerConfig defaults = new();
 
         // TODO[integration]: see PerformanceTab — same pref_editor helpers.
         if (PrefEditor.BeginTable("server", 2, PrefEditor.PrefsTableFlags))
@@ -39,12 +39,12 @@ public sealed class ServerTab : IPrefTab
             PrefEditor.CommitPrefEdit(
                 PrefEditor.RowText("Address",
                     prefs.Address, defaults.Address, "srv_addr",
-                    tip: "ComfyUI server address (host:port)"),
+                    "ComfyUI server address (host:port)"),
                 prefs, nameof(prefs.Address));
             PrefEditor.CommitPrefEdit(
                 PrefEditor.RowCheckbox("Auto Connect",
                     prefs.AutoConnect, defaults.AutoConnect, "srv_auto",
-                    tip: "Connect on startup"),
+                    "Connect on startup"),
                 prefs, nameof(prefs.AutoConnect));
 
             PrefEditor.EndTable();

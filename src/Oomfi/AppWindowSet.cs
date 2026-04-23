@@ -49,12 +49,12 @@ public sealed class AppWindowSet
         "bench"   => bench,
         "preview" => preview,
         "history" => history,
-        _         => null,
+        var _     => null
     };
 
     public bool OpenNamed(string name)
     {
-        var wnd = Named(name);
+        BaseWindow? wnd = Named(name);
         if (wnd is null) return false;
         _openWindow(wnd);
         return true;
@@ -65,10 +65,8 @@ public sealed class AppWindowSet
         WorkflowGraph model,
         INodeRenderDelegate? @delegate,
         UndoStack? undo,
-        EditorSessionState? restoreState)
-    {
+        EditorSessionState? restoreState) =>
         editor?.ActivateTab(tabId, model, @delegate, undo, restoreState);
-    }
 
     public void CloseEditorTab(string tabId) => editor?.CloseTab(tabId);
 
@@ -80,7 +78,7 @@ public sealed class AppWindowSet
 
     public string? GetSelectedEditorNodeId()
     {
-        var widget = editor?.ActiveWidget;
+        NodeEditorWidget? widget = editor?.ActiveWidget;
         if (widget is null || widget.SelectedNodes.Count == 0) return null;
         return widget.SelectedNodes[0];
     }
@@ -88,13 +86,13 @@ public sealed class AppWindowSet
     public string? ResolveGalleryDragPath(int dragId)
     {
         if (gallery is null) return null;
-        var entry = gallery.ResolveDrag(dragId);
+        GalleryEntry? entry = gallery.ResolveDrag(dragId);
         return entry?.Path;
     }
 
     public void SetExecutingNodes(HashSet<string> nodeIds)
     {
-        var widget                                    = editor?.ActiveWidget;
+        NodeEditorWidget? widget                      = editor?.ActiveWidget;
         if (widget is not null) widget.ExecutingNodes = new HashSet<string>(nodeIds);
     }
 

@@ -37,7 +37,7 @@ public class ComfyParamSurface
 
     public void EndFrame()
     {
-        var stale = new List<string>();
+        List<string> stale = new();
         foreach (var key in _multilineEditors.Keys)
             if (!_seenEditorKeys.Contains(key))
                 stale.Add(key);
@@ -55,7 +55,7 @@ public class ComfyParamSurface
 
     public void GuiParamControl(ParamEditContext ctx, PinDef pin)
     {
-        var value = ParamValue(ctx.Parameters, pin.Name) ?? ComfyParamSurfaceHelpers.ToComfyValue(pin.Default);
+        ComfyValue? value = ParamValue(ctx.Parameters, pin.Name) ?? ComfyParamSurfaceHelpers.ToComfyValue(pin.Default);
 
         try
         {
@@ -257,10 +257,7 @@ public class ComfyParamSurface
         trace.TraceEvent("params.commit", $"node={ctx.NodeId} key={key} value={value?.GetType().Name ?? "null"}");
     }
 
-    internal static ComfyValue? ParamValue(IReadOnlyDictionary<string, ComfyValue?> parameters, string key)
-    {
-        return parameters.TryGetValue(key, out var value) ? value : null;
-    }
+    internal static ComfyValue? ParamValue(IReadOnlyDictionary<string, ComfyValue?> parameters, string key) => parameters.TryGetValue(key, out ComfyValue? value) ? value : null;
 
     private static bool HasDynamicComboOptions(PinDef pin)
     {
@@ -277,7 +274,7 @@ public class ComfyParamSurface
             ComfyValue.Number n     => (long)n.Value,
             ComfyValue.Text s       => long.TryParse(s.Value, out var parsed) ? parsed : 0,
             null or ComfyValue.Null => 0,
-            _                       => 0,
+            var _                   => 0
         };
     }
 
@@ -306,7 +303,7 @@ public static class ComfyParamSurfaceHelpers
         "CLIP", "VAE", "CONTROL_NET", "MASK",
         "CLIP_VISION", "CLIP_VISION_OUTPUT", "STYLE_MODEL",
         "GLIGEN", "UPSCALE_MODEL", "SIGMAS", "NOISE",
-        "SAMPLER", "GUIDER", "TAESD",
+        "SAMPLER", "GUIDER", "TAESD"
     };
 
     /// <summary>True if the pin is user-editable (vs connection-only types like IMAGE/MODEL).</summary>
@@ -343,7 +340,7 @@ public static class ComfyParamSurfaceHelpers
         string[] nameTokens =
         [
             "model", "ckpt", "checkpoint", "lora", "vae", "control",
-            "clip", "embedding", "upscale",
+            "clip", "embedding", "upscale"
         ];
         for (var i = 0; i < nameTokens.Length; i++)
             if (pinName.Contains(nameTokens[i], StringComparison.Ordinal))
@@ -362,8 +359,8 @@ public static class ComfyParamSurfaceHelpers
         string nodeId,
         IReadOnlyDictionary<string, NodeValue> parameters)
     {
-        var typed = new Dictionary<string, ComfyValue?>(StringComparer.Ordinal);
-        foreach (var (key, value) in parameters)
+        Dictionary<string, ComfyValue?> typed = new(StringComparer.Ordinal);
+        foreach ((var key, NodeValue value) in parameters)
             typed[key] = ToComfyValue(value);
         return new ParamEditContext(host, nodeId, typed);
     }
@@ -382,7 +379,7 @@ public static class ComfyParamSurfaceHelpers
         ComfyValue.Number n                 => n.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
         ComfyValue.Text t                   => t.Value,
         ComfyValue.Link l                   => $"{l.SourceNodeId}:{l.OutputIndex}",
-        _                                   => value.ToJson()?.ToJsonString() ?? string.Empty,
+        var _                               => value.ToJson()?.ToJsonString() ?? string.Empty
     };
 
     public static ComfyValue? ToComfyValue(object? value)
@@ -403,7 +400,7 @@ public static class ComfyParamSurfaceHelpers
             JsonElement element                       => ComfyValue.FromElement(element),
             IReadOnlyList<object?> list               => ToComfyArray(list),
             IReadOnlyDictionary<string, object?> dict => ToComfyObject(dict),
-            _                                         => new ComfyValue.Text(value.ToString() ?? string.Empty),
+            var _                                     => new ComfyValue.Text(value.ToString() ?? string.Empty)
         };
     }
 
@@ -420,13 +417,13 @@ public static class ComfyParamSurfaceHelpers
             ComfyValue.Link l                   => new object?[] { l.SourceNodeId, l.OutputIndex },
             ComfyValue.Array a                  => a.Items.Select(ToObject).ToArray(),
             ComfyValue.Object o                 => o.Properties.ToDictionary(kv => kv.Key, kv => ToObject(kv.Value)),
-            _                                   => null,
+            var _                               => null
         };
     }
 
     private static ComfyValue.Array ToComfyArray(IReadOnlyList<object?> list)
     {
-        var items = new List<ComfyValue>();
+        List<ComfyValue> items = new();
         for (var i = 0; i < list.Count; i++)
             items.Add(ToComfyValue(list[i]) ?? new ComfyValue.Null());
         return new ComfyValue.Array(items);
@@ -434,8 +431,8 @@ public static class ComfyParamSurfaceHelpers
 
     private static ComfyValue.Object ToComfyObject(IReadOnlyDictionary<string, object?> dict)
     {
-        var props = new Dictionary<string, ComfyValue>(StringComparer.Ordinal);
-        foreach (var (key, value) in dict)
+        Dictionary<string, ComfyValue> props = new(StringComparer.Ordinal);
+        foreach ((var key, var value) in dict)
             props[key] = ToComfyValue(value) ?? new ComfyValue.Null();
         return new ComfyValue.Object(props);
     }

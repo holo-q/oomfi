@@ -19,11 +19,11 @@ public sealed class SystemStats
 
     public static SystemStats FromJson(JsonNode? node)
     {
-        var data = ComfyJson.AsObject(node);
-        var devs = new List<DeviceInfo>();
+        JsonObject       data = ComfyJson.AsObject(node);
+        List<DeviceInfo> devs = new();
         if (data["devices"] is JsonArray devices)
         {
-            foreach (var entry in devices)
+            foreach (JsonNode? entry in devices)
             {
                 if (entry is not JsonObject dd) continue;
                 devs.Add(new DeviceInfo
@@ -34,7 +34,7 @@ public sealed class SystemStats
                     VramTotal      = ComfyJson.Long(dd, "vram_total"),
                     VramFree       = ComfyJson.Long(dd, "vram_free"),
                     TorchVramTotal = ComfyJson.Long(dd, "torch_vram_total"),
-                    TorchVramFree  = ComfyJson.Long(dd, "torch_vram_free"),
+                    TorchVramFree  = ComfyJson.Long(dd, "torch_vram_free")
                 });
             }
         }
@@ -43,13 +43,13 @@ public sealed class SystemStats
         {
             System  = ComfyJson.CloneObject(data["system"]) ?? new JsonObject(),
             Devices = devs,
-            Extra   = ComfyJson.ExtraOrNull(data, "system", "devices"),
+            Extra   = ComfyJson.ExtraOrNull(data, "system", "devices")
         };
     }
 
     public static SystemStats FromRaw(IReadOnlyDictionary<string, object?> data)
     {
-        var json = JsonSerializer.SerializeToNode(data);
+        JsonNode? json = JsonSerializer.SerializeToNode(data);
         return FromJson(json);
     }
 }

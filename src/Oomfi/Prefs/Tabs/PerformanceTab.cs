@@ -30,14 +30,14 @@ public sealed class PerformanceTab : IPrefTab
     // Python's tuple-returning method.
     public IReadOnlyList<PrefTabGroup> PrefGroups() =>
     [
-        new PrefTabGroup(PrefTabGroupKind.Standard, Gui),
+        new(PrefTabGroupKind.Standard, Gui)
     ];
 
     public void Gui()
     {
-        var prefs    = _performance;
-        var defaults = new PerformancePrefs();
-        var startup  = _startup;
+        PerformancePrefs prefs    = _performance;
+        PerformancePrefs defaults = new();
+        StartupPrefs     startup  = _startup;
 
         // TODO[integration]: begin_table/setup_prefs_table/row_int/row_checkbox/
         // commit_pref_edit/section — all live in Vibekit.Platform.Preferences
@@ -51,12 +51,12 @@ public sealed class PerformanceTab : IPrefTab
             PrefEditor.CommitPrefEdit(
                 PrefEditor.RowInt("Target FPS",
                     prefs.TargetFps, defaults.TargetFps, "perf_fps",
-                    speed: 1, vmin: 15, vmax: 240, tip: "Frame rate limit"),
+                    1, 15, 240, tip: "Frame rate limit"),
                 prefs, nameof(prefs.TargetFps));
             PrefEditor.CommitPrefEdit(
                 PrefEditor.RowCheckbox("VSync",
                     prefs.VsyncEnabled, defaults.VsyncEnabled, "perf_vsync",
-                    tip: "Vertical sync (reduces tearing)"),
+                    "Vertical sync (reduces tearing)"),
                 prefs, nameof(prefs.VsyncEnabled));
 
             PrefEditor.Section("Startup");
@@ -65,7 +65,7 @@ public sealed class PerformanceTab : IPrefTab
                     "Restore Tool Windows",
                     startup.RestoreToolWindowsOnLaunch, false,
                     "startup_restore_tool_windows",
-                    tip: "Reopen utility windows like Preferences, Queue, Console, Model Browser, and trace tools on launch"),
+                    "Reopen utility windows like Preferences, Queue, Console, Model Browser, and trace tools on launch"),
                 startup, nameof(startup.RestoreToolWindowsOnLaunch));
 
             PrefEditor.EndTable();

@@ -15,5 +15,5 @@ public enum RunMode
     Manual,
     OnChange,
     InstantIdle,
-    InstantRunning,
+    InstantRunning
 }

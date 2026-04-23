@@ -56,8 +56,7 @@ public static class QueuePeek
     private static readonly TraceLogger trace = TraceLogger.Get("oomfi.queue.peek");
 
     /// <summary>Build queue peek truth from live execution state + optional snapshot.</summary>
-    public static QueuePeekState BuildState(IQueueLiveView view, QueueStatus? snapshot) =>
-        new(view.Executing, Math.Max(0, view.QueueRemaining), view.PromptId, snapshot);
+    public static QueuePeekState BuildState(IQueueLiveView view, QueueStatus? snapshot) => new(view.Executing, Math.Max(0, view.QueueRemaining), view.PromptId, snapshot);
 
     /// <summary>
     /// Approximate body rows for a queue peek host. Live execution state
@@ -68,8 +67,8 @@ public static class QueuePeek
     public static int CalcRowCount(QueuePeekState state, int maxPending)
     {
         if (!state.Visible) return 1;
-        var status = state.Snapshot;
-        var rows   = 0;
+        QueueStatus? status = state.Snapshot;
+        var          rows   = 0;
 
         if (state.Executing)
         {
@@ -106,23 +105,23 @@ public static class QueuePeek
             return;
         }
 
-        var status = state.Snapshot;
+        QueueStatus? status = state.Snapshot;
 
         if (state.Executing)
         {
             ImGui.TextDisabled("Running");
-            var running = status?.Running;
+            List<QueueItem>? running = status?.Running;
             if (running is not null && running.Count > 0)
             {
                 for (var i = 0; i < running.Count; i++)
                 {
                     GuiQueueItem(
                         running[i],
-                        running: true,
+                        true,
                         workflowLabel,
                         runForPrompt,
                         onReveal,
-                        onRemove: null);
+                        null);
                 }
             }
             else
@@ -138,7 +137,7 @@ public static class QueuePeek
         if (state.QueuedCount > 0)
         {
             if (state.Executing) ImGui.Spacing();
-            var pending = status?.Pending;
+            List<QueueItem>? pending = status?.Pending;
             if (pending is not null && pending.Count > 0)
             {
                 ImGui.TextDisabled("Pending");
@@ -147,7 +146,7 @@ public static class QueuePeek
                 {
                     GuiQueueItem(
                         pending[i],
-                        running: false,
+                        false,
                         workflowLabel,
                         runForPrompt,
                         onReveal,
@@ -157,7 +156,7 @@ public static class QueuePeek
             else
             {
                 ImGui.TextDisabled("Queue");
-                GuiLiveQueuedCount(state.QueuedCount, executing: state.Executing);
+                GuiLiveQueuedCount(state.QueuedCount, state.Executing);
             }
         }
     }
@@ -184,11 +183,11 @@ public static class QueuePeek
             {
                 GuiQueueItem(
                     status.Running[i],
-                    running: true,
+                    true,
                     workflowLabel,
                     runForPrompt,
                     onReveal,
-                    onRemove: null);
+                    null);
             }
         }
 
@@ -201,7 +200,7 @@ public static class QueuePeek
             {
                 GuiQueueItem(
                     status.Pending[i],
-                    running: false,
+                    false,
                     workflowLabel,
                     runForPrompt,
                     onReveal,
@@ -220,9 +219,9 @@ public static class QueuePeek
         WorkflowLabelLookup runForPrompt,
         Action<string>? onReveal)
     {
-        var run               = runForPrompt(promptId);
-        var workflowLabelText = "";
-        var statusText        = "running";
+        IRunLabel? run               = runForPrompt(promptId);
+        var        workflowLabelText = "";
+        var        statusText        = "running";
         if (run is not null)
         {
             workflowLabelText = !string.IsNullOrEmpty(run.WorkflowLabel)
@@ -272,9 +271,9 @@ public static class QueuePeek
         ImGui.PushID(item.PromptId);
         try
         {
-            var run               = runForPrompt(item.PromptId);
-            var workflowLabelText = "";
-            var statusText        = running ? "running" : "queued";
+            IRunLabel? run               = runForPrompt(item.PromptId);
+            var        workflowLabelText = "";
+            var        statusText        = running ? "running" : "queued";
             if (run is not null)
             {
                 workflowLabelText = !string.IsNullOrEmpty(run.WorkflowLabel)

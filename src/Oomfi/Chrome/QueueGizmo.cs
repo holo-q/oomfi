@@ -56,17 +56,17 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
 
     public void Bind(AppNet server, WorkflowOutputHistory outputHistory, WorkflowLabelFn workflowLabel)
     {
-        this._server        = server;
-        this._outputHistory = outputHistory;
-        this._workflowLabel = workflowLabel;
+        _server        = server;
+        _outputHistory = outputHistory;
+        _workflowLabel = workflowLabel;
         log.TraceEvent("queue.gizmo.bound", $"address={server.Address}");
     }
 
     private QueuePeekState? PeekState()
     {
-        var liveServer = _server;
+        AppNet? liveServer = _server;
         if (liveServer is null) return null;
-        var view = liveServer.ExecutionView();
+        ServerExecutionView view = liveServer.ExecutionView();
         return QueuePeek.BuildState(new ExecViewAdapter(view), liveServer.QueueStatus);
     }
 
@@ -89,7 +89,7 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
 
     public override GizmoSize? Measure(GizmoContext ctx)
     {
-        var state = PeekState();
+        QueuePeekState? state = PeekState();
         if (state is null || !state.Visible) return null;
 
         var width = CARD_WIDTH_PX / Math.Max(ctx.ScaleX, 1e-6f);
@@ -112,8 +112,7 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
         return changed;
     }
 
-    public override Dictionary<string, object> GetConfig() =>
-        new() { ["max_pending"] = _maxPending };
+    public override Dictionary<string, object> GetConfig() => new() { ["max_pending"] = _maxPending };
 
     public override void SetConfig(IReadOnlyDictionary<string, object> data)
     {
@@ -125,9 +124,9 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
 
     public override void Draw(GizmoContext ctx)
     {
-        var liveServer = _server;
-        var history    = _outputHistory;
-        var state      = PeekState();
+        AppNet?                liveServer = _server;
+        WorkflowOutputHistory? history    = _outputHistory;
+        QueuePeekState?        state      = PeekState();
         if (liveServer is null || history is null || state is null || !state.Visible) return;
 
         var widthPx = Math.Max(120.0f, (ctx.Right - ctx.Left) * ctx.ScaleX);
@@ -135,15 +134,15 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
         // Interactive gizmo surfaces need a real ImGui window so widgets
         // participate in hover/click routing while the queue body remains
         // host-agnostic and reusable by toolbar/card surfaces.
-        var spec = new FloatingGizmoWindowSpec(
-            WindowId: $"##queue_gizmo_{GetHashCode()}",
-            WindowTitle: GizmoLabel,
-            Pos: ctx.ToScreen(ctx.Left, ctx.Top),
-            WidthPx: widthPx,
-            MinWidthPx: 120.0f,
-            WindowIcon: GizmoIcon);
+        FloatingGizmoWindowSpec spec = new(
+            $"##queue_gizmo_{GetHashCode()}",
+            GizmoLabel,
+            ctx.ToScreen(ctx.Left, ctx.Top),
+            widthPx,
+            120.0f,
+            GizmoIcon);
 
-        using var opened = FloatingGizmoWindow.OpenPanelWindow(spec);
+        using FloatingHostScope opened = FloatingGizmoWindow.OpenPanelWindow(spec);
         if (!opened.Opened) return;
 
         QueuePeek.GuiQueuePeek(
@@ -155,7 +154,7 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
 
     private static IRunLabel? RunLabelFor(WorkflowOutputHistory history, string? promptId)
     {
-        var run = history.RunForPrompt(promptId);
+        PromptRun? run = history.RunForPrompt(promptId);
         return run is null ? null : new PromptRunLabel(run);
     }
 
@@ -165,7 +164,7 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
 
         public PromptRunLabel(PromptRun run)
         {
-            this._run = run;
+            _run = run;
         }
 
         public string  WorkflowLabel => _run.WorkflowLabel;

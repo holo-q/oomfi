@@ -17,9 +17,8 @@ public static class ComfyWidgets
 
     // ── Prompt weighting ────────────────────────────────────────────────
 
-    private const float PromptWeightStep = 0.1f;
-    private static readonly Regex promptWeightRe =
-        new(@"^\((.+):([+-]?\d+(?:\.\d+)?)\)$", RegexOptions.Singleline | RegexOptions.Compiled);
+    private const           float PromptWeightStep = 0.1f;
+    private static readonly Regex promptWeightRe   = new(@"^\((.+):([+-]?\d+(?:\.\d+)?)\)$", RegexOptions.Singleline | RegexOptions.Compiled);
 
     /// <summary>Format prompt weights with one decimal like ComfyUI's common syntax.</summary>
     private static string FormatPromptWeight(float value) => Math.Max(0.0f, value).ToString("F1");
@@ -38,7 +37,7 @@ public static class ComfyWidgets
         var end   = Math.Max(selectionStart, selectionEnd);
         if (start == end || start < 0 || end > text.Length) return null;
         var    selected = text[start..end];
-        var    m        = promptWeightRe.Match(selected);
+        Match  m        = promptWeightRe.Match(selected);
         string replacement;
         if (m.Success && m.Length == selected.Length)
         {
@@ -75,19 +74,19 @@ public static class ComfyWidgets
             delta = -PromptWeightStep;
         if (MathF.Abs(delta) <= 1e-9f) return false;
 
-        var transformed = TransformPromptSelection(
+        (string Text, int NewStart, int NewEnd)? transformed = TransformPromptSelection(
             editor.text,
             editor.SelectionStart,
             editor.SelectionEnd,
             delta);
         if (transformed is null) return false;
 
-        var (newText, newStart, newEnd) = transformed.Value;
+        (var newText, var newStart, var newEnd) = transformed.Value;
         var changed = editor.ApplyTextState(
             newText,
-            cursor: newEnd,
-            anchor: newStart,
-            recordUndo: true);
+            newEnd,
+            newStart,
+            true);
         if (changed)
         {
             _trace.TraceEvent(
@@ -113,7 +112,7 @@ public static class ComfyWidgets
             ? r
             : 0.0f,
         null or ComfyValue.Null => 0.0f,
-        _                       => 0.0f,
+        var _                   => 0.0f
     };
 
     /// <summary>Legacy coercion shim for non-render callers still holding decoded JSON.</summary>
@@ -126,7 +125,7 @@ public static class ComfyWidgets
         ComfyValue.Number n     => (int)n.Value,
         ComfyValue.Text s       => int.TryParse(s.Value, out var r) ? r : 0,
         null or ComfyValue.Null => 0,
-        _                       => 0,
+        var _                   => 0
     };
 
     /// <summary>Legacy coercion shim for non-render callers still holding decoded JSON.</summary>
@@ -151,10 +150,10 @@ public static class ComfyWidgets
     /// <summary>Resolve the active dynamic-combo branch, defaulting to the first option.</summary>
     public static DynamicComboOption? ResolveDynamicComboOption(PinDef pin, ComfyValue? value)
     {
-        var options = GetDynamicComboOptions(pin);
+        IReadOnlyList<DynamicComboOption> options = GetDynamicComboOptions(pin);
         if (options.Count == 0) return null;
         if (value is ComfyValue.Text s)
-            foreach (var o in options)
+            foreach (DynamicComboOption o in options)
                 if (o.Key == s.Value)
                     return o;
         return options[0];
@@ -166,7 +165,7 @@ public static class ComfyWidgets
     /// <summary>Return child widget pins for the active dynamic-combo branch.</summary>
     public static IReadOnlyList<PinDef> DynamicComboInputs(PinDef pin, ComfyValue? value)
     {
-        var o = ResolveDynamicComboOption(pin, value);
+        DynamicComboOption? o = ResolveDynamicComboOption(pin, value);
         return o?.Inputs ?? [];
     }
 

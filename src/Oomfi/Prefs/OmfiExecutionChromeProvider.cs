@@ -30,8 +30,10 @@ public sealed class OmfiExecutionChromeProvider : ChromeRailProvider
 
     private readonly Func<ServerExecutionView> _getView;
 
-    public OmfiExecutionChromeProvider(Func<ServerExecutionView> getView) =>
+    public OmfiExecutionChromeProvider(Func<ServerExecutionView> getView)
+    {
         _getView = getView;
+    }
 
     /// <summary>
     /// Whether oomfi currently has live execution signal worth surfacing.

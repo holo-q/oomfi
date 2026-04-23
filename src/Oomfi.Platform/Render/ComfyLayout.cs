@@ -21,7 +21,7 @@ public static class ComfyLayout
         ["image"]        = new(0.40f, 0.28f, 0.50f, 1.0f), // mauve — image processing
         ["mask"]         = new(0.30f, 0.45f, 0.30f, 1.0f), // forest green — mask ops
         ["advanced"]     = new(0.35f, 0.35f, 0.45f, 1.0f), // slate — advanced/internal
-        ["_for_testing"] = new(0.21f, 0.33f, 0.47f, 1.0f), // test nodes
+        ["_for_testing"] = new(0.21f, 0.33f, 0.47f, 1.0f)  // test nodes
     };
 
     // ── Missing-node constants ────────────────────────────────────────────
@@ -45,7 +45,7 @@ public static class ComfyLayout
         var cat = category.ToLowerInvariant();
         while (cat.Length > 0)
         {
-            if (CategoryColors.TryGetValue(cat, out var c)) return c;
+            if (CategoryColors.TryGetValue(cat, out Vec4 c)) return c;
             var slash = cat.LastIndexOf('/');
             cat = slash >= 0 ? cat[..slash] : "";
         }

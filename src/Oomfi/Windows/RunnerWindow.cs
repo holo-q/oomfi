@@ -33,7 +33,7 @@ public sealed class RunnerWindow : BaseWindow<OomfiApp>
 
     public override void GUI_Inside()
     {
-        var server = _server;
+        AppNet? server = _server;
         if (server is null)
         {
             ImGui.TextDisabled("Runner: server not bound");

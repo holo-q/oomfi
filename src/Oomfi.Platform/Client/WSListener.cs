@@ -27,7 +27,7 @@ public enum ListenerEvent
     ExecutionComplete,    // PromptId
     ExecutionError,       // PromptId, Error
     ExecutionInterrupted, // PromptId
-    Preview,              // Data
+    Preview               // Data
 }
 
 /// <summary>
@@ -124,13 +124,13 @@ public sealed class WsListener
 
     public void On(ListenerEvent evt, Action<ListenerEventArgs> callback)
     {
-        if (!_cbs.TryGetValue(evt, out var list)) _cbs[evt] = list = new();
+        if (!_cbs.TryGetValue(evt, out List<Action<ListenerEventArgs>>? list)) _cbs[evt] = list = new List<Action<ListenerEventArgs>>();
         list.Add(callback);
     }
 
     public void Off(ListenerEvent evt, Action<ListenerEventArgs> callback)
     {
-        if (_cbs.TryGetValue(evt, out var list)) list.Remove(callback);
+        if (_cbs.TryGetValue(evt, out List<Action<ListenerEventArgs>>? list)) list.Remove(callback);
     }
 
     // ════════════════════════════════════════════════════════════════════════
@@ -175,7 +175,7 @@ public sealed class WsListener
 
     public void Unbind()
     {
-        var c = _client;
+        ComfyClient? c = _client;
         if (c is null) return;
         if (_hStatus is not null) c.Off("status", _hStatus);
         if (_hServerConn is not null) c.Off("server.connected", _hServerConn);
@@ -206,11 +206,11 @@ public sealed class WsListener
         progress        = 0.0;
         progressValue   = 0;
         progressMax     = 0;
-        cachedNodes     = new();
-        executedNodes   = new();
+        cachedNodes     = new HashSet<string>();
+        executedNodes   = new HashSet<string>();
         isExecuting     = false;
         lastError       = null;
-        lastImages      = new();
+        lastImages      = new List<ImageRef>();
         previewImage    = null;
         queueRemaining  = 0;
     }
@@ -260,7 +260,7 @@ public sealed class WsListener
 
     private void OnServerDisconnected(ComfyWsMessage message)
     {
-        var prev = serverReconnecting ? "reconnecting" : (serverConnected ? "connected" : "disconnected");
+        var prev = serverReconnecting ? "reconnecting" : serverConnected ? "connected" : "disconnected";
         Reset();
         serverConnected    = false;
         serverReconnecting = false;
@@ -292,11 +292,11 @@ public sealed class WsListener
         progress        = 0.0;
         progressValue   = 0;
         progressMax     = 0;
-        cachedNodes     = new();
-        executedNodes   = new();
+        cachedNodes     = new HashSet<string>();
+        executedNodes   = new HashSet<string>();
         isExecuting     = true;
         lastError       = null;
-        lastImages      = new();
+        lastImages      = new List<ImageRef>();
         previewImage    = null;
         TraceStateTransition("ws.execution.prompt", prevPrompt, pid);
         TraceStateTransition("ws.execution.active", "idle", "executing");
@@ -306,8 +306,8 @@ public sealed class WsListener
     private void OnExecutionCached(ComfyWsMessage message)
     {
         if (message is not ExecutionCachedMessage cached) return;
-        var pid   = cached.PromptId;
-        var nodes = cached.Nodes.ToList();
+        var          pid   = cached.PromptId;
+        List<string> nodes = cached.Nodes.ToList();
         foreach (var node in nodes) cachedNodes.Add(node);
         Emit(ListenerEvent.NodeCached, new ListenerEventArgs { promptId = pid, nodes = nodes });
     }
@@ -343,9 +343,9 @@ public sealed class WsListener
     private void OnExecuted(ComfyWsMessage message)
     {
         if (message is not ExecutedMessage executed) return;
-        var pid    = executed.PromptId;
-        var node   = executed.NodeId;
-        var output = executed.Output;
+        var         pid    = executed.PromptId;
+        var         node   = executed.NodeId;
+        JsonObject? output = executed.Output;
         executedNodes.Add(node);
         progress = 1.0;
 
@@ -356,13 +356,13 @@ public sealed class WsListener
         }
         else
         {
-            images = new();
+            images = new List<ImageRef>();
         }
         if (images.Count > 0) lastImages = images;
 
         Emit(ListenerEvent.NodeComplete, new ListenerEventArgs
         {
-            promptId = pid, nodeId = node, images = images,
+            promptId = pid, nodeId = node, images = images
         });
     }
 
@@ -379,7 +379,7 @@ public sealed class WsListener
         this.progress = frac;
         Emit(ListenerEvent.NodeProgress, new ListenerEventArgs
         {
-            promptId = pid, nodeId = node, value = val, max = mx, fraction = frac,
+            promptId = pid, nodeId = node, value = val, max = mx, fraction = frac
         });
     }
 
@@ -398,14 +398,14 @@ public sealed class WsListener
     {
         if (message is not ExecutionErrorMessage error) return;
         var pid = error.PromptId;
-        var err = new ExecutionError
+        ExecutionError err = new()
         {
             PromptId         = pid,
             NodeId           = error.NodeId,
             NodeType         = error.NodeType,
             ExceptionType    = error.ExceptionType,
             ExceptionMessage = error.ExceptionMessage,
-            Traceback        = error.Traceback.ToList(),
+            Traceback        = error.Traceback.ToList()
         };
         isExecuting = false;
         currentNode = null;
@@ -438,8 +438,8 @@ public sealed class WsListener
     private void Emit(ListenerEvent evt, ListenerEventArgs args)
     {
         _trace.TraceEvent($"ws.{evt}");
-        if (!_cbs.TryGetValue(evt, out var list)) return;
-        foreach (var cb in list)
+        if (!_cbs.TryGetValue(evt, out List<Action<ListenerEventArgs>>? list)) return;
+        foreach (Action<ListenerEventArgs> cb in list)
         {
             try { cb(args); }
             catch (Exception) { _trace.TraceErr("ws_listener.cb_failed", evt.ToString()); }

@@ -35,10 +35,7 @@ public static class TextureLoading
     /// Mirrors Python's imported <c>texture_pool</c> singleton while keeping
     /// the C# GL handle explicit at composition time.
     /// </summary>
-    public static void ConfigureTexturePool(TexturePool pool)
-    {
-        _texturePool = pool;
-    }
+    public static void ConfigureTexturePool(TexturePool pool) => _texturePool = pool;
 
     /// <summary>
     /// Decode JPEG -&gt; raw RGB -&gt; GL texture.
@@ -69,7 +66,7 @@ public static class TextureLoading
         Image<Rgb24> image;
         using (trace.TraceSpan("textures.jpeg"))
         {
-            using var stream = new MemoryStream(jpegBytes.ToArray());
+            using MemoryStream stream = new(jpegBytes.ToArray());
             image = Image.Load<Rgb24>(stream);
         }
 

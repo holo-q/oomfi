@@ -65,19 +65,19 @@ public sealed class AppNet : IComfyMediaServer
         // matches the delegate signature exactly.
         (WorkflowGraph Graph, string? ActiveId)? WorkflowProvider()
         {
-            var wf = _workspace.Workflow;
+            WorkflowGraph? wf = _workspace.Workflow;
             if (wf is null) return null;
             return (wf, _workspace.ActiveId);
         }
 
         Queue = new QueueController(
-            client: Client,
-            listener: Listener,
-            notifier: notifier,
-            workflowProvider: WorkflowProvider,
-            outputHistory: outputHistory,
-            workspaceLabel: workspace.GetLabel,
-            onRefresh: RefreshPanels);
+            Client,
+            Listener,
+            notifier,
+            WorkflowProvider,
+            outputHistory,
+            workspace.GetLabel,
+            RefreshPanels);
     }
 
     public string       Address     => Client.Address;
@@ -176,10 +176,10 @@ public sealed class AppNet : IComfyMediaServer
     {
         log.TraceEvent("server.hydrate.requested",
             $"address={Client.Address} reconnected={reconnected}");
-        using var span = log.TraceSpan("server.hydrate",
+        using IDisposable span = log.TraceSpan("server.hydrate",
             $"address={Client.Address} reconnected={reconnected}");
 
-        var objInfo = await Client.GetObjectInfoAsync();
+        ComfyObjectInfoResponse objInfo = await Client.GetObjectInfoAsync();
         if (objInfo.Count > 0)
         {
             _registry.LoadFromObjectInfo(objInfo);
@@ -189,7 +189,7 @@ public sealed class AppNet : IComfyMediaServer
 
         var activeId = _workspace.ActiveId;
         if (activeId is not null) _workspace.Activate(activeId);
-        _workspace.RefreshManagedNames(reason: "registry_loaded");
+        _workspace.RefreshManagedNames("registry_loaded");
 
         _workspace.Bootstrap();
         RefreshPanels();
@@ -219,7 +219,7 @@ public sealed class AppNet : IComfyMediaServer
         // used elsewhere in this file.
         _ = Task.Run(async () =>
         {
-            await Hydrate(reconnected: false);
+            await Hydrate(false);
             _ = _notifier?.Push("Connected to ComfyUI", 3.0);
         });
     }
@@ -228,7 +228,7 @@ public sealed class AppNet : IComfyMediaServer
     {
         _ = Task.Run(async () =>
         {
-            await Hydrate(reconnected: true);
+            await Hydrate(true);
             _ = _notifier?.Push("Reconnected to ComfyUI", 3.0);
         });
     }
@@ -262,7 +262,7 @@ public sealed class AppNet : IComfyMediaServer
     {
         var promptId = e.promptId ?? "";
         ClearExecutionVisuals(promptId);
-        _outputHistory.MarkPromptFinished(promptId, status: "success");
+        _outputHistory.MarkPromptFinished(promptId, "success");
     }
 
     private void OnExecutionError(ListenerEventArgs e)
@@ -270,15 +270,15 @@ public sealed class AppNet : IComfyMediaServer
         var promptId = e.promptId ?? "";
         ClearExecutionVisuals(promptId);
         _outputHistory.MarkPromptFinished(promptId,
-            status: "error",
-            errorMessage: e.error?.ExceptionMessage);
+            "error",
+            e.error?.ExceptionMessage);
     }
 
     private void OnExecutionInterrupted(ListenerEventArgs e)
     {
         var promptId = e.promptId ?? "";
         ClearExecutionVisuals(promptId);
-        _outputHistory.MarkPromptFinished(promptId, status: "interrupted");
+        _outputHistory.MarkPromptFinished(promptId, "interrupted");
     }
 
     private void OnPreview(ListenerEventArgs e)
@@ -292,7 +292,7 @@ public sealed class AppNet : IComfyMediaServer
         var promptId = e.promptId ?? "";
         var nodeId   = e.nodeId ?? "";
         if (e.images is null) return;
-        foreach (var imgRef in e.images)
+        foreach (ImageRef imgRef in e.images)
             _ = Task.Run(() => FetchResultImageAsync(promptId, nodeId, imgRef));
     }
 
@@ -300,15 +300,15 @@ public sealed class AppNet : IComfyMediaServer
     {
         var data = await Client.GetImageAsync(
             imgRef.Filename,
-            subfolder: imgRef.Subfolder,
-            folderType: imgRef.Type);
+            imgRef.Subfolder,
+            imgRef.Type);
         if (data is not null && data.Length > 0)
         {
             _textures.StageResultImage(
-                promptId: promptId,
-                nodeId: nodeId,
-                filename: imgRef.Filename,
-                data: data);
+                promptId,
+                nodeId,
+                imgRef.Filename,
+                data);
         }
     }
 
@@ -332,7 +332,7 @@ public sealed class AppNet : IComfyMediaServer
                 $"path={imagePath} folder={folderType} connected={IsConnected}");
             return Task.FromResult<string?>(null);
         }
-        var (subfolder, filename) = SplitServerImagePath(imagePath);
+        (var subfolder, var filename) = SplitServerImagePath(imagePath);
         if (filename.Length == 0)
         {
             log.TraceEvent("workflow.media.preview.aborted",
@@ -344,7 +344,7 @@ public sealed class AppNet : IComfyMediaServer
 
         _ = Task.Run(async () =>
         {
-            var data = await Client.GetImageAsync(filename, subfolder: subfolder, folderType: folderType, ct: ct);
+            var data = await Client.GetImageAsync(filename, subfolder, folderType, ct);
             if (data is not null && data.Length > 0)
             {
                 log.TraceEvent("workflow.media.preview.loaded",
@@ -387,8 +387,8 @@ public sealed class AppNet : IComfyMediaServer
                 _notifier?.Push($"Image read failed: {Path.GetFileName(sourcePath)}", 4.0);
                 return;
             }
-            var uploadName = Path.GetFileName(sourcePath);
-            var response   = await Client.UploadImageAsync(uploadName, data, ct: ct);
+            var                       uploadName = Path.GetFileName(sourcePath);
+            ComfyUploadImageResponse? response   = await Client.UploadImageAsync(uploadName, data, ct: ct);
             if (response is null)
             {
                 log.TraceEvent("workflow.media.upload_failed",
@@ -411,7 +411,7 @@ public sealed class AppNet : IComfyMediaServer
         Queue.RequestQueueSnapshot(onLoaded);
 
     public void QueuePrompt(int? count = null, bool front = false) =>
-        Queue.QueuePrompt(count: count, front: front);
+        Queue.QueuePrompt(count, front);
 
     public void Interrupt() => Queue.Interrupt();
     public void ClearQueue() => Queue.ClearQueue();
@@ -470,8 +470,8 @@ public sealed class AppNet : IComfyMediaServer
 
         _ = Task.Run(async () =>
         {
-            var queueStatus = await Client.GetQueueAsync();
-            var systemStats = await Client.GetSystemStatsAsync();
+            QueueStatus  queueStatus = await Client.GetQueueAsync();
+            SystemStats? systemStats = await Client.GetSystemStatsAsync();
             if (!Client.IsConnected)
             {
                 SetSnapshot(null, null);

@@ -20,10 +20,10 @@ public sealed record ComfyPromptDocument(
 
     public static ComfyPromptDocument FromJson(JsonObject root)
     {
-        var promptRoot = root["prompt"] as JsonObject ?? root;
-        var nodes      = new Dictionary<string, ComfyPromptNode>(StringComparer.Ordinal);
+        JsonObject                          promptRoot = root["prompt"] as JsonObject ?? root;
+        Dictionary<string, ComfyPromptNode> nodes      = new(StringComparer.Ordinal);
 
-        foreach (var (nodeId, rawNode) in promptRoot)
+        foreach ((var nodeId, JsonNode? rawNode) in promptRoot)
         {
             if (nodeId == "extra_data" || rawNode is not JsonObject nodeObj)
                 continue;
@@ -33,10 +33,10 @@ public sealed record ComfyPromptDocument(
                 continue;
             }
 
-            var inputs = new Dictionary<string, ComfyValue>(StringComparer.Ordinal);
+            Dictionary<string, ComfyValue> inputs = new(StringComparer.Ordinal);
             if (nodeObj["inputs"] is JsonObject rawInputs)
             {
-                foreach (var (key, rawInput) in rawInputs)
+                foreach ((var key, JsonNode? rawInput) in rawInputs)
                     inputs[key] = ComfyValue.FromJson(rawInput);
             }
 
@@ -48,14 +48,14 @@ public sealed record ComfyPromptDocument(
                 title = metaTitle;
             }
 
-            var flags = nodeObj["flags"] is JsonObject rawFlags
+            JsonObject? flags = nodeObj["flags"] is JsonObject rawFlags
                 ? (JsonObject)rawFlags.DeepClone()
                 : null;
 
             nodes[nodeId] = new ComfyPromptNode(classType, inputs, title, flags);
         }
 
-        var extraData = root["extra_data"] is JsonObject rawExtraData
+        JsonObject? extraData = root["extra_data"] is JsonObject rawExtraData
             ? (JsonObject)rawExtraData.DeepClone()
             : null;
 
@@ -65,24 +65,24 @@ public sealed record ComfyPromptDocument(
 
     public JsonObject ToJson()
     {
-        var root = new JsonObject();
-        foreach (var (nodeId, node) in Nodes)
+        JsonObject root = new();
+        foreach ((var nodeId, ComfyPromptNode node) in Nodes)
         {
-            var inputs = new JsonObject();
-            foreach (var (key, value) in node.Inputs)
+            JsonObject inputs = new();
+            foreach ((var key, ComfyValue value) in node.Inputs)
                 inputs[key] = value.ToJson();
 
-            var nodeObj = new JsonObject
+            JsonObject nodeObj = new()
             {
                 ["class_type"] = node.ClassType,
-                ["inputs"]     = inputs,
+                ["inputs"]     = inputs
             };
 
             if (!string.IsNullOrEmpty(node.Title))
             {
                 nodeObj["_meta"] = new JsonObject
                 {
-                    ["title"] = node.Title,
+                    ["title"] = node.Title
                 };
             }
 

@@ -17,8 +17,8 @@ public sealed record ImageRef(string Filename, string Subfolder = "", string Typ
     /// </summary>
     public static List<ImageRef> FromRaw(IEnumerable<IReadOnlyDictionary<string, object?>> rawImages)
     {
-        var result = new List<ImageRef>();
-        foreach (var img in rawImages)
+        List<ImageRef> result = new();
+        foreach (IReadOnlyDictionary<string, object?> img in rawImages)
         {
             if (!img.TryGetValue("filename", out var fname) || fname is not string filename)
                 continue;
@@ -31,8 +31,8 @@ public sealed record ImageRef(string Filename, string Subfolder = "", string Typ
 
     public static List<ImageRef> FromJson(JsonArray rawImages)
     {
-        var result = new List<ImageRef>();
-        foreach (var node in rawImages)
+        List<ImageRef> result = new();
+        foreach (JsonNode? node in rawImages)
         {
             if (node is not JsonObject img) continue;
             var filename = ComfyJson.String(img, "filename");

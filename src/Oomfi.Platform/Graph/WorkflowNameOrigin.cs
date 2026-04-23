@@ -11,7 +11,7 @@ public enum WorkflowNameOrigin
 {
     Default,
     Auto,
-    Explicit,
+    Explicit
 }
 
 /// <summary>
@@ -31,7 +31,7 @@ public static class WorkflowNameOrigins
         WorkflowNameOrigin.Default  => DefaultValue,
         WorkflowNameOrigin.Auto     => AutoValue,
         WorkflowNameOrigin.Explicit => ExplicitValue,
-        _                           => ExplicitValue,
+        var _                       => ExplicitValue
     };
 
     public static WorkflowNameOrigin FromSerial(string? raw) => raw switch
@@ -39,6 +39,6 @@ public static class WorkflowNameOrigins
         DefaultValue  => WorkflowNameOrigin.Default,
         AutoValue     => WorkflowNameOrigin.Auto,
         ExplicitValue => WorkflowNameOrigin.Explicit,
-        _             => WorkflowNameOrigin.Explicit,
+        var _         => WorkflowNameOrigin.Explicit
     };
 }

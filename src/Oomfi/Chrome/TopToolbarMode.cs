@@ -5,5 +5,5 @@ public enum TopToolbarMode
 {
     Inline,
     Floating,
-    Off,
+    Off
 }

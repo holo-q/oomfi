@@ -5,5 +5,5 @@ public enum QueuePlacement
 {
     Toolbar,
     Card,
-    Off,
+    Off
 }

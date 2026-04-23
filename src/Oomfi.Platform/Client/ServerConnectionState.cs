@@ -16,7 +16,7 @@ public enum ServerConnectionState
     Disconnected,
     Connecting,
     Connected,
-    Reconnecting,
+    Reconnecting
 }
 
 /// <summary>Human-readable tag (matches the Python StrEnum values).</summary>
@@ -28,6 +28,6 @@ public static class ServerConnectionStateExtensions
         ServerConnectionState.Connecting   => "connecting",
         ServerConnectionState.Connected    => "connected",
         ServerConnectionState.Reconnecting => "reconnecting",
-        _                                  => s.ToString().ToLowerInvariant(),
+        var _                              => s.ToString().ToLowerInvariant()
     };
 }

@@ -32,9 +32,9 @@ public sealed class OmfiTheme
 
     public void Apply()
     {
-        var prefs    = ThemePrefs();
-        var adapter  = new ThemePrefsAdapter(prefs);
-        var renderer = _getRenderer();
+        OmfiThemePrefs    prefs    = ThemePrefs();
+        ThemePrefsAdapter adapter  = new(prefs);
+        var               renderer = _getRenderer();
         trace.TraceEvent("theme.runtime.apply", HoloqTheme.GetThemeSignature(adapter));
         HoloqTheme.ApplyHoloqTheme(adapter);
         HoloqTheme.ApplyHoloqImplotTheme(adapter);
@@ -51,29 +51,26 @@ public sealed class OmfiTheme
 
     public void ToggleModeQuick()
     {
-        var current = GetEffectiveMode();
-        var prefs   = ThemePrefs();
+        var            current = GetEffectiveMode();
+        OmfiThemePrefs prefs   = ThemePrefs();
         prefs.FollowSystemTheme = false;
         prefs.Mode              = current == LightMode ? DarkMode : LightMode;
         ApplyAndSave();
     }
 
-    public int GetEffectiveMode()
-    {
-        return (int)HoloqTheme.ResolveEffectiveThemeMode(new ThemePrefsAdapter(ThemePrefs()));
-    }
+    public int GetEffectiveMode() => (int)HoloqTheme.ResolveEffectiveThemeMode(new ThemePrefsAdapter(ThemePrefs()));
 
     public string GetModeIcon()
     {
-        var prefs = ThemePrefs();
+        OmfiThemePrefs prefs = ThemePrefs();
         if (prefs.FollowSystemTheme) return "circle-half-stroke";
         return GetEffectiveMode() == LightMode ? "sun" : "moon";
     }
 
     public string GetModeTooltip()
     {
-        var prefs   = ThemePrefs();
-        var current = GetEffectiveMode() == LightMode ? "light" : "dark";
+        OmfiThemePrefs prefs   = ThemePrefs();
+        var            current = GetEffectiveMode() == LightMode ? "light" : "dark";
         if (prefs.FollowSystemTheme)
         {
             return $"Following the automatic day/night heuristic and currently {current}. " +
@@ -90,7 +87,7 @@ public sealed class OmfiTheme
 
         public ThemePrefsAdapter(OmfiThemePrefs prefs)
         {
-            this._prefs = prefs;
+            _prefs = prefs;
         }
 
         public Vec4      Accent                     => ToVec4(_prefs.Accent, new Vec4(0.80f, 0.16f, 0.16f, 1.00f));

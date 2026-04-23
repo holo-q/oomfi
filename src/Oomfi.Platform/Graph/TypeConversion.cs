@@ -56,7 +56,7 @@ public static class TypeConversion
                 ComfyValue.Number n => (float)n.Value,
                 ComfyValue.Text s   => float.Parse(s.Value, System.Globalization.CultureInfo.InvariantCulture),
                 ComfyValue.Bool b   => b.Value ? 1.0f : 0.0f,
-                _                   => null,
+                var _               => null
             };
         }
         catch (Exception e) when (e is FormatException or InvalidCastException or OverflowException)
@@ -74,23 +74,23 @@ public static class TypeConversion
     /// </summary>
     public static PinDef MakePinFromInputDef(NodeInputDef inp)
     {
-        var c         = inp.Constraints ?? new Dictionary<string, ComfyValue>();
-        var multiline = c.TryGetValue("multiline", out var ml) && ml is ComfyValue.Bool { Value: true };
+        IReadOnlyDictionary<string, ComfyValue> c         = inp.Constraints ?? new Dictionary<string, ComfyValue>();
+        var                                     multiline = c.TryGetValue("multiline", out ComfyValue? ml) && ml is ComfyValue.Bool { Value: true };
 
         // Options: static combo list, or dynamic combo branch keys
-        List<string>? options        = null;
-        var           dynamicOptions = inp.DynamicComboOptions;
+        List<string>?                         options        = null;
+        ImmutableArray<DynamicComboOptionDef> dynamicOptions = inp.DynamicComboOptions;
         if (inp.Combo is not null)
             options = new List<string>(inp.Combo);
         else if (!dynamicOptions.IsDefaultOrEmpty)
             options = dynamicOptions.Select(o => o.Key).ToList();
 
         // Residual metadata — only non-promoted domain-specific keys
-        var residual = new Dictionary<string, object?> { ["required"] = inp.Required };
+        Dictionary<string, object?> residual = new() { ["required"] = inp.Required };
         if (!dynamicOptions.IsDefaultOrEmpty)
             residual["dynamic_combo_options"] = DynamicComboMetadata(dynamicOptions);
         foreach (var k in new[] { "step", "round" })
-            if (c.TryGetValue(k, out var kv))
+            if (c.TryGetValue(k, out ComfyValue? kv))
                 residual[k] = kv;
 
         return new PinDef
@@ -99,15 +99,15 @@ public static class TypeConversion
             Direction         = PinDirection.Input,
             TypeName          = inp.Type,
             Default           = NodeInputDefs.GetResolvedInputDefault(inp),
-            Tooltip           = c.TryGetValue("tooltip", out var tt) && tt is ComfyValue.Text tooltip ? tooltip.Value : "",
+            Tooltip           = c.TryGetValue("tooltip", out ComfyValue? tt) && tt is ComfyValue.Text tooltip ? tooltip.Value : "",
             Multiline         = multiline,
             WidgetEmbedsLabel = multiline,
             Options           = options,
-            MinValue          = FloatOrNull(c.TryGetValue("min", out var mn) ? mn : null),
-            MaxValue          = FloatOrNull(c.TryGetValue("max", out var mx) ? mx : null),
-            DisplayMode       = c.TryGetValue("display", out var dm) && dm is ComfyValue.Text display ? display.Value : "",
-            WidgetKind        = c.TryGetValue("widget", out var wk) && wk is ComfyValue.Text widget ? widget.Value : "",
-            Metadata          = residual.Count > 0 ? residual : null,
+            MinValue          = FloatOrNull(c.TryGetValue("min", out ComfyValue? mn) ? mn : null),
+            MaxValue          = FloatOrNull(c.TryGetValue("max", out ComfyValue? mx) ? mx : null),
+            DisplayMode       = c.TryGetValue("display", out ComfyValue? dm) && dm is ComfyValue.Text display ? display.Value : "",
+            WidgetKind        = c.TryGetValue("widget", out ComfyValue? wk) && wk is ComfyValue.Text widget ? widget.Value : "",
+            Metadata          = residual.Count > 0 ? residual : null
         };
     }
 
@@ -115,8 +115,8 @@ public static class TypeConversion
     public static ImmutableArray<DynamicComboOption> DynamicComboMetadata(
         IReadOnlyList<DynamicComboOptionDef> options)
     {
-        var result = ImmutableArray.CreateBuilder<DynamicComboOption>(options.Count);
-        foreach (var option in options)
+        ImmutableArray<DynamicComboOption>.Builder result = ImmutableArray.CreateBuilder<DynamicComboOption>(options.Count);
+        foreach (DynamicComboOptionDef option in options)
             result.Add(new DynamicComboOption(option.Key, option.Inputs.Select(MakePinFromInputDef).ToImmutableArray()));
         return result.ToImmutable();
     }
@@ -135,22 +135,22 @@ public static class TypeConversion
     /// </summary>
     public static NodeTypeDef ConvertComfyToTypeDef(ComfyNodeDef cdef)
     {
-        var connPins   = new List<PinDef>();
-        var widgetPins = new List<PinDef>();
-        foreach (var inp in cdef.Inputs)
+        List<PinDef> connPins   = new();
+        List<PinDef> widgetPins = new();
+        foreach (NodeInputDef inp in cdef.Inputs)
         {
-            var pin = MakePinFromInputDef(inp);
+            PinDef pin = MakePinFromInputDef(inp);
             if (HasWidgetDrawer(inp.Type, pin))
                 widgetPins.Add(pin);
             else
                 connPins.Add(pin);
         }
 
-        var inputs = new List<PinDef>(connPins.Count + widgetPins.Count);
+        List<PinDef> inputs = new(connPins.Count + widgetPins.Count);
         inputs.AddRange(connPins);
         inputs.AddRange(widgetPins);
 
-        var outputs = new List<PinDef>();
+        List<PinDef> outputs = new();
         for (var i = 0; i < cdef.Output.Count; i++)
         {
             var outType = cdef.Output[i];
@@ -161,7 +161,7 @@ public static class TypeConversion
                 Name      = oname,
                 Direction = PinDirection.Output,
                 TypeName  = outType,
-                IsList    = isList,
+                IsList    = isList
             });
         }
 
@@ -175,7 +175,7 @@ public static class TypeConversion
             Description  = cdef.Description,
             IsOutputNode = cdef.OutputNode,
             // TODO[integration]: ComfyLayout.GetCategoryColor lives in Oomfi.Gui.
-            Color = null,
+            Color = null
         };
     }
 }

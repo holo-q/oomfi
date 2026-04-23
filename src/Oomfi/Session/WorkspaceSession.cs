@@ -52,7 +52,7 @@ public sealed class WorkspaceSession
     /// <summary>Project the live multi-workflow session into prefs before writing.</summary>
     public bool Capture()
     {
-        var tabs = _workspace.Tabs;
+        IReadOnlyList<WorkflowTab> tabs = _workspace.Tabs;
         if (tabs.Count == 0)
         {
             _trace.TraceEvent("workspace.session.capture.skipped", "no_tabs");
@@ -60,10 +60,10 @@ public sealed class WorkspaceSession
         }
 
         CaptureEditorTabs();
-        var sessionTabs = new List<WorkflowTabSessionPrefs>();
-        foreach (var tab in tabs)
+        List<WorkflowTabSessionPrefs> sessionTabs = new();
+        foreach (WorkflowTab tab in tabs)
         {
-            var workflowData = tab.Workflow is null
+            JsonObject? workflowData = tab.Workflow is null
                 ? null
                 : JsonHelpers.LegacyObjectToJsonNode(WorkflowIo.SerializeWorkflowData(tab.Workflow)) as JsonObject;
             sessionTabs.Add(new WorkflowTabSessionPrefs
@@ -74,14 +74,14 @@ public sealed class WorkspaceSession
                 NameOrigin   = tab.NameOrigin,
                 SavePath     = tab.SavePath,
                 WorkflowData = workflowData,
-                Editor       = tab.EditorSession ?? new EditorSessionState(),
+                Editor       = tab.EditorSession ?? new EditorSessionState()
             });
         }
-        var session = new WorkflowSessionPrefs
+        WorkflowSessionPrefs session = new()
         {
             ActiveTabId    = _workspace.ActiveId ?? string.Empty,
             NextTabCounter = _workspace.TabCounter,
-            Tabs           = sessionTabs,
+            Tabs           = sessionTabs
         };
         if (session.Equals(_prefs.Get<WorkflowSessionPrefs>())) return false;
         _prefs.Save(session);
@@ -92,7 +92,7 @@ public sealed class WorkspaceSession
     /// <summary>Restore the last live workspace session from prefs.</summary>
     public bool Restore()
     {
-        var session = _prefs.Get<WorkflowSessionPrefs>();
+        WorkflowSessionPrefs session = _prefs.Get<WorkflowSessionPrefs>();
         if (session.Tabs.Count == 0)
         {
             _trace.TraceEvent("workspace.session.restore.skipped", "empty");
@@ -101,13 +101,13 @@ public sealed class WorkspaceSession
 
         _trace.TraceBoundary("workspace.session.restore.begin", $"tab_count={session.Tabs.Count}");
 
-        var restored = 0;
-        var seenIds  = new HashSet<string>();
-        foreach (var entry in session.Tabs)
+        var             restored = 0;
+        HashSet<string> seenIds  = new();
+        foreach (WorkflowTabSessionPrefs entry in session.Tabs)
         {
             WorkflowGraph? workflow     = null;
             var            source       = "workflow_data";
-            var            workflowData = entry.WorkflowData;
+            JsonObject?    workflowData = entry.WorkflowData;
             if (workflowData is not null)
             {
                 try
@@ -156,20 +156,20 @@ public sealed class WorkspaceSession
                 name = _workspace.GenerateNextName();
 
             var birthName = WorkflowNaming.InferBirthName(entry.BirthName, name);
-            var nameOrigin = WorkflowNaming.InferNameOrigin(
+            WorkflowNameOrigin nameOrigin = WorkflowNaming.InferNameOrigin(
                 entry.NameOrigin.ToSerial(),
                 name,
                 entry.SavePath,
                 birthName);
 
-            var restoredTab = _workspace.Create(
+            WorkflowTab restoredTab = _workspace.Create(
                 name,
                 workflow,
-                savePath: entry.SavePath,
-                tabId: tabId,
-                editorSession: entry.Editor,
-                birthName: birthName,
-                nameOrigin: nameOrigin);
+                entry.SavePath,
+                tabId,
+                entry.Editor,
+                birthName,
+                nameOrigin);
             _trace.TraceEvent("workspace.session.restore.tab", $"source={source} id={restoredTab.ID}");
             restored++;
         }
@@ -193,12 +193,12 @@ public sealed class WorkspaceSession
     /// <summary>Pull live node-editor camera/selection state back onto workspace tabs.</summary>
     private void CaptureEditorTabs()
     {
-        var snapshots = _windowset.SnapshotEditorTabs();
-        foreach (var tab in _workspace.Tabs)
+        IReadOnlyDictionary<string, EditorSessionState> snapshots = _windowset.SnapshotEditorTabs();
+        foreach (WorkflowTab tab in _workspace.Tabs)
         {
-            if (!snapshots.TryGetValue(tab.ID, out var snapshot)) continue;
-            var prev = tab.EditorSession;
-            if (!object.Equals(snapshot, prev))
+            if (!snapshots.TryGetValue(tab.ID, out EditorSessionState? snapshot)) continue;
+            EditorSessionState? prev = tab.EditorSession;
+            if (!Equals(snapshot, prev))
                 _trace.TraceTransition("workspace.session.editor_state", prev?.ToString() ?? "null", snapshot?.ToString() ?? "null");
             tab.EditorSession = snapshot;
         }

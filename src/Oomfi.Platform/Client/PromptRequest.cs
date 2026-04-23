@@ -16,7 +16,7 @@ public sealed class PromptRequest
 
     public Dictionary<string, object?> ToDict()
     {
-        var d                                               = new Dictionary<string, object?> { ["prompt"] = Prompt };
+        Dictionary<string, object?> d                       = new() { ["prompt"] = Prompt };
         if (!string.IsNullOrEmpty(ClientId)) d["client_id"] = ClientId;
         if (ExtraData.Count > 0) d["extra_data"]            = ExtraData;
         return d;

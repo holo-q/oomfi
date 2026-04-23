@@ -34,7 +34,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
     public PropertiesWindow(OomfiApp app) : base(app)
     {
         _params = new ParamSurface("Properties",
-            workflowScopeFn: () => app.ActiveWorkflowId);
+            () => app.ActiveWorkflowId);
     }
 
     public override void GUI_Inside()
@@ -42,30 +42,30 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
         _params.BeginFrame();
         try
         {
-            var editor = App.WindowSet.editor;
-            var widget = editor?.ActiveWidget;
+            NodesWindow?      editor = App.WindowSet.editor;
+            NodeEditorWidget? widget = editor?.ActiveWidget;
             if (widget is null)
             {
                 ImGui.TextDisabled("No editor active");
                 return;
             }
 
-            var workflow = App.Workflow;
+            WorkflowGraph? workflow = App.Workflow;
             if (workflow is null)
             {
                 ImGui.TextDisabled("No workflow loaded");
                 return;
             }
 
-            var selectedNodes = widget.SelectedNodes;
+            List<string> selectedNodes = widget.SelectedNodes;
             if (selectedNodes.Count == 0)
             {
                 ImGui.TextDisabled("Select a node to edit properties");
                 return;
             }
 
-            var nodeId = selectedNodes[0];
-            var node   = workflow.GetNode(nodeId);
+            var        nodeId = selectedNodes[0];
+            GraphNode? node   = workflow.GetNode(nodeId);
             if (node is null)
             {
                 ImGui.TextDisabled($"Node {nodeId} not found");
@@ -73,7 +73,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
                 return;
             }
 
-            var typeDef = workflow.GetNodeType(node.typeId);
+            NodeTypeDef? typeDef = workflow.GetNodeType(node.typeId);
             var label = typeDef is null || string.IsNullOrEmpty(typeDef.Label)
                 ? node.typeId
                 : typeDef.Label;
@@ -96,11 +96,11 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
                 return;
             }
 
-            var rendered = 0;
-            var inputs   = typeDef.Inputs;
+            var          rendered = 0;
+            List<PinDef> inputs   = typeDef.Inputs;
             for (var i = 0; i < inputs.Count; i++)
             {
-                var pin = inputs[i];
+                PinDef pin = inputs[i];
                 if (!ComfyParamSurfaceHelpers.IsEditable(pin)) continue;
                 GuiParam(workflow, nodeId, pin, node.@params);
                 rendered++;
@@ -121,7 +121,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
         ImGui.PushID(pin.Name);
         try
         {
-            var ctx = ComfyParamSurfaceHelpers.CreateEditContext(workflow, nodeId, parameters);
+            ParamEditContext ctx = ComfyParamSurfaceHelpers.CreateEditContext(workflow, nodeId, parameters);
             _params.GuiParamLabel(pin);
             GuiBrowseButton(pin);
             _params.GuiParamControl(ctx, pin);
@@ -135,7 +135,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
 
     private void GuiBrowseButton(PinDef pin)
     {
-        var browser = App.WindowSet.modelBrowser;
+        ModelBrowserWindow? browser = App.WindowSet.modelBrowser;
         if (browser is null || !ComfyParamSurfaceHelpers.LooksLikeModelParam(pin))
             return;
 

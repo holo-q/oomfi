@@ -19,8 +19,8 @@ public sealed class TextureStore
 
     public TextureStore(IOutputHistorySurface outputHistory, Func<string?> activeWorkflowId)
     {
-        this._outputHistory    = outputHistory ?? throw new ArgumentNullException(nameof(outputHistory));
-        this._activeWorkflowId = activeWorkflowId ?? throw new ArgumentNullException(nameof(activeWorkflowId));
+        _outputHistory    = outputHistory ?? throw new ArgumentNullException(nameof(outputHistory));
+        _activeWorkflowId = activeWorkflowId ?? throw new ArgumentNullException(nameof(activeWorkflowId));
     }
 
     public void ClearState()
@@ -44,9 +44,9 @@ public sealed class TextureStore
             {
                 if (_pendingPreview.HasValue)
                 {
-                    var (promptId, data)           = _pendingPreview.Value;
-                    _pendingPreview                = null;
-                    var (textureId, width, height) = TextureLoading.ConvertJpegToTexture(data);
+                    (var promptId, var data)               = _pendingPreview.Value;
+                    _pendingPreview                        = null;
+                    (var textureId, var width, var height) = TextureLoading.ConvertJpegToTexture(data);
                     var workflowId   = WorkflowForPrompt(promptId) ?? _activeWorkflowId();
                     var activeNodeId = ActiveNodeForPrompt(promptId);
                     if (workflowId is not null)
@@ -71,9 +71,9 @@ public sealed class TextureStore
             {
                 while (_pendingImages.Count > 0)
                 {
-                    var (promptId, nodeId, data, filename) = _pendingImages[0];
+                    (var promptId, var nodeId, var data, var filename) = _pendingImages[0];
                     _pendingImages.RemoveAt(0);
-                    var (textureId, width, height) = TextureLoading.ConvertJpegToTexture(data);
+                    (var textureId, var width, var height) = TextureLoading.ConvertJpegToTexture(data);
                     var workflowId = WorkflowForPrompt(promptId) ?? _activeWorkflowId();
                     if (workflowId is not null)
                     {

@@ -14,12 +14,12 @@ public sealed record ComfyQueueResponse(
 
     public static ComfyQueueResponse FromJson(JsonNode? node)
     {
-        var obj = ComfyJson.AsObject(node);
+        JsonObject obj = ComfyJson.AsObject(node);
         return new ComfyQueueResponse(
-            PromptId: ComfyJson.String(obj, "prompt_id"),
-            Number: obj["number"] is null ? null : ComfyJson.Int(obj, "number"),
-            NodeErrors: ComfyJson.CloneObject(obj["node_errors"]),
-            Error: ComfyJson.NullableString(obj, "error"),
-            Extra: ComfyJson.ExtraOrNull(obj, "prompt_id", "number", "node_errors", "error"));
+            ComfyJson.String(obj, "prompt_id"),
+            obj["number"] is null ? null : ComfyJson.Int(obj, "number"),
+            ComfyJson.CloneObject(obj["node_errors"]),
+            ComfyJson.NullableString(obj, "error"),
+            ComfyJson.ExtraOrNull(obj, "prompt_id", "number", "node_errors", "error"));
     }
 }

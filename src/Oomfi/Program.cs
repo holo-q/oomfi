@@ -4,7 +4,7 @@ public static class Program
 {
     public static void Main(string[] args)
     {
-        var app = new OomfiApp { AppTitle = "Oomfi" };
+        OomfiApp app = new() { AppTitle = "Oomfi" };
         app.Run(args);
     }
 }

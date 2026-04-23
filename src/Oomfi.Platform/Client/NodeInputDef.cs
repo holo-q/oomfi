@@ -14,7 +14,7 @@ public sealed class NodeInputDef
     public IReadOnlyDictionary<string, ComfyValue> Constraints { get; set; } = new Dictionary<string, ComfyValue>();
 
     /// <summary>Shorthand for Constraints["default"], or null.</summary>
-    public ComfyValue? Default => Constraints.TryGetValue("default", out var v) ? v : null;
+    public ComfyValue? Default => Constraints.TryGetValue("default", out ComfyValue? v) ? v : null;
 
     /// <summary>Normalized option defs for dynamic combos like COMFY_DYNAMICCOMBO_V3.</summary>
     public ImmutableArray<DynamicComboOptionDef> DynamicComboOptions =>
@@ -36,10 +36,10 @@ public sealed record InputSpecTuple(
     public static InputSpecTuple FromLegacySpec(IReadOnlyList<object?> spec)
     {
         var first = spec.Count > 0 ? spec[0] : null;
-        var constraints = spec.Count > 1
+        IReadOnlyDictionary<string, ComfyValue> constraints = spec.Count > 1
             ? NodeInputParsing.ToComfyDictionary(spec[1])
             : new Dictionary<string, ComfyValue>();
-        var meta = spec.Count > 2
+        IReadOnlyDictionary<string, ComfyValue> meta = spec.Count > 2
             ? NodeInputParsing.ToComfyDictionary(spec[2])
             : new Dictionary<string, ComfyValue>();
         return new InputSpecTuple(first, constraints, meta);
@@ -59,12 +59,12 @@ public static class NodeInputParsing
 
     public static NodeInputDef ParseInputSpec(string name, InputSpecTuple spec, bool required)
     {
-        using var span = trace.TraceSpan("nodeinput.parse");
+        using IDisposable span = trace.TraceSpan("nodeinput.parse");
         trace.TraceEvent("nodeinput.parse.enter", $"name={name} required={required}");
 
         if (spec.TypeSpec is not string && spec.TypeSpec is IEnumerable<object?> firstList)
         {
-            var combo = firstList.OfType<string>().ToList();
+            List<string> combo = firstList.OfType<string>().ToList();
             trace.TraceEvent("nodeinput.parse.combo", $"name={name} options={combo.Count}");
             return new NodeInputDef
             {
@@ -72,16 +72,16 @@ public static class NodeInputParsing
                 Type        = "COMBO",
                 Required    = required,
                 Combo       = combo,
-                Constraints = spec.Constraints,
+                Constraints = spec.Constraints
             };
         }
 
-        var result = new NodeInputDef
+        NodeInputDef result = new()
         {
             Name        = name,
             Type        = spec.TypeSpec as string ?? "",
             Required    = required,
-            Constraints = spec.Constraints,
+            Constraints = spec.Constraints
         };
         trace.TraceEvent("nodeinput.parse.typed", $"name={name} type={result.Type} constraints={result.Constraints.Count}");
         return result;
@@ -93,31 +93,31 @@ public static class NodeInputParsing
     public static ImmutableArray<DynamicComboOptionDef> ParseDynamicComboOptions(
         IReadOnlyDictionary<string, ComfyValue>? constraints)
     {
-        using var span = trace.TraceSpan("nodeinput.dynamic_combo");
+        using IDisposable span = trace.TraceSpan("nodeinput.dynamic_combo");
         if (constraints is null) return ImmutableArray<DynamicComboOptionDef>.Empty;
-        if (!constraints.TryGetValue("options", out var rawOptions) || rawOptions is not ComfyValue.Array options)
+        if (!constraints.TryGetValue("options", out ComfyValue? rawOptions) || rawOptions is not ComfyValue.Array options)
             return ImmutableArray<DynamicComboOptionDef>.Empty;
 
-        var parsed = ImmutableArray.CreateBuilder<DynamicComboOptionDef>();
+        ImmutableArray<DynamicComboOptionDef>.Builder parsed = ImmutableArray.CreateBuilder<DynamicComboOptionDef>();
         for (var i = 0; i < options.Items.Count; i++)
         {
             if (options.Items[i] is not ComfyValue.Object opt) continue;
             if (!TryGetText(opt.Properties, "key", out var key) || string.IsNullOrEmpty(key))
                 continue;
 
-            if (!opt.Properties.TryGetValue("inputs", out var rawInputsObj) || rawInputsObj is not ComfyValue.Object rawInputs)
+            if (!opt.Properties.TryGetValue("inputs", out ComfyValue? rawInputsObj) || rawInputsObj is not ComfyValue.Object rawInputs)
             {
                 parsed.Add(new DynamicComboOptionDef(key));
                 continue;
             }
 
             IReadOnlyDictionary<string, ComfyValue> order = new Dictionary<string, ComfyValue>();
-            if (opt.Properties.TryGetValue("input_order", out var orderObj) && orderObj is ComfyValue.Object optionOrder)
+            if (opt.Properties.TryGetValue("input_order", out ComfyValue? orderObj) && orderObj is ComfyValue.Object optionOrder)
                 order = optionOrder.Properties;
-            else if (rawInputs.Properties.TryGetValue("input_order", out var rawOrderObj) && rawOrderObj is ComfyValue.Object rawOrder)
+            else if (rawInputs.Properties.TryGetValue("input_order", out ComfyValue? rawOrderObj) && rawOrderObj is ComfyValue.Object rawOrder)
                 order = rawOrder.Properties;
 
-            var optionInputs = new List<NodeInputDef>();
+            List<NodeInputDef> optionInputs = new();
             ParseDynamicBucket(rawInputs.Properties, order, "required", true, optionInputs);
             ParseDynamicBucket(rawInputs.Properties, order, "optional", false, optionInputs);
             parsed.Add(new DynamicComboOptionDef(key, optionInputs.ToImmutableArray()));
@@ -134,7 +134,7 @@ public static class NodeInputParsing
         if (options.IsDefaultOrEmpty) return null;
         if (value is ComfyValue.Text key)
         {
-            foreach (var opt in options)
+            foreach (DynamicComboOptionDef opt in options)
                 if (opt.Key == key.Value)
                     return opt;
         }
@@ -145,7 +145,7 @@ public static class NodeInputParsing
     {
         if (inp.Default is not null) return inp.Default;
         if (inp.Combo is { Count: > 0 }) return new ComfyValue.Text(inp.Combo[0]);
-        var dyn = inp.DynamicComboOptions;
+        ImmutableArray<DynamicComboOptionDef> dyn = inp.DynamicComboOptions;
         if (!dyn.IsDefaultOrEmpty) return new ComfyValue.Text(dyn[0].Key);
         return null;
     }
@@ -155,8 +155,8 @@ public static class NodeInputParsing
         if (raw is IReadOnlyDictionary<string, ComfyValue> typed) return typed;
         if (raw is IReadOnlyDictionary<string, object?> legacy)
         {
-            var result = new Dictionary<string, ComfyValue>(StringComparer.Ordinal);
-            foreach (var (key, value) in legacy)
+            Dictionary<string, ComfyValue> result = new(StringComparer.Ordinal);
+            foreach ((var key, var value) in legacy)
                 result[key] = WorkflowGraph.ToComfyValue(value);
             return result;
         }
@@ -171,13 +171,13 @@ public static class NodeInputParsing
         bool required,
         List<NodeInputDef> optionInputs)
     {
-        if (!rawInputs.TryGetValue(bucketName, out var bucketObj) || bucketObj is not ComfyValue.Object bucket)
+        if (!rawInputs.TryGetValue(bucketName, out ComfyValue? bucketObj) || bucketObj is not ComfyValue.Object bucket)
             return;
 
-        var names = OrderedNames(bucket.Properties, order, bucketName);
+        IEnumerable<string> names = OrderedNames(bucket.Properties, order, bucketName);
         foreach (var name in names)
         {
-            if (!bucket.Properties.TryGetValue(name, out var specObj) || specObj is not ComfyValue.Array spec)
+            if (!bucket.Properties.TryGetValue(name, out ComfyValue? specObj) || specObj is not ComfyValue.Array spec)
                 continue;
             optionInputs.Add(ParseInputSpec(name, ToInputSpecTuple(spec), required));
         }
@@ -188,9 +188,9 @@ public static class NodeInputParsing
         IReadOnlyDictionary<string, ComfyValue> order,
         string bucketName)
     {
-        if (order.TryGetValue(bucketName, out var namesObj) && namesObj is ComfyValue.Array names)
+        if (order.TryGetValue(bucketName, out ComfyValue? namesObj) && namesObj is ComfyValue.Array names)
         {
-            foreach (var name in names.Items)
+            foreach (ComfyValue name in names.Items)
                 if (name is ComfyValue.Text text)
                     yield return text.Value;
             yield break;
@@ -202,11 +202,11 @@ public static class NodeInputParsing
 
     private static InputSpecTuple ToInputSpecTuple(ComfyValue.Array spec)
     {
-        object? first = spec.Items.Count > 0 ? ToLegacyObject(spec.Items[0]) : null;
-        var constraints = spec.Items.Count > 1 && spec.Items[1] is ComfyValue.Object c
+        var first = spec.Items.Count > 0 ? ToLegacyObject(spec.Items[0]) : null;
+        IReadOnlyDictionary<string, ComfyValue> constraints = spec.Items.Count > 1 && spec.Items[1] is ComfyValue.Object c
             ? c.Properties
             : new Dictionary<string, ComfyValue>();
-        var meta = spec.Items.Count > 2 && spec.Items[2] is ComfyValue.Object m
+        IReadOnlyDictionary<string, ComfyValue> meta = spec.Items.Count > 2 && spec.Items[2] is ComfyValue.Object m
             ? m.Properties
             : new Dictionary<string, ComfyValue>();
         return new InputSpecTuple(first, constraints, meta);
@@ -216,12 +216,12 @@ public static class NodeInputParsing
     {
         ComfyValue.Text text   => text.Value,
         ComfyValue.Array array => array.Items.Select(ToLegacyObject).ToList(),
-        _                      => JsonHelpers.JsonNodeToLegacyObject(value.ToJson()),
+        var _                  => JsonHelpers.JsonNodeToLegacyObject(value.ToJson())
     };
 
     private static bool TryGetText(IReadOnlyDictionary<string, ComfyValue> props, string key, out string value)
     {
-        if (props.TryGetValue(key, out var raw) && raw is ComfyValue.Text text)
+        if (props.TryGetValue(key, out ComfyValue? raw) && raw is ComfyValue.Text text)
         {
             value = text.Value;
             return true;

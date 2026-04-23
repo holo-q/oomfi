@@ -56,10 +56,7 @@ public static class GuiRunnerPanel
     }
 
     /// <summary>Emit the horizontal Runner section for a shared toolbar strip.</summary>
-    public static void GuiToolbarSection(AppNet server, ServerExecutionView view, bool compact = false)
-    {
-        GuiActionRow(server, view, compact);
-    }
+    public static void GuiToolbarSection(AppNet server, ServerExecutionView view, bool compact = false) => GuiActionRow(server, view, compact);
 
     /// <summary>Emit the inline progress rails beneath the action row.</summary>
     public static void GuiProgressStrip(ServerExecutionView view)
@@ -69,10 +66,7 @@ public static class GuiRunnerPanel
     }
 
     /// <summary>Whether the runner progress strip has any live signal worth drawing.</summary>
-    public static bool ProgressVisible(ServerExecutionView view)
-    {
-        return ExecutionProgress.IsVisible(view);
-    }
+    public static bool ProgressVisible(ServerExecutionView view) => ExecutionProgress.IsVisible(view);
 
     private static void GuiActionRow(AppNet server, ServerExecutionView view, bool compact)
     {
@@ -87,8 +81,8 @@ public static class GuiRunnerPanel
 
     private static void GuiRunSplitButton(AppNet server, ServerExecutionView view, bool compact)
     {
-        var mode = view.RunMode;
-        var (icon, label) = RunButtonFace(mode);
+        RunMode mode = view.RunMode;
+        (var icon, var label) = RunButtonFace(mode);
         var canQueue     = view.Connected && server.WorkspaceHasWorkflow();
         var primaryLabel = compact ? icon : $"{icon}  {label}";
 
@@ -121,8 +115,8 @@ public static class GuiRunnerPanel
 
     private static void GuiModePopup(AppNet server, ServerExecutionView view)
     {
-        var current    = view.RunMode;
-        var normalized = current == RunMode.InstantRunning ? RunMode.InstantIdle : current;
+        RunMode current    = view.RunMode;
+        RunMode normalized = current == RunMode.InstantRunning ? RunMode.InstantIdle : current;
 
         GuiModeMenuItem(server, normalized, RunMode.Manual, IconPlay, "Run");
         GuiModeMenuItem(server, normalized, RunMode.OnChange, IconForwardStep, "Run (On Change)");
@@ -167,7 +161,7 @@ public static class GuiRunnerPanel
             RunMode.Manual      => (IconPlay, "Run"),
             RunMode.OnChange    => (IconForwardStep, "Run (On Change)"),
             RunMode.InstantIdle => (IconForwardFast, "Run (Instant)"),
-            _                   => (IconStop, "Stop"),
+            var _               => (IconStop, "Stop")
         };
     }
 
@@ -232,9 +226,9 @@ public static class GuiRunnerPanel
         var count = view.ActiveCount;
         if (count <= 0) return;
 
-        var text        = ImGui.GetStyle().Colors[(int)ImGuiCol.Text];
-        var alphaFactor = count > 0 ? ChipTextActiveAlpha : ChipTextAlpha;
-        var label       = compact ? count.ToString() : $"{count} active";
+        Vector4 text        = ImGui.GetStyle().Colors[(int)ImGuiCol.Text];
+        var     alphaFactor = count > 0 ? ChipTextActiveAlpha : ChipTextAlpha;
+        var     label       = compact ? count.ToString() : $"{count} active";
         ImGui.TextColored(new Vec4(text.X, text.Y, text.Z, text.W * alphaFactor), label);
     }
 

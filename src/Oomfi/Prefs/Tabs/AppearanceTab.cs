@@ -61,9 +61,9 @@ public sealed class AppearanceTab : IPrefTab
 
     private string ThemeState()
     {
-        var t        = _theme;
-        var accent   = string.Join(",", t.Accent.Select(v => v.ToString("F3")));
-        var accentBg = string.Join(",", t.AccentBg.Select(v => v.ToString("F3")));
+        OmfiThemePrefs t        = _theme;
+        var            accent   = string.Join(",", t.Accent.Select(v => v.ToString("F3")));
+        var            accentBg = string.Join(",", t.AccentBg.Select(v => v.ToString("F3")));
         return $"mode={t.Mode} follow={(t.FollowSystemTheme ? 1 : 0)} " +
                $"brightness={t.Brightness:F2} accent=({accent}) accent_bg=({accentBg}) " +
                $"selection={t.NodeSelectionHighlightMode} context={t.NodeContextHighlightMode}";
@@ -73,25 +73,25 @@ public sealed class AppearanceTab : IPrefTab
     {
         var state = ThemeState();
         if (state == _lastThemeState) return;
-        _trace.TraceTransition("prefs.theme.edit", from: _lastThemeState, to: state);
+        _trace.TraceTransition("prefs.theme.edit", _lastThemeState, state);
         _lastThemeState = state;
     }
 
     public IReadOnlyList<PrefTabGroup> PrefGroups() =>
     [
-        new PrefTabGroup(PrefTabGroupKind.Standard, GuiStandard),
-        new PrefTabGroup(PrefTabGroupKind.Extension, GuiExtensions),
+        new(PrefTabGroupKind.Standard, GuiStandard),
+        new(PrefTabGroupKind.Extension, GuiExtensions)
     ];
 
     public void Gui()
     {
-        foreach (var group in PrefGroups()) group.Render();
+        foreach (PrefTabGroup group in PrefGroups()) group.Render();
     }
 
     private void GuiModePref()
     {
-        var prefs    = _theme;
-        var defaults = OmfiThemePrefs.CreateDefault();
+        OmfiThemePrefs prefs    = _theme;
+        OmfiThemePrefs defaults = OmfiThemePrefs.CreateDefault();
 
         ImGui.TableNextRow();
         ImGui.TableNextColumn();
@@ -101,13 +101,13 @@ public sealed class AppearanceTab : IPrefTab
 
         ImGui.TableNextColumn();
         var modified = prefs.Mode != defaults.Mode;
-        if (ModeSwatchButton(label: "Dark", mode: DarkMode, uid: "theme_mode_dark"))
+        if (ModeSwatchButton("Dark", DarkMode, "theme_mode_dark"))
         {
             prefs.Mode = DarkMode;
             PersistTheme();
         }
         ImGui.SameLine();
-        if (ModeSwatchButton(label: "Light", mode: LightMode, uid: "theme_mode_light"))
+        if (ModeSwatchButton("Light", LightMode, "theme_mode_light"))
         {
             prefs.Mode = LightMode;
             PersistTheme();
@@ -128,14 +128,14 @@ public sealed class AppearanceTab : IPrefTab
     private bool ModeSwatchButton(string label, int mode, string uid)
     {
         var selected = _theme.Mode == mode && !_theme.FollowSystemTheme;
-        var palette = HoloqTheme.ResolveThemePalette(new ThemePrefsAdapter(
+        ThemePalette palette = HoloqTheme.ResolveThemePalette(new ThemePrefsAdapter(
             _theme,
-            modeOverride: mode,
-            followSystemThemeOverride: false));
-        var draw    = ImGui.GetWindowDrawList();
-        var pos     = ImGui.GetCursorScreenPos();
-        var size    = new Vector2(84, 34);
-        var clicked = ImGui.InvisibleButton($"##{uid}", size);
+            mode,
+            false));
+        ImDrawListPtr draw    = ImGui.GetWindowDrawList();
+        Vector2       pos     = ImGui.GetCursorScreenPos();
+        Vector2       size    = new(84, 34);
+        var           clicked = ImGui.InvisibleButton($"##{uid}", size);
 
         var xmin    = pos.X;
         var ymin    = pos.Y;
@@ -151,7 +151,7 @@ public sealed class AppearanceTab : IPrefTab
         draw.AddRectFilled(new Vector2(xmin + 9f, headerY), new Vector2(mid - 9f, headerY + 4f), Color(palette[PaletteSlot.Text]), 2f);
         draw.AddRectFilled(new Vector2(xmin + 9f, accentY), new Vector2(mid - 16f, accentY + 3f), Color(palette[PaletteSlot.Text]), 1.5f);
 
-        var border = selected ? palette[PaletteSlot.Accent] : palette[PaletteSlot.Border];
+        Vec4 border = selected ? palette[PaletteSlot.Accent] : palette[PaletteSlot.Border];
         draw.AddRect(pos, new Vector2(xmax, ymax), Color(border), 8f, ImDrawFlags.None, selected ? 2f : 1f);
         if (ImGui.IsItemHovered())
             PrefEditor.Tooltip($"{label} palette preview");
@@ -160,8 +160,8 @@ public sealed class AppearanceTab : IPrefTab
 
     private void GuiStandard()
     {
-        var prefs    = _theme;
-        var defaults = OmfiThemePrefs.CreateDefault();
+        OmfiThemePrefs prefs    = _theme;
+        OmfiThemePrefs defaults = OmfiThemePrefs.CreateDefault();
 
         if (PrefEditor.BeginTable("appearance_standard", 2, PrefEditor.PrefsTableFlags))
         {
@@ -172,23 +172,23 @@ public sealed class AppearanceTab : IPrefTab
             PrefEditor.CommitPrefEdit(
                 PrefEditor.RowSliderFloat("Brightness",
                     prefs.Brightness, defaults.Brightness, "theme_brightness",
-                    vmin: 0.5f, vmax: 1.5f, fmt: "%.2f",
-                    tip: "Overall brightness"),
+                    0.5f, 1.5f, "%.2f",
+                    "Overall brightness"),
                 prefs, nameof(prefs.Brightness), persist: PersistTheme);
             PrefEditor.CommitPrefEdit(
                 PrefEditor.RowColor("Accent",
                     prefs.Accent, defaults.Accent, "theme_accent",
-                    tip: "Primary accent color"),
+                    "Primary accent color"),
                 prefs, nameof(prefs.Accent), persist: PersistTheme);
             PrefEditor.CommitPrefEdit(
                 PrefEditor.RowColor("Accent BG",
                     prefs.AccentBg, defaults.AccentBg, "theme_accent_bg",
-                    tip: "Background tint"),
+                    "Background tint"),
                 prefs, nameof(prefs.AccentBg), persist: PersistTheme);
             PrefEditor.CommitPrefEdit(
                 PrefEditor.RowCheckbox("Follow System",
                     prefs.FollowSystemTheme, defaults.FollowSystemTheme, "theme_follow",
-                    tip: "Auto dark/light based on time"),
+                    "Auto dark/light based on time"),
                 prefs, nameof(prefs.FollowSystemTheme), persist: PersistTheme);
 
             PrefEditor.EndTable();
@@ -197,8 +197,8 @@ public sealed class AppearanceTab : IPrefTab
 
     private void GuiExtensions()
     {
-        var prefs    = _theme;
-        var defaults = OmfiThemePrefs.CreateDefault();
+        OmfiThemePrefs prefs    = _theme;
+        OmfiThemePrefs defaults = OmfiThemePrefs.CreateDefault();
 
         if (PrefEditor.BeginTable("appearance_extensions", 2, PrefEditor.PrefsTableFlags))
         {
@@ -206,21 +206,21 @@ public sealed class AppearanceTab : IPrefTab
             PrefEditor.Section("Node Editor");
 
             GuiRoutedColorPref(
-                label: "Node Selection",
-                modeAttr: nameof(prefs.NodeSelectionHighlightMode),
-                colorAttr: nameof(prefs.NodeSelectionHighlightColor),
-                modeId: "theme_node_selection_mode",
-                colorId: "theme_node_selection_color",
-                modeTip: "Selected-node ring and marquee source: theme-aligned ink, accent, or custom color",
-                colorTip: "Custom selected-node ring and marquee color");
+                "Node Selection",
+                nameof(prefs.NodeSelectionHighlightMode),
+                nameof(prefs.NodeSelectionHighlightColor),
+                "theme_node_selection_mode",
+                "theme_node_selection_color",
+                "Selected-node ring and marquee source: theme-aligned ink, accent, or custom color",
+                "Custom selected-node ring and marquee color");
             GuiRoutedColorPref(
-                label: "Node Context",
-                modeAttr: nameof(prefs.NodeContextHighlightMode),
-                colorAttr: nameof(prefs.NodeContextHighlightColor),
-                modeId: "theme_node_context_mode",
-                colorId: "theme_node_context_color",
-                modeTip: "Right-click context target outline source: theme-aligned ink, accent, or custom color",
-                colorTip: "Custom right-click context target outline color");
+                "Node Context",
+                nameof(prefs.NodeContextHighlightMode),
+                nameof(prefs.NodeContextHighlightColor),
+                "theme_node_context_mode",
+                "theme_node_context_color",
+                "Right-click context target outline source: theme-aligned ink, accent, or custom color",
+                "Custom right-click context target outline color");
 
             PrefEditor.Section("Source");
             ImGui.TableNextRow();
@@ -245,25 +245,25 @@ public sealed class AppearanceTab : IPrefTab
         string modeTip,
         string colorTip)
     {
-        var prefs    = _theme;
-        var defaults = OmfiThemePrefs.CreateDefault();
-        var palette  = HoloqTheme.ResolveThemePalette(new ThemePrefsAdapter(prefs));
-        var style = HoloqTheme.ResolveNodeEditorStyle(new ThemePrefsAdapter(
+        OmfiThemePrefs prefs    = _theme;
+        OmfiThemePrefs defaults = OmfiThemePrefs.CreateDefault();
+        ThemePalette   palette  = HoloqTheme.ResolveThemePalette(new ThemePrefsAdapter(prefs));
+        IReadOnlyDictionary<string, object> style = HoloqTheme.ResolveNodeEditorStyle(new ThemePrefsAdapter(
             prefs,
             selectionModeOverride: modeAttr == nameof(prefs.NodeSelectionHighlightMode) ? 0 : null,
             contextModeOverride: modeAttr == nameof(prefs.NodeContextHighlightMode) ? 0 : null));
 
-        var themeLane = modeAttr == nameof(prefs.NodeSelectionHighlightMode)
+        Vec4 themeLane = modeAttr == nameof(prefs.NodeSelectionHighlightMode)
             ? (Vec4)style["node_border_selected"]
             : (Vec4)style["node_border_context"];
-        var accentLane = palette[PaletteSlot.AccentActive];
+        Vec4 accentLane = palette[PaletteSlot.AccentActive];
 
-        var currentMode  = (int)PrefEditor.GetAttr(prefs, modeAttr)!;
-        var currentColor = ToTuple((float[])PrefEditor.GetAttr(prefs, colorAttr)!);
-        var defaultMode  = (int)PrefEditor.GetAttr(defaults, modeAttr)!;
-        var defaultColor = ToTuple((float[])PrefEditor.GetAttr(defaults, colorAttr)!);
+        var                                  currentMode  = (int)PrefEditor.GetAttr(prefs, modeAttr)!;
+        (float R, float G, float B, float A) currentColor = ToTuple((float[])PrefEditor.GetAttr(prefs, colorAttr)!);
+        var                                  defaultMode  = (int)PrefEditor.GetAttr(defaults, modeAttr)!;
+        (float R, float G, float B, float A) defaultColor = ToTuple((float[])PrefEditor.GetAttr(defaults, colorAttr)!);
 
-        var result = PrefEditor.RowRoutedColor(
+        RoutedColorEditResult result = PrefEditor.RowRoutedColor(
             label,
             currentMode,
             currentColor,
@@ -305,11 +305,11 @@ public sealed class AppearanceTab : IPrefTab
             int? selectionModeOverride = null,
             int? contextModeOverride = null)
         {
-            this._prefs                     = prefs;
-            this._modeOverride              = modeOverride;
-            this._followSystemThemeOverride = followSystemThemeOverride;
-            this._selectionModeOverride     = selectionModeOverride;
-            this._contextModeOverride       = contextModeOverride;
+            _prefs                     = prefs;
+            _modeOverride              = modeOverride;
+            _followSystemThemeOverride = followSystemThemeOverride;
+            _selectionModeOverride     = selectionModeOverride;
+            _contextModeOverride       = contextModeOverride;
         }
 
         public Vec4      Accent                     => ToVec4(_prefs.Accent, new Vec4(0.80f, 0.16f, 0.16f, 1.00f));

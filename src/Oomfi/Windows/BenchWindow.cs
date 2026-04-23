@@ -1,3 +1,4 @@
+using System.Reflection;
 using Vibekit.Canvas;
 
 namespace Oomfi;
@@ -35,7 +36,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
 
     public override IMediaEntry? GetMediaEntry()
     {
-        var entry = ActiveEntry();
+        OutputEntry? entry = ActiveEntry();
         return entry is null ? null : new OutputMediaEntry(entry);
     }
 
@@ -53,11 +54,11 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
 
     private void TraceMediaTarget()
     {
-        var workflowId = App.ActiveWorkflowId;
-        var state      = _outputHistory.GetWorkflowState(workflowId);
-        var entry      = ActiveEntry();
-        var signature  = MediaSignature(entry);
-        var prev       = _lastMediaSignature;
+        var                  workflowId = App.ActiveWorkflowId;
+        WorkflowOutputState? state      = _outputHistory.GetWorkflowState(workflowId);
+        OutputEntry?         entry      = ActiveEntry();
+        var                  signature  = MediaSignature(entry);
+        var                  prev       = _lastMediaSignature;
         if (prev == signature) return;
 
         _trace.TraceTransition(
@@ -75,13 +76,13 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
     private string? MediaSignature(OutputEntry? entry)
     {
         _ = entry;
-        var workflowId = App.ActiveWorkflowId;
-        var state      = _outputHistory.GetWorkflowState(workflowId);
+        var                  workflowId = App.ActiveWorkflowId;
+        WorkflowOutputState? state      = _outputHistory.GetWorkflowState(workflowId);
         if (state is null) return null;
         if (state.LivePreview is not null)
             return $"preview:{state.ActivePromptId ?? workflowId ?? ""}";
 
-        var selected = _outputHistory.SelectedOutput(workflowId);
+        OutputEntry? selected = _outputHistory.SelectedOutput(workflowId);
         return selected is null ? null : $"output:{selected.ID}";
     }
 
@@ -89,18 +90,18 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
     {
         GuiMediaToolbar();
 
-        var workflowId = App.ActiveWorkflowId;
-        var entries    = _outputHistory.GetHistoryEntries(workflowId);
+        var               workflowId = App.ActiveWorkflowId;
+        List<OutputEntry> entries    = _outputHistory.GetHistoryEntries(workflowId);
         if (entries.Count == 0) ImGui.BeginDisabled();
 
-        var current   = ActiveEntry();
-        var currentId = current?.ID;
+        OutputEntry? current   = ActiveEntry();
+        var          currentId = current?.ID;
         if (ImGui.Button("Prev"))
         {
             _trace.TraceEvent(
                 "bench.toolbar.action",
                 $"action=prev workflow_id={workflowId} current_entry_id={currentId}");
-            _outputHistory.SelectRelativeHistoryEntry(step: 1, workflowId: workflowId);
+            _outputHistory.SelectRelativeHistoryEntry(1, workflowId);
         }
         ImGui.SameLine();
         if (ImGui.Button("Next"))
@@ -108,7 +109,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
             _trace.TraceEvent(
                 "bench.toolbar.action",
                 $"action=next workflow_id={workflowId} current_entry_id={currentId}");
-            _outputHistory.SelectRelativeHistoryEntry(step: -1, workflowId: workflowId);
+            _outputHistory.SelectRelativeHistoryEntry(-1, workflowId);
         }
 
         if (entries.Count == 0) ImGui.EndDisabled();
@@ -129,9 +130,9 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
     {
         // Scoped bridge matches HistoryWindow until OomfiApp exposes a narrow
         // OutputHistory property equivalent to Python bench_window.py.
-        var field = typeof(OomfiApp).GetField("_outputHistory",
-            System.Reflection.BindingFlags.Instance |
-            System.Reflection.BindingFlags.NonPublic);
+        FieldInfo? field = typeof(OomfiApp).GetField("_outputHistory",
+            BindingFlags.Instance |
+            BindingFlags.NonPublic);
         if (field?.GetValue(app) is WorkflowOutputHistory history)
             return history;
         throw new InvalidOperationException("BenchWindow constructed before OomfiApp output history exists.");
@@ -141,7 +142,10 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
     {
         private readonly OutputEntry _entry;
 
-        public OutputMediaEntry(OutputEntry entry) => _entry = entry;
+        public OutputMediaEntry(OutputEntry entry)
+        {
+            _entry = entry;
+        }
 
         public nint TextureId => _entry.TextureId;
         public int  Width     => _entry.Width;

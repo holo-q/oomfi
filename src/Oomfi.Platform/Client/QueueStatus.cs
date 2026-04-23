@@ -14,13 +14,13 @@ public sealed class QueueStatus
 
     public static QueueStatus FromJson(JsonNode? node)
     {
-        var obj = ComfyJson.AsObject(node);
+        JsonObject obj = ComfyJson.AsObject(node);
 
         static List<QueueItem> Parse(JsonObject obj, string key)
         {
-            if (obj[key] is not JsonArray list) return new();
-            var result = new List<QueueItem>();
-            foreach (var entry in list)
+            if (obj[key] is not JsonArray list) return new List<QueueItem>();
+            List<QueueItem> result = new();
+            foreach (JsonNode? entry in list)
             {
                 if (entry is JsonArray tuple)
                     result.Add(QueueItem.FromJson(tuple));
@@ -32,7 +32,7 @@ public sealed class QueueStatus
         {
             Running = Parse(obj, "queue_running"),
             Pending = Parse(obj, "queue_pending"),
-            Extra   = ComfyJson.ExtraOrNull(obj, "queue_running", "queue_pending"),
+            Extra   = ComfyJson.ExtraOrNull(obj, "queue_running", "queue_pending")
         };
     }
 
@@ -40,8 +40,8 @@ public sealed class QueueStatus
     {
         static List<QueueItem> Parse(IReadOnlyDictionary<string, object?> d, string key)
         {
-            if (!d.TryGetValue(key, out var v) || v is not IEnumerable<object?> list) return new();
-            var result = new List<QueueItem>();
+            if (!d.TryGetValue(key, out var v) || v is not IEnumerable<object?> list) return new List<QueueItem>();
+            List<QueueItem> result = new();
             foreach (var e in list)
                 if (e is IReadOnlyList<object?> tup)
                     result.Add(QueueItem.FromRaw(tup));
@@ -51,7 +51,7 @@ public sealed class QueueStatus
         return new QueueStatus
         {
             Running = Parse(data, "queue_running"),
-            Pending = Parse(data, "queue_pending"),
+            Pending = Parse(data, "queue_pending")
         };
     }
 }

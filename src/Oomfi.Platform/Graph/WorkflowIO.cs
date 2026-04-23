@@ -3,6 +3,8 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json.Nodes;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats.Png;
+using SixLabors.ImageSharp.Formats.Png.Chunks;
 using Vibekit.Core.Util;
 
 namespace Oomfi.Platform;
@@ -49,7 +51,7 @@ public static class WorkflowIo
     /// </summary>
     public static WorkflowGraph LoadWorkflow(string path, NodeRegistry registry)
     {
-        using var span = _trace.TraceSpan("workflow.load");
+        using IDisposable span = _trace.TraceSpan("workflow.load");
 
         if (!File.Exists(path))
         {
@@ -57,8 +59,8 @@ public static class WorkflowIo
             return new WorkflowGraph(registry);
         }
 
-        using var stream = File.OpenRead(path);
-        var       data   = JsonNode.Parse(stream) as JsonObject;
+        using FileStream stream = File.OpenRead(path);
+        JsonObject?      data   = JsonNode.Parse(stream) as JsonObject;
         if (data is null)
             return new WorkflowGraph(registry);
 
@@ -70,7 +72,7 @@ public static class WorkflowIo
 
     public static ComfyPromptDocument LoadWorkflowDocument(IReadOnlyDictionary<string, object?> data)
     {
-        var obj = JsonHelpers.LegacyObjectToJsonNode(data) as JsonObject ?? new JsonObject();
+        JsonObject obj = JsonHelpers.LegacyObjectToJsonNode(data) as JsonObject ?? new JsonObject();
         return LoadWorkflowDocument(obj);
     }
 
@@ -79,8 +81,8 @@ public static class WorkflowIo
         JsonObject data,
         NodeRegistry registry)
     {
-        var wf = new WorkflowGraph(registry);
-        var (document, positions, sizes, fallbacks) = PrepareLoad(data, registry);
+        WorkflowGraph wf = new(registry);
+        (ComfyPromptDocument document, IReadOnlyDictionary<string, (float X, float Y)>? positions, IReadOnlyDictionary<string, (float W, float H)>? sizes, IReadOnlyDictionary<string, NodeTypeDef> fallbacks) = PrepareLoad(data, registry);
         wf.LoadApiFormat(document, positions, sizes, fallbacks);
         return wf;
     }
@@ -89,7 +91,7 @@ public static class WorkflowIo
         IReadOnlyDictionary<string, object?> data,
         NodeRegistry registry)
     {
-        var obj = JsonHelpers.LegacyObjectToJsonNode(data) as JsonObject ?? new JsonObject();
+        JsonObject obj = JsonHelpers.LegacyObjectToJsonNode(data) as JsonObject ?? new JsonObject();
         return LoadWorkflowData(obj, registry);
     }
 
@@ -111,10 +113,10 @@ public static class WorkflowIo
         if (IsWebFormat(data))
             return LoadWebFormat(data, registry);
 
-        var document  = ComfyPromptDocument.FromJson(data);
-        var positions = ReadVec2Map(data["_positions"] as JsonObject);
-        var sizes     = ReadVec2Map(data["_sizes"] as JsonObject);
-        var fallbacks = SynthesizeApiFallbackTypes(registry, document);
+        ComfyPromptDocument                              document  = ComfyPromptDocument.FromJson(data);
+        IReadOnlyDictionary<string, (float X, float Y)>? positions = ReadVec2Map(data["_positions"] as JsonObject);
+        IReadOnlyDictionary<string, (float X, float Y)>? sizes     = ReadVec2Map(data["_sizes"] as JsonObject);
+        Dictionary<string, NodeTypeDef>                  fallbacks = SynthesizeApiFallbackTypes(registry, document);
         return (document, positions, sizes, fallbacks);
     }
 
@@ -136,13 +138,13 @@ public static class WorkflowIo
         IReadOnlyDictionary<string, NodeTypeDef> Fallbacks
         ) LoadWebFormat(JsonObject data, NodeRegistry registry)
     {
-        var nodesList = data["nodes"] as JsonArray ?? [];
-        var linksList = data["links"] as JsonArray ?? [];
+        JsonArray nodesList = data["nodes"] as JsonArray ?? [];
+        JsonArray linksList = data["links"] as JsonArray ?? [];
 
         // Build a link lookup: link_id -> (src_node_id, src_slot_index)
         // Web format links: [link_id, src_node_id, src_slot, dst_node_id, dst_slot, type]
-        var linkMap = new Dictionary<int, (string SrcId, int SrcSlot)>();
-        foreach (var linkObj in linksList)
+        Dictionary<int, (string SrcId, int SrcSlot)> linkMap = new();
+        foreach (JsonNode? linkObj in linksList)
         {
             if (linkObj is JsonArray link && link.Count >= 5)
             {
@@ -151,29 +153,29 @@ public static class WorkflowIo
             }
         }
 
-        var prompt    = new Dictionary<string, ComfyPromptNode>(StringComparer.Ordinal);
-        var positions = new Dictionary<string, (float, float)>();
-        var sizes     = new Dictionary<string, (float, float)>();
+        Dictionary<string, ComfyPromptNode> prompt    = new(StringComparer.Ordinal);
+        Dictionary<string, (float, float)>  positions = new();
+        Dictionary<string, (float, float)>  sizes     = new();
 
-        foreach (var nodeObj in nodesList)
+        foreach (JsonNode? nodeObj in nodesList)
         {
             if (nodeObj is not JsonObject node) continue;
             var nid = ReadString(node["id"]);
             var ct  = ReadString(node["type"]);
 
-            var inputs = new Dictionary<string, ComfyValue>(StringComparer.Ordinal);
+            Dictionary<string, ComfyValue> inputs = new(StringComparer.Ordinal);
 
-            var widgetValues = ReadComfyArray(node["widgets_values"] as JsonArray);
-            var nodeInputs   = node["inputs"] as JsonArray ?? [];
+            IReadOnlyList<ComfyValue> widgetValues = ReadComfyArray(node["widgets_values"] as JsonArray);
+            JsonArray                 nodeInputs   = node["inputs"] as JsonArray ?? [];
 
             // Connected inputs: web format stores link_id on each input slot
-            foreach (var inpObj in nodeInputs)
+            foreach (JsonNode? inpObj in nodeInputs)
             {
                 if (inpObj is not JsonObject inp) continue;
                 var iname = ReadString(inp["name"]);
                 if (TryReadInt(inp["link"], out var linkId))
                 {
-                    if (linkMap.TryGetValue(linkId, out var hop))
+                    if (linkMap.TryGetValue(linkId, out (string SrcId, int SrcSlot) hop))
                         inputs[iname] = new ComfyValue.Link(hop.SrcId, hop.SrcSlot);
                 }
             }
@@ -182,13 +184,13 @@ public static class WorkflowIo
             if (widgetValues.Count > 0)
                 ApplyWidgetValues(inputs, widgetValues, nid, ct, registry);
 
-            var flags = node["flags"] is JsonObject flagsObj && flagsObj.Count > 0
+            JsonObject? flags = node["flags"] is JsonObject flagsObj && flagsObj.Count > 0
                 ? (JsonObject)flagsObj.DeepClone()
                 : null;
             prompt[nid] = new ComfyPromptNode(ct, inputs, ReadString(node["title"], ct), flags);
 
             // Position: web format uses [x, y] list or {x, y} dict
-            var pos = node["pos"];
+            JsonNode? pos = node["pos"];
             if (TryReadVec2(pos, out var px, out var py))
                 positions[nid] = (px, py);
             else if (pos is JsonObject posDict)
@@ -199,7 +201,7 @@ public static class WorkflowIo
             }
 
             // Size: web format stores as [w, h] array or {"0": w, "1": h} dict
-            var sz = node["size"];
+            JsonNode? sz = node["size"];
             if (TryReadVec2(sz, out var sw, out var sh))
                 sizes[nid] = (sw, sh);
             else if (sz is JsonObject szDict)
@@ -211,7 +213,7 @@ public static class WorkflowIo
         }
 
         // Synthesize fallback NodeTypeDefs from web format pin info.
-        var fallbacks = SynthesizeFallbackTypes(registry, nodesList);
+        Dictionary<string, NodeTypeDef> fallbacks = SynthesizeFallbackTypes(registry, nodesList);
 
         return (
             new ComfyPromptDocument(prompt),
@@ -254,7 +256,7 @@ public static class WorkflowIo
         string classType,
         NodeRegistry registry)
     {
-        var cdef = registry.Get(classType);
+        ComfyNodeDef? cdef = registry.Get(classType);
         if (cdef is null)
         {
             // No definition — preserve positional data for fallback synthesis.
@@ -267,7 +269,7 @@ public static class WorkflowIo
         }
 
         var wi = 0;
-        foreach (var inpDef in cdef.Inputs)
+        foreach (NodeInputDef inpDef in cdef.Inputs)
         {
             if (inputs.ContainsKey(inpDef.Name)) continue;
             if (inpDef.IsConnection) continue;
@@ -299,16 +301,16 @@ public static class WorkflowIo
                 string s => inpDef.Combo.Contains(s),
                 bool     => false,
                 int i    => 0 <= i && i < inpDef.Combo.Count,
-                _        => false,
+                var _    => false
             };
         }
         return inpDef.Type switch
         {
             "INT"     => value is int && value is not bool,
-            "FLOAT"   => (value is int or float or double) && value is not bool,
+            "FLOAT"   => value is int or float or double && value is not bool,
             "BOOLEAN" => value is bool,
             "STRING"  => value is string,
-            _         => true, // connection-only inputs should already have been skipped
+            var _     => true // connection-only inputs should already have been skipped
         };
     }
 
@@ -320,7 +322,7 @@ public static class WorkflowIo
             {
                 ComfyValue.Text text                          => inpDef.Combo.Contains(text.Value),
                 ComfyValue.Number number when number.Integral => 0 <= number.Value && number.Value < inpDef.Combo.Count,
-                _                                             => false,
+                var _                                         => false
             };
         }
 
@@ -330,7 +332,7 @@ public static class WorkflowIo
             "FLOAT"   => value is ComfyValue.Number,
             "BOOLEAN" => value is ComfyValue.Bool,
             "STRING"  => value is ComfyValue.Text,
-            _         => true, // connection-only inputs should already have been skipped
+            var _     => true // connection-only inputs should already have been skipped
         };
     }
 
@@ -354,23 +356,23 @@ public static class WorkflowIo
         NodeRegistry registry,
         JsonArray nodesList)
     {
-        var fallbacks = new Dictionary<string, NodeTypeDef>(StringComparer.Ordinal);
-        var seen      = new HashSet<string>(StringComparer.Ordinal);
+        Dictionary<string, NodeTypeDef> fallbacks = new(StringComparer.Ordinal);
+        HashSet<string>                 seen      = new(StringComparer.Ordinal);
 
-        foreach (var nodeObj in nodesList)
+        foreach (JsonNode? nodeObj in nodesList)
         {
             if (nodeObj is not JsonObject node) continue;
             var ct = ReadString(node["type"]);
             if (string.IsNullOrEmpty(ct) || !seen.Add(ct)) continue;
             if (registry.Get(ct) is not null) continue;
 
-            var nodeInputs   = node["inputs"] as JsonArray ?? [];
-            var nodeOutputs  = node["outputs"] as JsonArray ?? [];
-            var widgetValues = ReadComfyArray(node["widgets_values"] as JsonArray);
-            var widgetIndex  = 0;
+            JsonArray                 nodeInputs   = node["inputs"] as JsonArray ?? [];
+            JsonArray                 nodeOutputs  = node["outputs"] as JsonArray ?? [];
+            IReadOnlyList<ComfyValue> widgetValues = ReadComfyArray(node["widgets_values"] as JsonArray);
+            var                       widgetIndex  = 0;
 
-            var inputPins = new List<PinDef>();
-            foreach (var inpObj in nodeInputs)
+            List<PinDef> inputPins = new();
+            foreach (JsonNode? inpObj in nodeInputs)
             {
                 if (inpObj is not JsonObject inp) continue;
                 var     isVirtual = inp["widget"] is not null;
@@ -393,21 +395,21 @@ public static class WorkflowIo
                     Default           = dflt,
                     VirtualWidget     = isVirtual,
                     Multiline         = multiline,
-                    WidgetEmbedsLabel = multiline,
+                    WidgetEmbedsLabel = multiline
                 });
             }
 
             // Widget pins inferred from unmapped widget_values
             for (var i = widgetIndex; i < widgetValues.Count; i++)
             {
-                var val = widgetValues[i];
+                ComfyValue val = widgetValues[i];
                 var wtype = val switch
                 {
                     ComfyValue.Bool                     => "BOOLEAN",
                     ComfyValue.Number n when n.Integral => "INT",
                     ComfyValue.Number                   => "FLOAT",
                     ComfyValue.Text                     => "STRING",
-                    _                                   => "STRING",
+                    var _                               => "STRING"
                 };
                 inputPins.Add(new PinDef
                 {
@@ -416,19 +418,19 @@ public static class WorkflowIo
                     TypeName      = wtype,
                     Default       = JsonHelpers.JsonNodeToLegacyObject(val.ToJson()),
                     VirtualWidget = true,
-                    WidgetOnly    = true,
+                    WidgetOnly    = true
                 });
             }
 
-            var outputPins = new List<PinDef>();
-            foreach (var outObj in nodeOutputs)
+            List<PinDef> outputPins = new();
+            foreach (JsonNode? outObj in nodeOutputs)
             {
                 if (outObj is not JsonObject outd) continue;
                 outputPins.Add(new PinDef
                 {
                     Name      = ReadString(outd["name"]),
                     Direction = PinDirection.Output,
-                    TypeName  = ReadString(outd["type"]),
+                    TypeName  = ReadString(outd["type"])
                 });
             }
 
@@ -441,7 +443,7 @@ public static class WorkflowIo
                 Outputs     = outputPins,
                 Category    = "(missing)",
                 Description = "[missing-node] This node type is not available from the connected server. The workflow cannot run until the missing plugin or node pack is restored.",
-                Color       = null,
+                Color       = null
             };
         }
 
@@ -468,39 +470,39 @@ public static class WorkflowIo
         NodeRegistry registry,
         ComfyPromptDocument document)
     {
-        var outputsByNode = new Dictionary<string, HashSet<int>>();
-        foreach (var ndata in document.Nodes.Values)
+        Dictionary<string, HashSet<int>> outputsByNode = new();
+        foreach (ComfyPromptNode ndata in document.Nodes.Values)
         {
-            foreach (var val in ndata.Inputs.Values)
+            foreach (ComfyValue val in ndata.Inputs.Values)
             {
                 if (val is ComfyValue.Link link)
                 {
-                    if (!outputsByNode.TryGetValue(link.SourceNodeId, out var set))
+                    if (!outputsByNode.TryGetValue(link.SourceNodeId, out HashSet<int>? set))
                         outputsByNode[link.SourceNodeId] = set = new HashSet<int>();
                     set.Add(link.OutputIndex);
                 }
             }
         }
 
-        var classes = new Dictionary<string, (string Label, Dictionary<string, (bool IsLink, ComfyValue? Sample)> Inputs, HashSet<int> Outputs)>();
-        foreach (var (nid, ndata) in document.Nodes)
+        Dictionary<string, (string Label, Dictionary<string, (bool IsLink, ComfyValue? Sample)> Inputs, HashSet<int> Outputs)> classes = new();
+        foreach ((var nid, ComfyPromptNode ndata) in document.Nodes)
         {
             var ct = ndata.ClassType;
             if (string.IsNullOrEmpty(ct) || registry.Get(ct) is not null) continue;
 
-            if (!classes.TryGetValue(ct, out var bucket))
+            if (!classes.TryGetValue(ct, out (string Label, Dictionary<string, (bool IsLink, ComfyValue? Sample)> Inputs, HashSet<int> Outputs) bucket))
             {
                 var label = ndata.Title ?? ct;
                 bucket      = (label, new Dictionary<string, (bool, ComfyValue?)>(), new HashSet<int>());
                 classes[ct] = bucket;
             }
-            if (outputsByNode.TryGetValue(nid, out var nodeOuts))
+            if (outputsByNode.TryGetValue(nid, out HashSet<int>? nodeOuts))
                 foreach (var idx in nodeOuts)
                     bucket.Outputs.Add(idx);
 
-            foreach (var (key, val) in ndata.Inputs)
+            foreach ((var key, ComfyValue val) in ndata.Inputs)
             {
-                if (!bucket.Inputs.TryGetValue(key, out var entry))
+                if (!bucket.Inputs.TryGetValue(key, out (bool IsLink, ComfyValue? Sample) entry))
                     entry = (false, null);
                 if (val is ComfyValue.Link)
                 {
@@ -515,11 +517,11 @@ public static class WorkflowIo
             classes[ct] = bucket;
         }
 
-        var fallbacks = new Dictionary<string, NodeTypeDef>(StringComparer.Ordinal);
-        foreach (var (ct, bucket) in classes)
+        Dictionary<string, NodeTypeDef> fallbacks = new(StringComparer.Ordinal);
+        foreach ((var ct, (string Label, Dictionary<string, (bool IsLink, ComfyValue? Sample)> Inputs, HashSet<int> Outputs) bucket) in classes)
         {
-            var inputPins = new List<PinDef>();
-            foreach (var (key, entry) in bucket.Inputs)
+            List<PinDef> inputPins = new();
+            foreach ((var key, (bool IsLink, ComfyValue? Sample) entry) in bucket.Inputs)
             {
                 if (entry.IsLink)
                 {
@@ -527,18 +529,18 @@ public static class WorkflowIo
                     {
                         Name      = key,
                         Direction = PinDirection.Input,
-                        TypeName  = "",
+                        TypeName  = ""
                     });
                     continue;
                 }
 
-                var sample = entry.Sample;
+                ComfyValue? sample = entry.Sample;
                 var typeName = sample switch
                 {
                     ComfyValue.Bool                     => "BOOLEAN",
                     ComfyValue.Number n when n.Integral => "INT",
                     ComfyValue.Number                   => "FLOAT",
-                    _                                   => "STRING",
+                    var _                               => "STRING"
                 };
                 var defaultValue = sample is null ? null : JsonHelpers.JsonNodeToLegacyObject(sample.ToJson());
                 var multiline    = defaultValue is string s && s.Contains('\n');
@@ -550,17 +552,17 @@ public static class WorkflowIo
                     Default           = defaultValue,
                     VirtualWidget     = true,
                     Multiline         = multiline,
-                    WidgetEmbedsLabel = multiline,
+                    WidgetEmbedsLabel = multiline
                 });
             }
 
-            var outputPins = bucket.Outputs
+            List<PinDef> outputPins = bucket.Outputs
                 .OrderBy(i => i)
                 .Select(idx => new PinDef
                 {
                     Name      = $"output_{idx}",
                     Direction = PinDirection.Output,
-                    TypeName  = "",
+                    TypeName  = ""
                 })
                 .ToList();
 
@@ -572,7 +574,7 @@ public static class WorkflowIo
                 Outputs     = outputPins,
                 Category    = "(missing)",
                 Description = "[missing-node] This node type is not available from the connected server. The workflow cannot run until the missing plugin or node pack is restored.",
-                Color       = null,
+                Color       = null
             };
         }
         return fallbacks;
@@ -591,14 +593,14 @@ public static class WorkflowIo
     /// </summary>
     public static void SaveWorkflow(WorkflowGraph wf, string path)
     {
-        using var span = _trace.TraceSpan("workflow.save");
+        using IDisposable span = _trace.TraceSpan("workflow.save");
 
         var dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
-        var       data   = wf.Serialize();
-        using var stream = File.Create(path);
-        using var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true });
+        JsonObject           data   = wf.Serialize();
+        using FileStream     stream = File.Create(path);
+        using Utf8JsonWriter writer = new(stream, new JsonWriterOptions { Indented = true });
         data.WriteTo(writer, OomfiPlatformJson.Default.Options);
 
         _trace.TraceEffect("workflow.save.result", $"path={path}");
@@ -616,7 +618,7 @@ public static class WorkflowIo
     /// </summary>
     public static WorkflowGraph? LoadWorkflowFromPng(string path, NodeRegistry registry)
     {
-        using var span = _trace.TraceSpan("workflow.load_png");
+        using IDisposable span = _trace.TraceSpan("workflow.load_png");
 
         if (!File.Exists(path) || !string.Equals(Path.GetExtension(path), ".png", StringComparison.OrdinalIgnoreCase))
         {
@@ -639,7 +641,7 @@ public static class WorkflowIo
         {
             try
             {
-                foreach (var (key, value) in ReadPngTextChunksRaw(path))
+                foreach ((var key, var value) in ReadPngTextChunksRaw(path))
                     textChunks.TryAdd(key, value);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException)
@@ -650,7 +652,9 @@ public static class WorkflowIo
 
         var sourceKey = textChunks.ContainsKey("workflow")
             ? "workflow"
-            : (textChunks.ContainsKey("prompt") ? "prompt" : null);
+            : textChunks.ContainsKey("prompt")
+                ? "prompt"
+                : null;
         if (sourceKey is null || string.IsNullOrWhiteSpace(textChunks[sourceKey]))
         {
             _trace.TraceWarn("workflow.load_png.missing_payload", $"path={path}");
@@ -659,14 +663,14 @@ public static class WorkflowIo
 
         try
         {
-            var data = JsonNode.Parse(textChunks[sourceKey]) as JsonObject;
+            JsonObject? data = JsonNode.Parse(textChunks[sourceKey]) as JsonObject;
             if (data is null)
             {
                 _trace.TraceWarn("workflow.load_png.malformed", $"path={path}; source_key={sourceKey}; root=non-object");
                 return null;
             }
 
-            var wf = LoadWorkflowData(data, registry);
+            WorkflowGraph wf = LoadWorkflowData(data, registry);
             _trace.TraceEffect("workflow.load_png.result", $"path={path}; source_key={sourceKey}; nodes={wf.NodeCount}");
             return wf;
         }
@@ -696,15 +700,15 @@ public static class WorkflowIo
 
     private static JsonObject ConvertWebFormatToDocument(JsonObject data, NodeRegistry? registry)
     {
-        var prepared = LoadWebFormat(data, registry ?? new NodeRegistry());
+        (ComfyPromptDocument Document, IReadOnlyDictionary<string, (float X, float Y)>? Positions, IReadOnlyDictionary<string, (float W, float H)>? Sizes, IReadOnlyDictionary<string, NodeTypeDef> Fallbacks) prepared = LoadWebFormat(data, registry ?? new NodeRegistry());
         return prepared.Document.ToJson();
     }
 
     private static IReadOnlyDictionary<string, (float X, float Y)>? ReadVec2Map(JsonObject? raw)
     {
         if (raw is null) return null;
-        var result = new Dictionary<string, (float, float)>(StringComparer.Ordinal);
-        foreach (var (key, value) in raw)
+        Dictionary<string, (float, float)> result = new(StringComparer.Ordinal);
+        foreach ((var key, JsonNode? value) in raw)
         {
             if (TryReadVec2(value, out var x, out var y))
                 result[key] = (x, y);
@@ -715,8 +719,8 @@ public static class WorkflowIo
     private static IReadOnlyList<ComfyValue> ReadComfyArray(JsonArray? raw)
     {
         if (raw is null) return [];
-        var values = new List<ComfyValue>(raw.Count);
-        foreach (var value in raw)
+        List<ComfyValue> values = new(raw.Count);
+        foreach (JsonNode? value in raw)
             values.Add(ComfyValue.FromJson(value));
         return values;
     }
@@ -768,10 +772,10 @@ public static class WorkflowIo
 
     private static Dictionary<string, string> ReadPngTextViaImageSharp(string path)
     {
-        using var image  = Image.Load(path);
-        var       png    = image.Metadata.GetPngMetadata();
-        var       result = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var text in png.TextData)
+        using Image                image  = Image.Load(path);
+        PngMetadata                png    = image.Metadata.GetPngMetadata();
+        Dictionary<string, string> result = new(StringComparer.Ordinal);
+        foreach (PngTextData text in png.TextData)
         {
             if (!string.IsNullOrEmpty(text.Keyword))
                 result[text.Keyword] = text.Value;
@@ -781,8 +785,8 @@ public static class WorkflowIo
 
     private static Dictionary<string, string> ReadPngTextChunksRaw(string path)
     {
-        var       result = new Dictionary<string, string>(StringComparer.Ordinal);
-        using var stream = File.OpenRead(path);
+        Dictionary<string, string> result = new(StringComparer.Ordinal);
+        using FileStream           stream = File.OpenRead(path);
 
         Span<byte> signature = stackalloc byte[8];
         if (!ReadExactly(stream, signature)) return result;
@@ -821,7 +825,7 @@ public static class WorkflowIo
             "tEXt" => TryDecodeTextChunk(data, out keyword, out value),
             "zTXt" => TryDecodeCompressedTextChunk(data, out keyword, out value),
             "iTXt" => TryDecodeInternationalTextChunk(data, out keyword, out value),
-            _      => false,
+            var _  => false
         };
     }
 
@@ -879,7 +883,7 @@ public static class WorkflowIo
         if (translatedEnd < 0) return false;
         cursor = translatedEnd + 1;
 
-        var textBytes = data.AsSpan(cursor);
+        Span<byte> textBytes = data.AsSpan(cursor);
         if (compressed)
         {
             if (compressionMethod != 0) return false;
@@ -903,9 +907,9 @@ public static class WorkflowIo
 
     private static string InflateZlibText(ReadOnlySpan<byte> compressed)
     {
-        using var input  = new MemoryStream(compressed.ToArray());
-        using var zlib   = new ZLibStream(input, CompressionMode.Decompress);
-        using var output = new MemoryStream();
+        using MemoryStream input  = new(compressed.ToArray());
+        using ZLibStream   zlib   = new(input, CompressionMode.Decompress);
+        using MemoryStream output = new();
         zlib.CopyTo(output);
         return Encoding.UTF8.GetString(output.ToArray());
     }

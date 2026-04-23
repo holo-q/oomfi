@@ -19,16 +19,16 @@ public sealed class QueueItem
 
     public static QueueItem FromJson(JsonArray entry)
     {
-        var prompt = entry.Count > 2 && entry[2] is JsonObject promptObj
+        ComfyPromptDocument? prompt = entry.Count > 2 && entry[2] is JsonObject promptObj
             ? ComfyPromptDocument.FromJson(promptObj)
             : null;
-        var extraData = entry.Count > 3 && entry[3] is JsonObject extraObj
+        JsonObject? extraData = entry.Count > 3 && entry[3] is JsonObject extraObj
             ? (JsonObject)extraObj.DeepClone()
             : null;
-        var outputNodeIds = new List<string>();
+        List<string> outputNodeIds = new();
         if (entry.Count > 4 && entry[4] is JsonArray outputs)
         {
-            foreach (var output in outputs)
+            foreach (JsonNode? output in outputs)
             {
                 if (output?.GetValueKind() == JsonValueKind.String)
                     outputNodeIds.Add(output.GetValue<string>());
@@ -45,14 +45,16 @@ public sealed class QueueItem
                 : "",
             Prompt        = prompt,
             ExtraData     = extraData,
-            OutputNodeIds = outputNodeIds,
+            OutputNodeIds = outputNodeIds
         };
     }
 
     public static QueueItem FromRaw(IReadOnlyList<object?> entry)
     {
         static T Get<T>(IReadOnlyList<object?> e, int idx, T fallback)
-            => e.Count > idx && e[idx] is T t ? t : fallback;
+        {
+            return e.Count > idx && e[idx] is T t ? t : fallback;
+        }
 
         return new QueueItem
         {
@@ -66,7 +68,7 @@ public sealed class QueueItem
                 : null,
             OutputNodeIds = entry.Count > 4 && entry[4] is IEnumerable<object?> onids
                 ? onids.OfType<string>().ToList()
-                : new(),
+                : new List<string>()
         };
     }
 }

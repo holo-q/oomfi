@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace Oomfi.Platform;
 
 /// <summary>
@@ -23,9 +25,9 @@ public sealed class NodeRegistry : INodeTypeProvider
     public void LoadFromObjectInfo(ComfyObjectInfoResponse data)
     {
         Defs.Clear();
-        foreach (var (name, nodeDef) in data.Nodes)
+        foreach ((var name, JsonObject nodeDef) in data.Nodes)
         {
-            using var doc = JsonDocument.Parse(nodeDef.ToJsonString());
+            using JsonDocument doc = JsonDocument.Parse(nodeDef.ToJsonString());
             Defs[name] = ComfyNodeDef.ParseNodeDef(name, doc.RootElement);
         }
 
@@ -52,7 +54,7 @@ public sealed class NodeRegistry : INodeTypeProvider
             return;
         }
 
-        foreach (var prop in data.EnumerateObject())
+        foreach (JsonProperty prop in data.EnumerateObject())
         {
             if (prop.Value.ValueKind != JsonValueKind.Object)
             {
@@ -66,7 +68,7 @@ public sealed class NodeRegistry : INodeTypeProvider
     }
 
     public ComfyNodeDef? Get(string typeName)
-        => Defs.TryGetValue(typeName, out var d) ? d : null;
+        => Defs.TryGetValue(typeName, out ComfyNodeDef? d) ? d : null;
 
     /// <summary>Return sorted list of unique node categories.</summary>
     public List<string> Categories()
@@ -77,14 +79,14 @@ public sealed class NodeRegistry : INodeTypeProvider
     // this stateless matches NodeRegistry's role as the raw catalog.
     public NodeTypeDef? GetNodeType(string typeId)
     {
-        var cdef = Get(typeId);
+        ComfyNodeDef? cdef = Get(typeId);
         return cdef is null ? null : TypeConversion.ConvertComfyToTypeDef(cdef);
     }
 
     public IReadOnlyList<NodeTypeDef> GetAllTypes()
     {
-        var result = new List<NodeTypeDef>();
-        foreach (var cdef in Defs.Values)
+        List<NodeTypeDef> result = new();
+        foreach (ComfyNodeDef cdef in Defs.Values)
             result.Add(TypeConversion.ConvertComfyToTypeDef(cdef));
         return result;
     }

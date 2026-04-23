@@ -104,23 +104,23 @@ public sealed class QueueController
 
     public ServerExecutionView ExecutionView()
     {
-        var l = _listener;
+        WsListener l = _listener;
         return new ServerExecutionView(
-            Connected: l.serverConnected,
-            Reconnecting: l.serverReconnecting,
-            Executing: l.isExecuting,
-            QueueRemaining: l.queueRemaining,
-            ActiveCount: GetActiveCount(),
-            PromptId: l.currentPromptId,
-            NodeId: l.currentNode,
-            Progress: l.progress,
-            ProgressValue: l.progressValue,
-            ProgressMax: l.progressMax,
-            CachedCount: l.cachedNodes.Count,
-            ExecutedCount: l.executedNodes.Count,
-            Error: l.lastError,
-            RunMode: _runMode,
-            BatchCount: _batchCount);
+            l.serverConnected,
+            l.serverReconnecting,
+            l.isExecuting,
+            l.queueRemaining,
+            GetActiveCount(),
+            l.currentPromptId,
+            l.currentNode,
+            l.progress,
+            l.progressValue,
+            l.progressMax,
+            l.cachedNodes.Count,
+            l.executedNodes.Count,
+            l.lastError,
+            _runMode,
+            _batchCount);
     }
 
     public void SetSnapshot(QueueStatus? queueStatus)
@@ -136,17 +136,17 @@ public sealed class QueueController
         }
         _trace.TraceEvent("server.queue.snapshot.requested", _client.Address);
 
-        var client = _client;
+        ComfyClient client = _client;
         AsyncThread.Run(async () =>
         {
-            var raw = await client.GetQueueAsync();
+            QueueStatus raw = await client.GetQueueAsync();
             if (!client.IsConnected)
             {
                 _trace.TraceEvent("server.queue.snapshot.aborted", $"reason=disconnected address={client.Address}");
                 onLoaded(new QueueStatus());
                 return;
             }
-            var status = raw;
+            QueueStatus status = raw;
             _trace.TraceEvent("server.queue.snapshot.loaded",
                 $"running={status.Running.Count} pending={status.Pending.Count}");
             onLoaded(status);
@@ -162,34 +162,34 @@ public sealed class QueueController
     /// </summary>
     public void QueuePrompt(int? count = null, bool front = false)
     {
-        var queueId  = Guid.NewGuid().ToString("N")[..12];
-        var provided = _workflowProvider();
+        var                                      queueId  = Guid.NewGuid().ToString("N")[..12];
+        (WorkflowGraph Graph, string? ActiveId)? provided = _workflowProvider();
         if (provided is null)
         {
             _trace.TraceEvent("workflow.queue.rejected", $"req={queueId} reason=no_workflow");
-            _notifier?.Push("No workflow loaded", duration: 3.0);
+            _notifier?.Push("No workflow loaded", 3.0);
             return;
         }
 
-        var (workflow, workflowId) = provided.Value;
+        (WorkflowGraph workflow, var workflowId) = provided.Value;
 
-        var missing = workflow.GetMissingNodeTypes().OrderBy(s => s).ToList();
+        List<string> missing = workflow.GetMissingNodeTypes().OrderBy(s => s).ToList();
         if (missing.Count > 0)
         {
             var sample = string.Join(", ", missing.Take(3));
             _trace.TraceEvent("workflow.queue.rejected",
                 $"req={queueId} reason=missing_node_types missing_count={missing.Count} sample={sample}");
             var more = missing.Count <= 3 ? "" : $" +{missing.Count - 3} more";
-            _notifier?.Push($"Cannot queue workflow: missing node types ({sample}{more})", duration: 6.0);
+            _notifier?.Push($"Cannot queue workflow: missing node types ({sample}{more})", 6.0);
             return;
         }
 
-        var prompt = workflow.ToApiFormat();
+        Dictionary<string, object?> prompt = workflow.ToApiFormat();
         if (prompt.Count == 0)
         {
             _trace.TraceEvent("workflow.queue.rejected",
                 $"req={queueId} reason=empty_workflow workflow_id={workflowId}");
-            _notifier?.Push("Empty workflow", duration: 3.0);
+            _notifier?.Push("Empty workflow", 3.0);
             return;
         }
 
@@ -197,19 +197,19 @@ public sealed class QueueController
         _trace.TraceEvent("workflow.queue.requested",
             $"req={queueId} workflow_id={workflowId} node_count={prompt.Count} batch={batch} front={front}");
 
-        var client         = _client;
-        var notifier       = _notifier;
-        var outputHistory  = _outputHistory;
-        var workspaceLabel = _workspaceLabel;
-        var onRefresh      = _onRefresh;
+        ComfyClient            client         = _client;
+        INotifier?             notifier       = _notifier;
+        IWorkflowOutputHistory outputHistory  = _outputHistory;
+        Func<string?, string>  workspaceLabel = _workspaceLabel;
+        Action                 onRefresh      = _onRefresh;
 
         AsyncThread.Run(async () =>
         {
-            using var span     = _trace.TraceSpan($"workflow.queue req={queueId}");
-            var       accepted = 0;
+            using IDisposable span     = _trace.TraceSpan($"workflow.queue req={queueId}");
+            var               accepted = 0;
             for (var i = 0; i < batch; i++)
             {
-                var result = await client.QueuePromptAsync(prompt, front: front);
+                ComfyQueueResponse? result = await client.QueuePromptAsync(prompt, front: front);
                 if (result is { Accepted: true })
                 {
                     var pid = result.PromptId;
@@ -217,28 +217,28 @@ public sealed class QueueController
                     if (workflowId is not null)
                     {
                         outputHistory.BindPrompt(pid, workflowId,
-                            workflowLabel: workspaceLabel(workflowId),
-                            queueNumber: result.Number);
+                            workspaceLabel(workflowId),
+                            result.Number);
                     }
                     _trace.TraceEvent("workflow.queue.accepted", $"req={queueId} prompt_id={pid}");
                 }
                 else if (result is { NodeErrorCount: > 0 })
                 {
                     _trace.TraceErr("workflow.queue.validation_error", $"req={queueId} errors={result.NodeErrorCount}");
-                    notifier?.Push($"Validation errors: {result.NodeErrorCount} nodes", duration: 5.0);
+                    notifier?.Push($"Validation errors: {result.NodeErrorCount} nodes", 5.0);
                     break;
                 }
                 else
                 {
                     _trace.TraceErr("workflow.queue.failed", $"req={queueId}");
-                    notifier?.Push("Failed to queue prompt", duration: 5.0);
+                    notifier?.Push("Failed to queue prompt", 5.0);
                     break;
                 }
             }
             onRefresh();
             _trace.TraceEvent("workflow.queue.completed",
                 $"req={queueId} batch={batch} accepted={accepted}");
-            if (accepted > 1) notifier?.Push($"Queued {accepted} prompts", duration: 2.0);
+            if (accepted > 1) notifier?.Push($"Queued {accepted} prompts", 2.0);
         });
     }
 
@@ -246,30 +246,30 @@ public sealed class QueueController
     {
         _trace.TraceEvent("queue.interrupt.requested",
             $"executing={_listener.isExecuting} remaining={_listener.queueRemaining}");
-        var client    = _client;
-        var notifier  = _notifier;
-        var onRefresh = _onRefresh;
+        ComfyClient client    = _client;
+        INotifier?  notifier  = _notifier;
+        Action      onRefresh = _onRefresh;
         AsyncThread.Run(async () =>
         {
             await client.InterruptAsync();
             onRefresh();
             _trace.TraceEvent("queue.interrupt.completed");
-            notifier?.Push("Interrupted", duration: 2.0);
+            notifier?.Push("Interrupted", 2.0);
         });
     }
 
     public void ClearQueue()
     {
         _trace.TraceEvent("queue.clear.requested", $"remaining={_listener.queueRemaining}");
-        var client    = _client;
-        var notifier  = _notifier;
-        var onRefresh = _onRefresh;
+        ComfyClient client    = _client;
+        INotifier?  notifier  = _notifier;
+        Action      onRefresh = _onRefresh;
         AsyncThread.Run(async () =>
         {
             await client.ClearQueueAsync();
             onRefresh();
             _trace.TraceEvent("queue.clear.completed");
-            notifier?.Push("Queue cleared", duration: 2.0);
+            notifier?.Push("Queue cleared", 2.0);
         });
     }
 
@@ -277,15 +277,15 @@ public sealed class QueueController
     {
         if (promptIds.Count == 0) return;
         _trace.TraceEvent("queue.items.remove.requested", $"count={promptIds.Count}");
-        var client    = _client;
-        var notifier  = _notifier;
-        var onRefresh = _onRefresh;
+        ComfyClient client    = _client;
+        INotifier?  notifier  = _notifier;
+        Action      onRefresh = _onRefresh;
         AsyncThread.Run(async () =>
         {
             await client.DeleteQueueItemsAsync(promptIds);
             onRefresh();
             _trace.TraceEvent("queue.items.remove.completed", $"count={promptIds.Count}");
-            notifier?.Push($"Removed {promptIds.Count} queued item(s)", duration: 2.0);
+            notifier?.Push($"Removed {promptIds.Count} queued item(s)", 2.0);
         });
     }
 }

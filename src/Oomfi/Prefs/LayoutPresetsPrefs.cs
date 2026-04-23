@@ -33,11 +33,11 @@ public sealed class LayoutPreset
         Dictionary<string, JsonObject> windowConfig,
         bool isBuiltin)
     {
-        this.Name         = name;
-        this.IniData      = iniData;
-        this.OpenWindows  = openWindows;
-        this.WindowConfig = windowConfig;
-        this.IsBuiltin    = isBuiltin;
+        Name         = name;
+        IniData      = iniData;
+        OpenWindows  = openWindows;
+        WindowConfig = windowConfig;
+        IsBuiltin    = isBuiltin;
     }
 }
 

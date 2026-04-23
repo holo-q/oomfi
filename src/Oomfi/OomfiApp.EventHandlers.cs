@@ -15,7 +15,7 @@ public partial class OomfiApp
     private static readonly Dictionary<string, double> _frameAppTraceThresholds = new()
     {
         ["render.frame.app"]         = 4.0,
-        ["render.frame.app.dialogs"] = 2.0,
+        ["render.frame.app.dialogs"] = 2.0
     };
 
     /// <summary>
@@ -44,7 +44,7 @@ public partial class OomfiApp
         // Preferences — typed sections live in vibekit's LocalStore and are
         // reached by type through ``Prefs.Get<Foo>()``. No aggregate object
         // is declared on the oomfi side; each section is self-sufficient.
-        _store = new LocalStore(AppId, fresh: FreshLaunch);
+        _store = new LocalStore(AppId, FreshLaunch);
         // Run any schema migrations before consumers start reading.
         MigrateLayoutPrefs(
             _store.Prefs.Get<LayoutPresetsPrefs>(),
@@ -59,7 +59,7 @@ public partial class OomfiApp
         _devUiEnabled   = _hotReloader is not null || _devtoolsBridge is not null;
 
         _keybindStore = new OmfiKeybindStore(Prefs);
-        _windowset    = new AppWindowSet(openWindow: w => OpenWindow(w));
+        _windowset    = new AppWindowSet(w => OpenWindow(w));
 
         // ── ComfyUI subsystems ─────────────────────────────────────────
         _registry = new NodeRegistry();
@@ -75,7 +75,7 @@ public partial class OomfiApp
                      "oomfi.windows.nodes.node_editor_window",
                      "oomfi.windows.nodes.runner_gizmo",
                      "oomfi.windows.nodes.queue_gizmo",
-                     "oomfi.windows.nodes.node_tools_gizmo",
+                     "oomfi.windows.nodes.node_tools_gizmo"
                  })
         {
             OnModuleReload(modulePath, OnEditorGizmoReload);
@@ -87,68 +87,68 @@ public partial class OomfiApp
         // into the live tab/workflow actor.
         _outputHistory = new WorkflowOutputHistory(releaseTexture: TextureLoading.ReleaseTexture);
         _workspace = new AppWorkspace(
-            registry: _registry,
-            outputHistory: _outputHistory,
-            prefs: Prefs,
-            windowset: _windowset,
-            notifier: _notifier,
-            @delegate: _delegate);
+            _registry,
+            _outputHistory,
+            Prefs,
+            _windowset,
+            _notifier,
+            _delegate);
 
         // Media custody actors — constructed directly instead of behind a
         // wrapper surface. OmfiMedia was pure delegation with zero behavior;
         // the Actor Law says "wrapper surfaces are not ownership."
         _textures = new TextureStore(
-            outputHistory: _outputHistory,
-            activeWorkflowId: () => _workspace.ActiveId);
+            _outputHistory,
+            () => _workspace.ActiveId);
         // TODO this should be in the render delegate
         _nodeImages = new NodeImageStore(
-            notifier: _notifier!,
-            registry: _registry,
-            workspace: _workspace,
-            activeWorkflowId: () => _workspace.ActiveId,
-            activeWorkflow: () => _workspace.Active,
-            selectedEditorNodeId: _windowset.GetSelectedEditorNodeId,
-            resolveGalleryDragPath: _windowset.ResolveGalleryDragPath,
-            server: null);
+            _notifier!,
+            _registry,
+            _workspace,
+            () => _workspace.ActiveId,
+            () => _workspace.Active,
+            _windowset.GetSelectedEditorNodeId,
+            _windowset.ResolveGalleryDragPath,
+            null);
         // Workflow file I/O actor — dialog ingress, save/open, startup load.
         _fileOps = new WorkflowSessionOps(
-            workspace: _workspace,
-            registry: _registry,
-            notifier: _notifier!,
-            loadPath: _loadPath);
+            _workspace,
+            _registry,
+            _notifier!,
+            _loadPath);
 
         // Drop router — owns modifier capture and per-path classification
         // policy. Collaborators injected so it never reaches through the shell.
         _dnd = new AppDndHandlers(
-            fileOps: _fileOps,
-            nodeImages: _nodeImages,
-            notifier: _notifier!,
-            editorPrefs: () => Prefs.Get<EditorPrefs>(),
-            registry: _registry);
+            _fileOps,
+            _nodeImages,
+            _notifier!,
+            () => Prefs.Get<EditorPrefs>(),
+            _registry);
 
         _net = new AppNet(
-            address: Prefs.Get<ServerConfig>().Address,
-            registry: _registry,
-            workspace: _workspace,
-            windowset: _windowset,
-            textures: _textures,
-            nodeImages: _nodeImages,
-            outputHistory: _outputHistory,
-            notifier: _notifier);
+            Prefs.Get<ServerConfig>().Address,
+            _registry,
+            _workspace,
+            _windowset,
+            _textures,
+            _nodeImages,
+            _outputHistory,
+            _notifier);
         _modelCatalog = new ModelCatalog(
-            client: _net.Client,
-            notifier: _notifier);
+            _net.Client,
+            _notifier);
         _nodeImages.BindServer(_net);
         _workspace.BindStartupLoad(_fileOps.AutoLoadStartupFile);
         _executionChrome = new OmfiExecutionChromeProvider(_net.ExecutionView);
 
-        _theme            = new OmfiTheme(prefs: Prefs, getRenderer: () => null);
+        _theme            = new OmfiTheme(Prefs, () => null);
         _themeChrome      = new OmfiThemeChromeProvider(_theme);
         _layoutBlueprints = BuiltinLayoutBlueprints;
 
         CreateWindows();
         ConnectWindows(Windows);
-        ConnectMenus(scan: false, quit: false);
+        ConnectMenus(false, false);
         _menuManager?.AddContributor(this);
         BindMenuTabs(_menuManager);
         ConnectPalette([]);
@@ -156,7 +156,7 @@ public partial class OomfiApp
         ConnectChromeRails([_themeChrome, _executionChrome]);
         ConnectLayout(
             new OomfiLayoutStore(Prefs),
-            factoryPresets: BuiltinLayoutBlueprints.ToDictionary(kv => kv.Key, kv => kv.Value));
+            BuiltinLayoutBlueprints.ToDictionary(kv => kv.Key, kv => kv.Value));
 
         ReloadKeybinds();
 
@@ -208,12 +208,12 @@ public partial class OomfiApp
     /// </summary>
     protected override void OnMainMenu()
     {
-        _menuManager?.GuiMainBar(after: () =>
+        _menuManager?.GuiMainBar(() =>
         {
-            var strip = Rails.CollectChromeRailStrip(_chromeRailProviders, ChromeRailSurface.Menu);
+            ChromeRailStrip strip = Rails.CollectChromeRailStrip(_chromeRailProviders, ChromeRailSurface.Menu);
             if (strip.Left.Count > 0 || strip.Center.Count > 0 || strip.Right.Count > 0)
             {
-                var zones = Menubar.Begin();
+                MenubarZones zones = Menubar.Begin();
                 Menubar.Items(zones, strip);
             }
         });
@@ -246,7 +246,7 @@ public partial class OomfiApp
     {
         if (StatusBar.Begin())
         {
-            var strip = Rails.CollectChromeRailStrip(_chromeRailProviders, ChromeRailSurface.Status);
+            ChromeRailStrip strip = Rails.CollectChromeRailStrip(_chromeRailProviders, ChromeRailSurface.Status);
             if (strip.Center.Count > 0)
                 StatusBar.ItemsCenter(strip.Center);
             if (strip.Right.Count > 0)
@@ -267,10 +267,7 @@ public partial class OomfiApp
     /// into the shared shortcut broker up front or graph/app undo can still
     /// steal Ctrl+Z from an obviously focused textbox.
     /// </summary>
-    public void OnShortcuts()
-    {
-        _delegate?.RefreshPromptShortcutCapture();
-    }
+    public void OnShortcuts() => _delegate?.RefreshPromptShortcutCapture();
 
     protected override void OnCleanup()
     {
@@ -291,15 +288,15 @@ public partial class OomfiApp
     protected override void OnHotReload(Type[]? updatedTypes)
     {
         base.OnHotReload(updatedTypes);
-        var result = new ReloadResult
+        ReloadResult result = new()
         {
             ModulePath = updatedTypes is null
                 ? "*"
-                : string.Join(",", updatedTypes.Select(t => t.FullName ?? t.Name)),
+                : string.Join(",", updatedTypes.Select(t => t.FullName ?? t.Name))
         };
         if (updatedTypes is not null)
         {
-            foreach (var type in updatedTypes)
+            foreach (Type type in updatedTypes)
                 result.ClassesAffected.Add(type.Name);
         }
         OnHotReload(result);
@@ -318,10 +315,7 @@ public partial class OomfiApp
             $"session_changed={sessionChanged}");
     }
 
-    private void ConnectWindows(IReadOnlyList<BaseWindow> windows)
-    {
-        _trace.TraceEvent("app.windows.connected", $"count={windows.Count}");
-    }
+    private void ConnectWindows(IReadOnlyList<BaseWindow> windows) => _trace.TraceEvent("app.windows.connected", $"count={windows.Count}");
 
     private void ConnectMenus(bool scan = true, bool quit = true)
     {
@@ -334,7 +328,7 @@ public partial class OomfiApp
     private void ConnectPalette(IReadOnlyList<IPaletteProvider> providers)
     {
         _quickPalette = new QuickPalette();
-        foreach (var provider in providers)
+        foreach (IPaletteProvider provider in providers)
             _quickPalette.Register(provider);
         _trace.TraceEvent("app.palette.connected", $"providers={providers.Count}");
     }
@@ -348,7 +342,7 @@ public partial class OomfiApp
     private void ConnectChromeRails(IReadOnlyList<ChromeRailProvider> providers)
     {
         _chromeRailProviders.Clear();
-        foreach (var provider in providers)
+        foreach (ChromeRailProvider provider in providers)
             _chromeRailProviders.Add(provider);
         _trace.TraceEvent("app.chrome_rails.connected", $"providers={providers.Count}");
     }

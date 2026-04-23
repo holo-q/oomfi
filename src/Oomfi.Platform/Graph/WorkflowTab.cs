@@ -77,7 +77,7 @@ public static class WorkflowTabTrace
                 ["save_path"]          = null,
                 ["has_workflow"]       = false,
                 ["has_undoable"]       = false,
-                ["has_editor_session"] = false,
+                ["has_editor_session"] = false
             };
         }
         return new Dictionary<string, object?>
@@ -90,7 +90,7 @@ public static class WorkflowTabTrace
             ["save_path"]          = tab.SavePath,
             ["has_workflow"]       = tab.Workflow is not null,
             ["has_undoable"]       = tab.Undoable is not null,
-            ["has_editor_session"] = tab.EditorSession is not null,
+            ["has_editor_session"] = tab.EditorSession is not null
         };
     }
 }

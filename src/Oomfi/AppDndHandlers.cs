@@ -22,7 +22,7 @@ public sealed class AppDndHandlers
 
     private static readonly HashSet<string> _imageSuffixes = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".png", ".jpg", ".jpeg", ".webp", ".bmp",
+        ".png", ".jpg", ".jpeg", ".webp", ".bmp"
     };
 
     private readonly WorkflowSessionOps _fileOps;
@@ -51,8 +51,8 @@ public sealed class AppDndHandlers
     /// <summary>Sample modifier keys each frame for drop classification.</summary>
     public void CaptureModifiers()
     {
-        var io   = ImGui.GetIO();
-        var mods = new HashSet<string>();
+        ImGuiIOPtr      io   = ImGui.GetIO();
+        HashSet<string> mods = new();
         if (io.KeyShift) mods.Add("shift");
         if (io.KeyCtrl) mods.Add("ctrl");
         if (io.KeyAlt) mods.Add("alt");
@@ -114,14 +114,14 @@ public sealed class AppDndHandlers
             {
                 _trace.TraceEvent("workflow.file_drop.classified",
                     $"path={path} kind=workflow_png_forced new_tab={forceNewTab}");
-                _fileOps.OpenFromPng(path, workflow: workflow);
+                _fileOps.OpenFromPng(path, workflow);
                 return;
             }
             if (workflow is not null && !forceMedia)
             {
                 _trace.TraceEvent("workflow.file_drop.classified",
                     $"path={path} kind=workflow_png new_tab={forceNewTab}");
-                _fileOps.OpenFromPng(path, workflow: workflow);
+                _fileOps.OpenFromPng(path, workflow);
                 return;
             }
             _trace.TraceEvent("workflow.file_drop.classified",

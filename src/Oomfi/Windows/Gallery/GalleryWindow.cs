@@ -54,7 +54,7 @@ public sealed class GalleryWindow : BaseWindow<OomfiApp>
     /// NodeImageStore) read the entry's <c>Path</c> to stage an assignment.
     /// </summary>
     public GalleryEntry? ResolveDrag(int dragId) =>
-        _dragMap.TryGetValue(dragId, out var e) ? e : null;
+        _dragMap.TryGetValue(dragId, out GalleryEntry? e) ? e : null;
 
     public override void GUI_Inside()
     {

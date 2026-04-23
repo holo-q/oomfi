@@ -10,11 +10,11 @@ public sealed record ComfyUploadImageResponse(
 {
     public static ComfyUploadImageResponse FromJson(JsonNode? node)
     {
-        var obj = ComfyJson.AsObject(node);
+        JsonObject obj = ComfyJson.AsObject(node);
         return new ComfyUploadImageResponse(
-            Name: ComfyJson.String(obj, "name"),
-            Subfolder: ComfyJson.String(obj, "subfolder"),
-            Type: ComfyJson.String(obj, "type", "input"),
-            Extra: ComfyJson.ExtraOrNull(obj, "name", "subfolder", "type"));
+            ComfyJson.String(obj, "name"),
+            ComfyJson.String(obj, "subfolder"),
+            ComfyJson.String(obj, "type", "input"),
+            ComfyJson.ExtraOrNull(obj, "name", "subfolder", "type"));
     }
 }

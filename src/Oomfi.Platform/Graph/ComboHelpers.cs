@@ -28,17 +28,17 @@ public static class ComboHelpers
         ImmutableArray<DynamicComboOptionDef> options,
         ComfyValue selected)
     {
-        var option = NodeInputDefs.GetDynamicComboOption(options, selected);
+        DynamicComboOptionDef? option = NodeInputDefs.GetDynamicComboOption(options, selected);
         if (option is null) return;
-        foreach (var child in option.Inputs)
+        foreach (NodeInputDef child in option.Inputs)
         {
-            var dflt = NodeInputDefs.GetResolvedInputDefault(child);
+            ComfyValue? dflt = NodeInputDefs.GetResolvedInputDefault(child);
             if (dflt is not null && !inputs.ContainsKey(child.Name))
                 inputs[child.Name] = dflt;
-            var nested = child.DynamicComboOptions;
+            ImmutableArray<DynamicComboOptionDef> nested = child.DynamicComboOptions;
             if (!nested.IsDefaultOrEmpty)
             {
-                var nestedSelected = inputs.TryGetValue(child.Name, out var v)
+                ComfyValue nestedSelected = inputs.TryGetValue(child.Name, out ComfyValue? v)
                     ? v
                     : dflt ?? new ComfyValue.Null();
                 SeedDefaults(inputs, nested, nestedSelected);
@@ -52,26 +52,26 @@ public static class ComboHelpers
         ImmutableArray<DynamicComboOptionDef> options,
         ComfyValue selected)
     {
-        var option = NodeInputDefs.GetDynamicComboOption(options, selected);
+        DynamicComboOptionDef? option = NodeInputDefs.GetDynamicComboOption(options, selected);
         if (option is null) return;
 
-        var activeNames = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var child in option.Inputs)
+        HashSet<string> activeNames = new(StringComparer.Ordinal);
+        foreach (NodeInputDef child in option.Inputs)
         {
             activeNames.Add(child.Name);
-            var nested = child.DynamicComboOptions;
+            ImmutableArray<DynamicComboOptionDef> nested = child.DynamicComboOptions;
             if (!nested.IsDefaultOrEmpty)
             {
-                var nestedSelected = inputs.TryGetValue(child.Name, out var v)
+                ComfyValue nestedSelected = inputs.TryGetValue(child.Name, out ComfyValue? v)
                     ? v
                     : NodeInputDefs.GetResolvedInputDefault(child) ?? new ComfyValue.Null();
                 PruneInactive(inputs, nested, nestedSelected);
             }
         }
 
-        var allNames = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var branch in options)
-        foreach (var child in branch.Inputs)
+        HashSet<string> allNames = new(StringComparer.Ordinal);
+        foreach (DynamicComboOptionDef branch in options)
+        foreach (NodeInputDef child in branch.Inputs)
             allNames.Add(child.Name);
 
         foreach (var name in allNames)
@@ -84,12 +84,12 @@ public static class ComboHelpers
         Dictionary<string, ComfyValue> inputs,
         IReadOnlyList<NodeInputDef> nodeInputs)
     {
-        foreach (var inp in nodeInputs)
+        foreach (NodeInputDef inp in nodeInputs)
         {
-            var dyn = inp.DynamicComboOptions;
+            ImmutableArray<DynamicComboOptionDef> dyn = inp.DynamicComboOptions;
             if (dyn.IsDefaultOrEmpty) continue;
 
-            var selected = inputs.TryGetValue(inp.Name, out var v)
+            ComfyValue selected = inputs.TryGetValue(inp.Name, out ComfyValue? v)
                 ? v
                 : NodeInputDefs.GetResolvedInputDefault(inp) ?? new ComfyValue.Null();
 

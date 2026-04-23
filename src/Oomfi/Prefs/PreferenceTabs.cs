@@ -33,18 +33,18 @@ public static class PreferenceTabs
     public static IReadOnlyList<IPrefTab> Build(OomfiApp host) =>
     [
         new AppearanceTab(
-            theme: host.Prefs.Get<OmfiThemePrefs>(),
-            onThemeChanged: host.Theme.ApplyAndSave,
-            notify: msg => host.Notifier.Push(msg, 2.0)),
-        new EditorTab(editor: host.Prefs.Get<EditorPrefs>()),
-        new ServerTab(server: host.Prefs.Get<ServerConfig>()),
+            host.Prefs.Get<OmfiThemePrefs>(),
+            host.Theme.ApplyAndSave,
+            msg => host.Notifier.Push(msg, 2.0)),
+        new EditorTab(host.Prefs.Get<EditorPrefs>()),
+        new ServerTab(host.Prefs.Get<ServerConfig>()),
         new PerformanceTab(
-            performance: host.Prefs.Get<PerformancePrefs>(),
-            startup: host.Prefs.Get<StartupPrefs>()),
+            host.Prefs.Get<PerformancePrefs>(),
+            host.Prefs.Get<StartupPrefs>()),
         new KeybindsTab(
-            store: host.KeybindStore,
-            keybindManager: host.Keybinds,
-            onReload: host.ReloadKeybinds),
+            host.KeybindStore,
+            host.Keybinds,
+            host.ReloadKeybinds)
     ];
 
     /// <summary>

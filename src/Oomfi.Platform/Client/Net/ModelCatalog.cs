@@ -70,9 +70,9 @@ public sealed class ModelCatalog
 
     private static bool PinAcceptsModel(PinDef pin)
     {
-        var options  = pin.Options;
-        var pinName  = pin.Name.ToLowerInvariant();
-        var typeName = pin.TypeName.ToLowerInvariant();
+        List<string>? options  = pin.Options;
+        var           pinName  = pin.Name.ToLowerInvariant();
+        var           typeName = pin.TypeName.ToLowerInvariant();
         if (options is not null && options.Take(8).Any(HasModelExtension)) return true;
 
         var nameTokens = new[] { "model", "ckpt", "checkpoint", "lora", "vae", "control", "clip", "embedding", "upscale" };
@@ -103,24 +103,24 @@ public sealed class ModelCatalog
         string nodeId,
         Func<PinDef, bool> editable)
     {
-        var node = workflow.GetNodes().FirstOrDefault(n => n.id == nodeId);
-        if (node is null) return new();
-        var tdef = workflow.GetNodeType(node.typeId);
-        if (tdef is null) return new();
-        var label   = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
-        var targets = new List<ModelAssignmentTarget>();
-        foreach (var pin in tdef.Inputs)
+        GraphNode? node = workflow.GetNodes().FirstOrDefault(n => n.id == nodeId);
+        if (node is null) return new List<ModelAssignmentTarget>();
+        NodeTypeDef? tdef = workflow.GetNodeType(node.typeId);
+        if (tdef is null) return new List<ModelAssignmentTarget>();
+        var                         label   = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
+        List<ModelAssignmentTarget> targets = new();
+        foreach (PinDef pin in tdef.Inputs)
         {
             if (!editable(pin)) continue;
             var hint = GetPinFolderHint(pin);
             if (hint is null) continue;
-            var val = (node.@params.TryGetValue(pin.Name, out var pv) ? pv : pin.Default)?.ToString() ?? "";
+            var val = (node.@params.TryGetValue(pin.Name, out NodeValue? pv) ? pv : pin.Default)?.ToString() ?? "";
             targets.Add(new ModelAssignmentTarget(
-                NodeId: node.id,
-                NodeLabel: label,
-                PinName: pin.Name,
-                CurrentValue: val,
-                FolderHint: hint));
+                node.id,
+                label,
+                pin.Name,
+                val,
+                hint));
         }
         return targets;
     }
@@ -128,7 +128,7 @@ public sealed class ModelCatalog
     public void Assign(WorkflowGraph workflow, string nodeId, string pinName, string modelName)
     {
         workflow.SetNodeParam(nodeId, pinName, new ComfyValue.Text(modelName));
-        _notifier?.Push($"Assigned {modelName} -> {pinName}", duration: 2.5);
+        _notifier?.Push($"Assigned {modelName} -> {pinName}", 2.5);
     }
 
     public void RequestCatalog(Action<IReadOnlyDictionary<string, List<string>>> onLoaded)
@@ -141,13 +141,13 @@ public sealed class ModelCatalog
         }
         _trace.TraceEvent("model_catalog.fetch.requested", _client.Address);
 
-        var client = _client;
+        ComfyClient client = _client;
         AsyncThread.Run(async () =>
         {
-            var models = new Dictionary<string, List<string>>();
-            foreach (var section in _sections)
+            Dictionary<string, List<string>> models = new();
+            foreach (ModelCatalogSection section in _sections)
             {
-                var list = section.Name == "embeddings"
+                List<string> list = section.Name == "embeddings"
                     ? await client.GetEmbeddingsAsync()
                     : await client.GetModelsAsync(section.Name);
                 list.Sort(StringComparer.Ordinal);

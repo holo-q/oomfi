@@ -26,7 +26,7 @@ public static class JsonHelpers
             JsonValue value when value.TryGetValue<long>(out var l)   => l,
             JsonValue value when value.TryGetValue<string>(out var s) =>
                 float.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var r) ? r : null,
-            _ => null,
+            var _ => null
         };
     }
 
@@ -55,12 +55,12 @@ public static class JsonHelpers
             case decimal d:
                 return JsonValue.Create(d);
             case IReadOnlyDictionary<string, object?> dict:
-                var obj = new JsonObject();
-                foreach (var (key, child) in dict)
+                JsonObject obj = new();
+                foreach ((var key, var child) in dict)
                     obj[key] = LegacyObjectToJsonNode(child);
                 return obj;
             case IEnumerable<object?> list:
-                var arr = new JsonArray();
+                JsonArray arr = new();
                 foreach (var item in list)
                     arr.Add(LegacyObjectToJsonNode(item));
                 return arr;
@@ -71,8 +71,8 @@ public static class JsonHelpers
 
     public static Dictionary<string, object?> JsonObjectToLegacyDictionary(JsonObject obj)
     {
-        var result = new Dictionary<string, object?>(StringComparer.Ordinal);
-        foreach (var (key, value) in obj)
+        Dictionary<string, object?> result = new(StringComparer.Ordinal);
+        foreach ((var key, JsonNode? value) in obj)
             result[key] = JsonNodeToLegacyObject(value);
         return result;
     }

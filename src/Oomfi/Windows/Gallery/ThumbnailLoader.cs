@@ -42,10 +42,10 @@ public sealed class ThumbnailLoader
     /// </summary>
     public List<ThumbnailResult> Drain(int maxItems = 8)
     {
-        var results = new List<ThumbnailResult>();
+        List<ThumbnailResult> results = new();
         for (var i = 0; i < maxItems; i++)
         {
-            if (!_results.TryDequeue(out var r)) break;
+            if (!_results.TryDequeue(out ThumbnailResult? r)) break;
             results.Add(r);
         }
         return results;
@@ -54,18 +54,18 @@ public sealed class ThumbnailLoader
     /// <summary>Discard all pending work (e.g. on directory change).</summary>
     public void Clear()
     {
-        while (_work.TryTake(out _)) { }
+        while (_work.TryTake(out (int Index, string Path, int MaxSize)? _)) { }
     }
 
     private void DecodeThread()
     {
         // TODO[integration]: image decoding (PIL equivalent) — StbImageSharp or
         // SixLabors.ImageSharp. Extract PNG text chunks for workflow metadata.
-        foreach (var req in _work.GetConsumingEnumerable())
+        foreach ((int Index, string Path, int MaxSize)? req in _work.GetConsumingEnumerable())
         {
             if (req is null) break;
-            var (idx, path, maxSize) = req.Value;
-            _                        = maxSize;
+            (var idx, var path, var maxSize) = req.Value;
+            _                                = maxSize;
             try
             {
                 // TODO[integration]: decode + thumbnail + has-workflow probe.
