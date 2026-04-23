@@ -20,7 +20,7 @@ namespace Oomfi;
 /// </summary>
 public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
 {
-    public const string Id = "runner";
+    public new const string Id = "runner";
     private const string Label = "Nodes Top Toolbar";
     private const float RowHeightPx = 34.0f;
     private const float BarStripPx = 12.0f;

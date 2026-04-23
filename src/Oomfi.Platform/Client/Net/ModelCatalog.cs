@@ -125,7 +125,7 @@ public sealed class ModelCatalog
 
     public void Assign(WorkflowGraph workflow, string nodeId, string pinName, string modelName)
     {
-        workflow.SetNodeParam(nodeId, pinName, modelName);
+        workflow.SetNodeParam(nodeId, pinName, new ComfyValue.Text(modelName));
         _notifier?.Push($"Assigned {modelName} -> {pinName}", duration: 2.5);
     }
 

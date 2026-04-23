@@ -147,7 +147,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         if (pin is null) return;
 
         node.@params.TryGetValue(pin.Name, out var rawPath);
-        rawPath ??= pin.Default;
+        rawPath ??= NodeValue.FromLegacyObject(pin.Default);
         var imagePath = (NodeValue.ToLegacyObject(rawPath)?.ToString() ?? string.Empty).Trim();
 
         ImGui.Spacing();
@@ -373,8 +373,11 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         }
         if (pin.Options is not null)
         {
-            if ((value is null || value is "") && pin.Options.Count > 0)
-                value = pin.Options[0];
+            var isEmpty = value is null
+                || value is NodeValue.Null
+                || (value is NodeValue.Text t && t.Value.Length == 0);
+            if (isEmpty && pin.Options.Count > 0)
+                value = new NodeValue.Text(pin.Options[0]);
             var s = ComfyParamSurfaceHelpers.DisplayString(comfyValue);
             return s.Length == 0 ? null : s;
         }
@@ -466,7 +469,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         widget.Overlays.ReserveControl(
             GetWidgetOverlayKey(node, pin),
             node.id,
-            value,
+            value is null ? NodeValue.NullValue : WorkflowGraph.ToNodeValue(value),
             setParam,
             GuiWidgetOverlayControl,
             node.@params,
@@ -489,7 +492,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         widget.Overlays.ReserveControl(
             GetWidgetOverlayKey(node, pin),
             node.id,
-            value,
+            value is null ? NodeValue.NullValue : WorkflowGraph.ToNodeValue(value),
             setParam,
             GuiWidgetOverlayControl,
             node.@params,
@@ -530,7 +533,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
                     state.SetParam);
                 return;
             }
-            state.CaptureActive = GuiOverlayPinValue(pin, state.Value, wid, state.SetParam);
+            state.CaptureActive = GuiOverlayPinValue(pin, WorkflowGraph.ToComfyValue(state.Value), wid, state.SetParam);
         }
         finally
         {

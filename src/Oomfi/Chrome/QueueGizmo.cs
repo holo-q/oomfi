@@ -21,7 +21,7 @@ namespace Oomfi;
 /// </summary>
 public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
 {
-    public const string Id = "queue";
+    public new const string Id = "queue";
     private const string Label = "Queue";
     private const string Icon = "";
 
@@ -90,7 +90,7 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
         return Math.Max(CardHeightPx, PaddingPx + rows * RowPx + SectionGapPx);
     }
 
-    public GizmoSize? Measure(GizmoContext ctx)
+    public override GizmoSize? Measure(GizmoContext ctx)
     {
         var state = PeekState();
         if (state is null || !state.Visible) return null;
@@ -101,7 +101,7 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
         return new GizmoSize(width, height);
     }
 
-    public bool GuiConfig()
+    public override bool GuiConfig()
     {
         var changed = false;
         ImGui.TextDisabled("Peek density");
@@ -115,10 +115,10 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
         return changed;
     }
 
-    public IReadOnlyDictionary<string, object> GetConfig() =>
-        new Dictionary<string, object> { ["max_pending"] = maxPending };
+    public override Dictionary<string, object> GetConfig() =>
+        new() { ["max_pending"] = maxPending };
 
-    public void SetConfig(IReadOnlyDictionary<string, object> data)
+    public override void SetConfig(IReadOnlyDictionary<string, object> data)
     {
         if (data.TryGetValue("max_pending", out var v) && v is int i)
         {
@@ -126,7 +126,7 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
         }
     }
 
-    public void Draw(GizmoContext ctx)
+    public override void Draw(GizmoContext ctx)
     {
         var liveServer = server;
         var history = outputHistory;

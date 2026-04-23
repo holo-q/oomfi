@@ -148,7 +148,7 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
     /// </summary>
     private void GuiNodeCard(WorkflowGraph workflow, string nodeId, string nodeTypeId,
                              string title, IReadOnlyList<PinDef> inputs,
-                             Dictionary<string, object?> parameters)
+                             IReadOnlyDictionary<string, NodeValue> parameters)
     {
         var labelWidth = 96.0f;
         for (var i = 0; i < inputs.Count; i++)

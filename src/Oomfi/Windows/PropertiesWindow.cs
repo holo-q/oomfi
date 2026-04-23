@@ -113,7 +113,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
     }
 
     /// <summary>Render a single parameter: label + full-width widget.</summary>
-    private void GuiParam(WorkflowGraph workflow, string nodeId, PinDef pin, Dictionary<string, object?> parameters)
+    private void GuiParam(WorkflowGraph workflow, string nodeId, PinDef pin, IReadOnlyDictionary<string, NodeValue> parameters)
     {
         ImGui.PushID(pin.Name);
         try
