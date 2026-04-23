@@ -64,10 +64,10 @@ public sealed class WorkspaceSession
         {
             var workflowData = tab.Workflow is null
                 ? null
-                : JsonHelpers.LegacyObjectToJsonNode(WorkflowIO.SerializeWorkflowData(tab.Workflow)) as JsonObject;
+                : JsonHelpers.LegacyObjectToJsonNode(WorkflowIo.SerializeWorkflowData(tab.Workflow)) as JsonObject;
             sessionTabs.Add(new WorkflowTabSessionPrefs
             {
-                TabId        = tab.Id,
+                TabId        = tab.ID,
                 Name         = tab.Name,
                 BirthName    = tab.BirthName,
                 NameOrigin   = tab.NameOrigin,
@@ -111,7 +111,7 @@ public sealed class WorkspaceSession
             {
                 try
                 {
-                    workflow = WorkflowIO.LoadWorkflowData(workflowData, _registry);
+                    workflow = WorkflowIo.LoadWorkflowData(workflowData, _registry);
                 }
                 catch (Exception ex)
                 {
@@ -125,7 +125,7 @@ public sealed class WorkspaceSession
                 {
                     try
                     {
-                        workflow = WorkflowIO.LoadWorkflow(path, _registry);
+                        workflow = WorkflowIo.LoadWorkflow(path, _registry);
                         source = "save_path";
                     }
                     catch (Exception ex)
@@ -169,7 +169,7 @@ public sealed class WorkspaceSession
                 editorSession: entry.Editor,
                 birthName:     birthName,
                 nameOrigin:    nameOrigin);
-            _trace.TraceEvent("workspace.session.restore.tab", $"source={source} id={restoredTab.Id}");
+            _trace.TraceEvent("workspace.session.restore.tab", $"source={source} id={restoredTab.ID}");
             restored++;
         }
 
@@ -195,7 +195,7 @@ public sealed class WorkspaceSession
         var snapshots = _windowset.SnapshotEditorTabs();
         foreach (var tab in _workspace.Tabs)
         {
-            if (!snapshots.TryGetValue(tab.Id, out var snapshot)) continue;
+            if (!snapshots.TryGetValue(tab.ID, out var snapshot)) continue;
             var prev = tab.EditorSession;
             if (!object.Equals(snapshot, prev))
                 _trace.TraceTransition("workspace.session.editor_state", prev?.ToString() ?? "null", snapshot?.ToString() ?? "null");

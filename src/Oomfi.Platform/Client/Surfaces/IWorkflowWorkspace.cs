@@ -21,7 +21,7 @@ public interface IWorkflowWorkspace
 
 public interface IWorkflowTab
 {
-    string Id { get; }
+    string ID { get; }
     string Label { get; }
     WorkflowGraph? Workflow { get; }
 }

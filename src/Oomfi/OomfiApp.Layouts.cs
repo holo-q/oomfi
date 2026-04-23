@@ -303,13 +303,13 @@ public partial class OomfiApp
             {
                 seededLayouts.Add(name);
                 preset = new LayoutPreset(
-                    Name: name,
-                    IniData: "",
-                    OpenWindows: (name == NodesLayoutName
+                    name: name,
+                    iniData: "",
+                    openWindows: (name == NodesLayoutName
                         ? NodesLayoutWindows
                         : BenchLayoutWindows).ToList(),
-                    WindowConfig: GetLayoutWindowConfig(blueprint.WindowConfig),
-                    IsBuiltin: true);
+                    windowConfig: GetLayoutWindowConfig(blueprint.WindowConfig),
+                    isBuiltin: true);
                 presetsSection.Items.Add(preset);
                 presetsByName[name] = preset;
                 continue;

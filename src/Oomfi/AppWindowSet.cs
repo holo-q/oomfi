@@ -21,18 +21,18 @@ public sealed class AppWindowSet
 {
     private readonly Action<BaseWindow> _openWindow;
 
-    public NodesWindow? Editor;
-    public QueueWindow? Queue;
-    public RunnerWindow? Runner;
-    public DrawerWindow? Drawer;
-    public BenchWindow? Bench;
-    public PreviewWindow? Preview;
-    public HistoryWindow? History;
-    public ConsoleWindow? Console;
-    public PropertiesWindow? Properties;
-    public GalleryWindow? Gallery;
-    public ModelBrowserWindow? ModelBrowser;
-    public PreferencesWindow? Prefs;
+    public NodesWindow? editor;
+    public QueueWindow? queue;
+    public RunnerWindow? runner;
+    public DrawerWindow? drawer;
+    public BenchWindow? bench;
+    public PreviewWindow? preview;
+    public HistoryWindow? history;
+    public ConsoleWindow? console;
+    public PropertiesWindow? properties;
+    public GalleryWindow? gallery;
+    public ModelBrowserWindow? modelBrowser;
+    public PreferencesWindow? prefs;
 
     public AppWindowSet(Action<BaseWindow> openWindow)
     {
@@ -46,9 +46,9 @@ public sealed class AppWindowSet
     /// </summary>
     public BaseWindow? Named(string name) => name switch
     {
-        "bench" => Bench,
-        "preview" => Preview,
-        "history" => History,
+        "bench" => bench,
+        "preview" => preview,
+        "history" => history,
         _ => null,
     };
 
@@ -67,37 +67,37 @@ public sealed class AppWindowSet
         UndoStack? undo,
         EditorSessionState? restoreState)
     {
-        Editor?.ActivateTab(tabId, model, @delegate, undo, restoreState);
+        editor?.ActivateTab(tabId, model, @delegate, undo, restoreState);
     }
 
-    public void CloseEditorTab(string tabId) => Editor?.CloseTab(tabId);
+    public void CloseEditorTab(string tabId) => editor?.CloseTab(tabId);
 
     public IReadOnlyDictionary<string, EditorSessionState> SnapshotEditorTabs()
     {
-        if (Editor is null) return new Dictionary<string, EditorSessionState>();
-        return Editor.CaptureTabStates();
+        if (editor is null) return new Dictionary<string, EditorSessionState>();
+        return editor.CaptureTabStates();
     }
 
     public string? GetSelectedEditorNodeId()
     {
-        var widget = Editor?.ActiveWidget;
+        var widget = editor?.ActiveWidget;
         if (widget is null || widget.SelectedNodes.Count == 0) return null;
         return widget.SelectedNodes[0];
     }
 
     public string? ResolveGalleryDragPath(int dragId)
     {
-        if (Gallery is null) return null;
-        var entry = Gallery.ResolveDrag(dragId);
+        if (gallery is null) return null;
+        var entry = gallery.ResolveDrag(dragId);
         return entry?.Path;
     }
 
     public void SetExecutingNodes(HashSet<string> nodeIds)
     {
-        var widget = Editor?.ActiveWidget;
+        var widget = editor?.ActiveWidget;
         if (widget is not null) widget.ExecutingNodes = new HashSet<string>(nodeIds);
     }
 
-    public void RefreshModelBrowser() => ModelBrowser?.Refresh();
-    public void RefreshModelBrowserIfStale() => ModelBrowser?.RequestRefreshIfStale();
+    public void RefreshModelBrowser() => modelBrowser?.Refresh();
+    public void RefreshModelBrowserIfStale() => modelBrowser?.RequestRefreshIfStale();
 }

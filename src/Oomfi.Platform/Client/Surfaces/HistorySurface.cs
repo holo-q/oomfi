@@ -49,8 +49,8 @@ public static class HistorySurface
         ("noop", "Do nothing"),
     ];
 
-    public const float StripThumbH = 88.0f;
-    public const float TableThumbH = 40.0f;
+    public const float STRIP_THUMB_H = 88.0f;
+    public const float TABLE_THUMB_H = 40.0f;
 
     public static IReadOnlyList<OutputEntry> QueryEntries(HistorySurfaceContext ctx, string scope)
     {
@@ -134,7 +134,7 @@ public static class HistorySurface
         string shiftAction)
     {
         var selected = GetSelectedHistoryEntry(ctx, scope, entries);
-        var selectedId = selected?.Id;
+        var selectedId = selected?.ID;
 
         ImGui.BeginChild($"{surfaceId}_strip", new Vec2(0, 0));
         for (var i = 0; i < entries.Count; i++)
@@ -142,13 +142,13 @@ public static class HistorySurface
             var entry = entries[i];
             if (entry.TextureId == 0 || entry.Height <= 0) continue;
             if (i > 0) ImGui.SameLine();
-            var thumbW = StripThumbH * (entry.Width / Math.Max(1.0f, entry.Height));
-            var isSelected = selectedId == entry.Id;
+            var thumbW = STRIP_THUMB_H * (entry.Width / Math.Max(1.0f, entry.Height));
+            var isSelected = selectedId == entry.ID;
             if (isSelected) ImGui.PushStyleColor(ImGuiCol.Button, new Vec4(1.0f, 1.0f, 1.0f, 0.18f));
             if (ImGui.ImageButton(
-                    $"##{surfaceId}_strip_{entry.Id}",
+                    $"##{surfaceId}_strip_{entry.ID}",
                     new IntPtr(entry.TextureId),
-                    new Vec2(thumbW, StripThumbH)))
+                    new Vec2(thumbW, STRIP_THUMB_H)))
                 DispatchEntryAction(ctx, entry, primaryAction, shiftAction, surfaceId, "primary_click");
             if (isSelected) ImGui.PopStyleColor();
             if (ImGui.IsItemHovered()) ImGui.SetTooltip(FormatEntryTooltip(ctx, entry));
@@ -166,13 +166,13 @@ public static class HistorySurface
         string shiftAction,
         Action<string>? onFallbackAction)
     {
-        const ImGuiTableFlags flags =
+        const ImGuiTableFlags FLAGS =
             ImGuiTableFlags.RowBg
             | ImGuiTableFlags.BordersInnerH
             | ImGuiTableFlags.Resizable
             | ImGuiTableFlags.ScrollY
             | ImGuiTableFlags.SizingFixedFit;
-        if (!ImGui.BeginTable($"{surfaceId}_table", 5, flags, new Vec2(0, 0))) return;
+        if (!ImGui.BeginTable($"{surfaceId}_table", 5, FLAGS, new Vec2(0, 0))) return;
 
         ImGui.TableSetupColumn("Thumb", ImGuiTableColumnFlags.WidthFixed, 56.0f);
         ImGui.TableSetupColumn("Output");
@@ -182,12 +182,12 @@ public static class HistorySurface
         ImGui.TableHeadersRow();
 
         var selected = GetSelectedHistoryEntry(ctx, scope, entries);
-        var selectedId = selected?.Id;
+        var selectedId = selected?.ID;
 
         for (var i = 0; i < entries.Count; i++)
         {
             var entry = entries[i];
-            var entryId = entry.Id;
+            var entryId = entry.ID;
             var workflowId = entry.WorkflowId;
             var promptId = entry.PromptId;
             var workflowLabel = WorkspaceLabel(ctx, workflowId);
@@ -200,11 +200,11 @@ public static class HistorySurface
             ImGui.TableNextColumn();
             if (entry.TextureId != 0 && entry.Height > 0)
             {
-                var thumbW = TableThumbH * (entry.Width / Math.Max(1.0f, entry.Height));
+                var thumbW = TABLE_THUMB_H * (entry.Width / Math.Max(1.0f, entry.Height));
                 if (ImGui.ImageButton(
                         $"##{surfaceId}_thumb_{entryId}",
                         new IntPtr(entry.TextureId),
-                        new Vec2(Math.Min(64.0f, thumbW), TableThumbH)))
+                        new Vec2(Math.Min(64.0f, thumbW), TABLE_THUMB_H)))
                     DispatchEntryAction(ctx, entry, primaryAction, shiftAction, surfaceId, "primary_click");
             }
             else
@@ -263,7 +263,7 @@ public static class HistorySurface
 
     private static void GuiEntryContext(HistorySurfaceContext ctx, string surfaceId, OutputEntry entry)
     {
-        if (!ImGui.BeginPopupContextItem($"##{surfaceId}_ctx_{entry.Id}")) return;
+        if (!ImGui.BeginPopupContextItem($"##{surfaceId}_ctx_{entry.ID}")) return;
         if (ImGui.MenuItem("Select output"))
         {
             TraceEntryAction(surfaceId, "context_menu", "select_output", entry);
@@ -317,7 +317,7 @@ public static class HistorySurface
     {
         var detail =
             $"surface_id={surfaceId} source={source} action={action} "
-            + $"entry_id={entry.Id} workflow_id={entry.WorkflowId} "
+            + $"entry_id={entry.ID} workflow_id={entry.WorkflowId} "
             + $"prompt_id={entry.PromptId} node_id={entry.NodeId}";
         if (shifted is not null) detail += $" shifted={shifted.Value}";
         trace.TraceEvent("history.entry.action", detail);
@@ -330,7 +330,7 @@ public static class HistorySurface
     {
         var selected = ctx.OutputHistory.Selected;
         if (scope != "workflow") return selected;
-        return entries.FirstOrDefault(entry => selected is not null && entry.Id == selected.Id)
+        return entries.FirstOrDefault(entry => selected is not null && entry.ID == selected.ID)
             ?? entries.FirstOrDefault();
     }
 

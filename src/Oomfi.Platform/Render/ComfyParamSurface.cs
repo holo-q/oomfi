@@ -21,8 +21,8 @@ public class ComfyParamSurface
     private const long Int32Min = int.MinValue;
     private const long Int32Max = int.MaxValue;
 
-    private readonly Dictionary<string, string> multilineEditors = new(StringComparer.Ordinal);
-    private readonly HashSet<string> seenEditorKeys = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _multilineEditors = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _seenEditorKeys = new(StringComparer.Ordinal);
 
     public string SurfaceId { get; }
     public Func<string?> WorkflowScopeFn { get; }
@@ -33,16 +33,16 @@ public class ComfyParamSurface
         WorkflowScopeFn = workflowScopeFn;
     }
 
-    public void BeginFrame() => seenEditorKeys.Clear();
+    public void BeginFrame() => _seenEditorKeys.Clear();
 
     public void EndFrame()
     {
         var stale = new List<string>();
-        foreach (var key in multilineEditors.Keys)
-            if (!seenEditorKeys.Contains(key))
+        foreach (var key in _multilineEditors.Keys)
+            if (!_seenEditorKeys.Contains(key))
                 stale.Add(key);
         for (var i = 0; i < stale.Count; i++)
-            multilineEditors.Remove(stale[i]);
+            _multilineEditors.Remove(stale[i]);
     }
 
     public void GuiParamLabel(PinDef pin, bool inline = false)
@@ -128,10 +128,10 @@ public class ComfyParamSurface
     private string SyncMultilineEditor(ParamEditContext ctx, string key, string value)
     {
         var editorKey = MultilineEditorKey(ctx, key);
-        seenEditorKeys.Add(editorKey);
-        if (!multilineEditors.TryGetValue(editorKey, out var text))
+        _seenEditorKeys.Add(editorKey);
+        if (!_multilineEditors.TryGetValue(editorKey, out var text))
         {
-            multilineEditors[editorKey] = value;
+            _multilineEditors[editorKey] = value;
             return value;
         }
         return text;
@@ -181,7 +181,7 @@ public class ComfyParamSurface
                     4096,
                     new Vec2(MathF.Max(1.0f, ImGui.GetContentRegionAvail().X), OwnedMultilineH)))
             {
-                multilineEditors[MultilineEditorKey(ctx, key)] = text;
+                _multilineEditors[MultilineEditorKey(ctx, key)] = text;
                 CommitParam(ctx, key, new ComfyValue.Text(text));
             }
             return;
@@ -300,7 +300,7 @@ public sealed class ParamSurface : ComfyParamSurface
 
 public static class ComfyParamSurfaceHelpers
 {
-    private static readonly HashSet<string> ConnectionOnlyTypes = new(StringComparer.Ordinal)
+    private static readonly HashSet<string> connectionOnlyTypes = new(StringComparer.Ordinal)
     {
         "IMAGE", "LATENT", "MODEL", "CONDITIONING",
         "CLIP", "VAE", "CONTROL_NET", "MASK",
@@ -315,7 +315,7 @@ public static class ComfyParamSurfaceHelpers
         if (pin.Direction != PinDirection.Input) return false;
         if (pin.Options is not null) return true;
         if (pin.TypeName is "FLOAT" or "INT" or "STRING" or "BOOLEAN") return true;
-        if (ConnectionOnlyTypes.Contains(pin.TypeName)) return false;
+        if (connectionOnlyTypes.Contains(pin.TypeName)) return false;
         return true;
     }
 

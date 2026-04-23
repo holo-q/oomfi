@@ -64,10 +64,10 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
     // Mirrors Python class attributes: `title`, `app_id`, `description`,
     // `prefer_backend`. AppId overrides AppKit's virtual so the dev
     // supervisor derives the correct env-var key (OOMFI_DEV_CHILD).
-    public const    string Title = "oomfi";
+    public const    string TITLE = "oomfi";
     public override string AppId => "oomfi";
-    public const    string Description   = "Native ComfyUI frontend";
-    public const    string PreferBackend = "sdl3";
+    public const    string DESCRIPTION   = "Native ComfyUI frontend";
+    public const    string PREFER_BACKEND = "sdl3";
 
     // --- construction inputs -----------------------------------------------
     private readonly string? _serverAddress;
@@ -148,7 +148,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
         // entry assembly directory by default; the Python value is used
         // for the file watcher which is dev-only.
         _srcRoot = AppContext.BaseDirectory;
-        AppTitle = Title;
+        AppTitle = TITLE;
 
         ConfigureTracing();
     }
@@ -241,9 +241,9 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
 
     public string? ActiveWorkflowId => _workspace?.ActiveId;
 
-    public NodeEditorWidget? ActiveEditorWidget => _windowset?.Editor?.ActiveWidget;
+    public NodeEditorWidget? ActiveEditorWidget => _windowset?.editor?.ActiveWidget;
 
-    public float ActiveCanvasZoom => ActiveEditorWidget?.Canvas.Zoom ?? 1.0f;
+    public float ActiveCanvasZoom => ActiveEditorWidget?.Canvas.zoom ?? 1.0f;
 
     public NodeImageStore? NodeImages => _nodeImages;
 
@@ -373,10 +373,10 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
         var d = BuildNodeRenderDelegate();
         _delegate = d;
         _workspace?.BindDelegate(d);
-        if (_windowset?.Editor is { } editor)
+        if (_windowset?.editor is { } editor)
             editor.RebindDelegate(d);
         // Devtools register — skipped in C# port until a DevBridge lands.
-        var tabs = _windowset?.Editor is { } ed && ed.Widgets is { } w ? w.Count : 0;
+        var tabs = _windowset?.editor is { } ed && ed.Widgets is { } w ? w.Count : 0;
         _trace.TraceEvent(
             "workflow.delegate.rebound",
             $"reason={reason} module={modulePath ?? ""} editor_tabs={tabs}");
@@ -413,13 +413,13 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
     /// </summary>
     private NodesWindow? LiveEditorWindow()
     {
-        var editor = _windowset?.Editor;
+        var editor = _windowset?.editor;
         if (editor is not null && Windows.Contains(editor)) return editor;
         foreach (var wnd in Windows)
         {
-            if (wnd is NodesWindow nw && nw.ImID == "Nodes")
+            if (wnd is NodesWindow nw && nw.ImId == "Nodes")
             {
-                if (_windowset is not null) _windowset.Editor = nw;
+                if (_windowset is not null) _windowset.editor = nw;
                 return nw;
             }
         }
@@ -447,7 +447,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
     /// </summary>
     private void RewireEditorWindow(string reason, string? modulePath = null)
     {
-        var prior  = _windowset?.Editor;
+        var prior  = _windowset?.editor;
         var editor = LiveEditorWindow();
         if (editor is null)
         {
@@ -515,7 +515,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
         }
 
         var editor = new NodesWindow(this);
-        _windowset.Editor = editor;
+        _windowset.editor = editor;
         AddWindow(editor);
         RewireEditorWindow("startup");
 
@@ -528,33 +528,33 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
         // takes (string?, string? openWindow = null) and returns bool. Lambda
         // bridges the shape — the return value is only used by direct callers.
         queue.OnRevealPrompt = pid => _workspace.RevealPrompt(pid);
-        _windowset.Queue     = queue;
+        _windowset.queue     = queue;
         AddWindow(queue);
 
         var runner = new RunnerWindow(this);
         runner.BindServer(_net);
-        _windowset.Runner = runner;
+        _windowset.runner = runner;
         AddWindow(runner);
 
-        _windowset.Drawer     = new DrawerWindow(this);
-        _windowset.Bench      = new BenchWindow(this);
-        _windowset.Preview    = new PreviewWindow(this);
-        _windowset.History    = new HistoryWindow(this);
-        _windowset.Console    = new ConsoleWindow(this);
-        _windowset.Properties = new PropertiesWindow(this);
-        AddWindow(_windowset.Drawer);
-        AddWindow(_windowset.Bench);
-        AddWindow(_windowset.Preview);
-        AddWindow(_windowset.History);
-        AddWindow(_windowset.Console);
-        AddWindow(_windowset.Properties);
+        _windowset.drawer     = new DrawerWindow(this);
+        _windowset.bench      = new BenchWindow(this);
+        _windowset.preview    = new PreviewWindow(this);
+        _windowset.history    = new HistoryWindow(this);
+        _windowset.console    = new ConsoleWindow(this);
+        _windowset.properties = new PropertiesWindow(this);
+        AddWindow(_windowset.drawer);
+        AddWindow(_windowset.bench);
+        AddWindow(_windowset.preview);
+        AddWindow(_windowset.history);
+        AddWindow(_windowset.console);
+        AddWindow(_windowset.properties);
 
         var gallery = new GalleryWindow(this);
         // Discard the bool success flag — GalleryWindow.OnLoadWorkflow
         // expects a (Path) -> void callback; error surfacing happens inside
         // OpenFromPng via the notifier.
         gallery.OnLoadWorkflow = p => _fileOps!.OpenFromPng(p);
-        _windowset.Gallery     = gallery;
+        _windowset.gallery     = gallery;
         AddWindow(gallery);
 
         var modelBrowser = new ModelBrowserWindow(
@@ -562,7 +562,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
             catalog: _modelCatalog,
             activeWorkflow: () => _workspace.Workflow,
             selectedNodeId: _windowset.GetSelectedEditorNodeId);
-        _windowset.ModelBrowser = modelBrowser;
+        _windowset.modelBrowser = modelBrowser;
         AddWindow(modelBrowser);
 
         var prefs = new PreferencesWindow(
@@ -573,13 +573,13 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
             defaultDockLocation: Vibekit.Platform.Layout.DockSide.Right,
             windowResizable: false,
             onReset: () => PreferenceTabs.ResetAll(this));
-        _windowset.Prefs = prefs;
+        _windowset.prefs = prefs;
         AddWindow(prefs);
 
         foreach (var wnd in Windows)
         {
-            if (wnd is { IsPopup: true }) continue;
-            wnd.IsOpen = true;
+            if (wnd is { isPopup: true }) continue;
+            wnd.open = true;
         }
         _trace.TraceEvent("app.windows.created", $"count={Windows.Count}");
     }
@@ -599,7 +599,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
     /// </summary>
     private void CopySelectedNodesToClipboard()
     {
-        var editor   = _windowset?.Editor;
+        var editor   = _windowset?.editor;
         var widget   = editor?.ActiveWidget;
         var workflow = Workflow;
         if (widget is null || workflow is null) return;
@@ -854,13 +854,13 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
             foreach (var p in Presets)
             {
                 _presets.Items.Add(new LayoutPreset(
-                    Name: p.Name,
-                    IniData: p.IniData,
-                    OpenWindows: new List<string>(p.OpenWindows),
-                    WindowConfig: p.WindowConfig.ToDictionary(
+                    name: p.Name,
+                    iniData: p.IniData,
+                    openWindows: new List<string>(p.OpenWindows),
+                    windowConfig: p.WindowConfig.ToDictionary(
                         kv => kv.Key,
                         kv => CloneJsonObject(kv.Value)),
-                    IsBuiltin: p.IsBuiltin));
+                    isBuiltin: p.IsBuiltin));
             }
             _prefs.Save(_presets);
             if (ActivePreset.Length > 0 && _active.Value != ActivePreset)

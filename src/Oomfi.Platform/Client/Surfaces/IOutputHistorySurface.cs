@@ -38,7 +38,7 @@ public interface IOutputHistorySurface
 }
 
 public sealed record OutputEntry(
-    string Id,
+    string ID,
     string WorkflowId,
     string? NodeId,
     string? PromptId,

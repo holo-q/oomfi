@@ -12,42 +12,42 @@ public sealed class TextureStore
 {
     private static readonly TraceLogger trace = TraceLogger.Get("oomfi.textures");
 
-    private readonly IOutputHistorySurface                                                  outputHistory;
-    private readonly Func<string?>                                                          activeWorkflowId;
-    private          (string? PromptId, byte[] Data)?                                       pendingPreview;
-    private readonly List<(string? PromptId, string? NodeId, byte[] Data, string Filename)> pendingImages = new();
+    private readonly IOutputHistorySurface                                                  _outputHistory;
+    private readonly Func<string?>                                                          _activeWorkflowId;
+    private          (string? PromptId, byte[] Data)?                                       _pendingPreview;
+    private readonly List<(string? PromptId, string? NodeId, byte[] Data, string Filename)> _pendingImages = new();
 
     public TextureStore(IOutputHistorySurface outputHistory, Func<string?> activeWorkflowId)
     {
-        this.outputHistory    = outputHistory ?? throw new ArgumentNullException(nameof(outputHistory));
-        this.activeWorkflowId = activeWorkflowId ?? throw new ArgumentNullException(nameof(activeWorkflowId));
+        this._outputHistory    = outputHistory ?? throw new ArgumentNullException(nameof(outputHistory));
+        this._activeWorkflowId = activeWorkflowId ?? throw new ArgumentNullException(nameof(activeWorkflowId));
     }
 
     public void ClearState()
     {
-        pendingPreview = null;
-        pendingImages.Clear();
+        _pendingPreview = null;
+        _pendingImages.Clear();
     }
 
     public void StageLivePreview(string? promptId, byte[] data) =>
-        pendingPreview = (promptId, data);
+        _pendingPreview = (promptId, data);
 
     public void StageResultImage(string promptId, string nodeId, string filename, byte[] data) =>
-        pendingImages.Add((promptId, nodeId, data, filename));
+        _pendingImages.Add((promptId, nodeId, data, filename));
 
     public void Drain()
     {
-        var pendingOutputCount = pendingImages.Count;
+        var pendingOutputCount = _pendingImages.Count;
         using (trace.TraceSpan("oomfi.textures"))
         {
             using (trace.TraceSpan("oomfi.textures.preview"))
             {
-                if (pendingPreview.HasValue)
+                if (_pendingPreview.HasValue)
                 {
-                    var (promptId, data)           = pendingPreview.Value;
-                    pendingPreview                 = null;
+                    var (promptId, data)           = _pendingPreview.Value;
+                    _pendingPreview                 = null;
                     var (textureId, width, height) = TextureLoading.ConvertJpegToTexture(data);
-                    var workflowId   = WorkflowForPrompt(promptId) ?? activeWorkflowId();
+                    var workflowId   = WorkflowForPrompt(promptId) ?? _activeWorkflowId();
                     var activeNodeId = ActiveNodeForPrompt(promptId);
                     if (workflowId is not null)
                     {
@@ -69,12 +69,12 @@ public sealed class TextureStore
 
             using (trace.TraceSpan("oomfi.textures.outputs"))
             {
-                while (pendingImages.Count > 0)
+                while (_pendingImages.Count > 0)
                 {
-                    var (promptId, nodeId, data, filename) = pendingImages[0];
-                    pendingImages.RemoveAt(0);
+                    var (promptId, nodeId, data, filename) = _pendingImages[0];
+                    _pendingImages.RemoveAt(0);
                     var (textureId, width, height) = TextureLoading.ConvertJpegToTexture(data);
-                    var workflowId = WorkflowForPrompt(promptId) ?? activeWorkflowId();
+                    var workflowId = WorkflowForPrompt(promptId) ?? _activeWorkflowId();
                     if (workflowId is not null)
                     {
                         AddOutput(
@@ -101,10 +101,10 @@ public sealed class TextureStore
     }
 
     private string? WorkflowForPrompt(string? promptId) =>
-        outputHistory.WorkflowForPrompt(promptId);
+        _outputHistory.WorkflowForPrompt(promptId);
 
     private string? ActiveNodeForPrompt(string? promptId) =>
-        outputHistory.ActiveNodeForPrompt(promptId);
+        _outputHistory.ActiveNodeForPrompt(promptId);
 
     private void SetLivePreview(
         string workflowId,
@@ -115,7 +115,7 @@ public sealed class TextureStore
         int height,
         byte[] data)
     {
-        outputHistory.RecordLivePreview(
+        _outputHistory.RecordLivePreview(
             workflowId,
             textureId,
             width,
@@ -135,7 +135,7 @@ public sealed class TextureStore
         string filename,
         byte[] data)
     {
-        outputHistory.RecordOutput(
+        _outputHistory.RecordOutput(
             workflowId,
             textureId,
             width,

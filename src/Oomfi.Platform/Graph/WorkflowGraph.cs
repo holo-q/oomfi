@@ -62,13 +62,13 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
     public static WorkflowGraph Load(ComfyPromptDocument document, NodeRegistry registry)
     {
         var wf = new WorkflowGraph(registry);
-        var fallbacks = WorkflowIO.SynthesizeApiFallbackTypes(registry, document);
+        var fallbacks = WorkflowIo.SynthesizeApiFallbackTypes(registry, document);
         wf.LoadApiFormat(document, fallbackTypes: fallbacks);
         return wf;
     }
 
     public static WorkflowGraph Load(IReadOnlyDictionary<string, object?> data, NodeRegistry registry) =>
-        WorkflowIO.LoadWorkflowData(data, registry);
+        WorkflowIo.LoadWorkflowData(data, registry);
 
     private string DefaultNodeTitle(string typeId)
     {

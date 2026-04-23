@@ -18,7 +18,7 @@ public static class ComfyWidgets
     // ── Prompt weighting ────────────────────────────────────────────────
 
     private const float PromptWeightStep = 0.1f;
-    private static readonly Regex PromptWeightRe =
+    private static readonly Regex promptWeightRe =
         new(@"^\((.+):([+-]?\d+(?:\.\d+)?)\)$", RegexOptions.Singleline | RegexOptions.Compiled);
 
     /// <summary>Format prompt weights with one decimal like ComfyUI's common syntax.</summary>
@@ -35,7 +35,7 @@ public static class ComfyWidgets
         var end = Math.Max(selectionStart, selectionEnd);
         if (start == end || start < 0 || end > text.Length) return null;
         var selected = text[start..end];
-        var m = PromptWeightRe.Match(selected);
+        var m = promptWeightRe.Match(selected);
         string replacement;
         if (m.Success && m.Length == selected.Length)
         {
@@ -73,7 +73,7 @@ public static class ComfyWidgets
         if (MathF.Abs(delta) <= 1e-9f) return false;
 
         var transformed = TransformPromptSelection(
-            editor.Text,
+            editor.text,
             editor.SelectionStart,
             editor.SelectionEnd,
             delta);

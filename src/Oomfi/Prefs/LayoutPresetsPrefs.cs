@@ -27,17 +27,17 @@ public sealed class LayoutPreset
     public bool IsBuiltin { get; set; }
 
     public LayoutPreset(
-        string Name,
-        string IniData,
-        List<string> OpenWindows,
-        Dictionary<string, JsonObject> WindowConfig,
-        bool IsBuiltin)
+        string name,
+        string iniData,
+        List<string> openWindows,
+        Dictionary<string, JsonObject> windowConfig,
+        bool isBuiltin)
     {
-        this.Name = Name;
-        this.IniData = IniData;
-        this.OpenWindows = OpenWindows;
-        this.WindowConfig = WindowConfig;
-        this.IsBuiltin = IsBuiltin;
+        this.Name = name;
+        this.IniData = iniData;
+        this.OpenWindows = openWindows;
+        this.WindowConfig = windowConfig;
+        this.IsBuiltin = isBuiltin;
     }
 }
 

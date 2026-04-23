@@ -291,11 +291,11 @@ public sealed class AppearanceTab : IPrefTab
 
     private sealed class ThemePrefsAdapter : IThemePrefs
     {
-        private readonly OmfiThemePrefs prefs;
-        private readonly int? modeOverride;
-        private readonly bool? followSystemThemeOverride;
-        private readonly int? selectionModeOverride;
-        private readonly int? contextModeOverride;
+        private readonly OmfiThemePrefs _prefs;
+        private readonly int? _modeOverride;
+        private readonly bool? _followSystemThemeOverride;
+        private readonly int? _selectionModeOverride;
+        private readonly int? _contextModeOverride;
 
         public ThemePrefsAdapter(
             OmfiThemePrefs prefs,
@@ -304,24 +304,24 @@ public sealed class AppearanceTab : IPrefTab
             int? selectionModeOverride = null,
             int? contextModeOverride = null)
         {
-            this.prefs = prefs;
-            this.modeOverride = modeOverride;
-            this.followSystemThemeOverride = followSystemThemeOverride;
-            this.selectionModeOverride = selectionModeOverride;
-            this.contextModeOverride = contextModeOverride;
+            this._prefs = prefs;
+            this._modeOverride = modeOverride;
+            this._followSystemThemeOverride = followSystemThemeOverride;
+            this._selectionModeOverride = selectionModeOverride;
+            this._contextModeOverride = contextModeOverride;
         }
 
-        public Vec4 Accent => ToVec4(prefs.Accent, new Vec4(0.80f, 0.16f, 0.16f, 1.00f));
-        public Vec4 AccentBg => ToVec4(prefs.AccentBg, new Vec4(0.61f, 0.23f, 0.23f, 1.00f));
-        public float Brightness => prefs.Brightness;
-        public ThemeMode Mode => (modeOverride ?? prefs.Mode) == LightMode ? ThemeMode.Light : ThemeMode.Dark;
-        public bool FollowSystemTheme => followSystemThemeOverride ?? prefs.FollowSystemTheme;
-        public int NodeSelectionHighlightMode => selectionModeOverride ?? prefs.NodeSelectionHighlightMode;
+        public Vec4 Accent => ToVec4(_prefs.Accent, new Vec4(0.80f, 0.16f, 0.16f, 1.00f));
+        public Vec4 AccentBg => ToVec4(_prefs.AccentBg, new Vec4(0.61f, 0.23f, 0.23f, 1.00f));
+        public float Brightness => _prefs.Brightness;
+        public ThemeMode Mode => (_modeOverride ?? _prefs.Mode) == LightMode ? ThemeMode.Light : ThemeMode.Dark;
+        public bool FollowSystemTheme => _followSystemThemeOverride ?? _prefs.FollowSystemTheme;
+        public int NodeSelectionHighlightMode => _selectionModeOverride ?? _prefs.NodeSelectionHighlightMode;
         public Vec4 NodeSelectionHighlightColor =>
-            ToVec4(prefs.NodeSelectionHighlightColor, new Vec4(1f, 1f, 1f, 1f));
-        public int NodeContextHighlightMode => contextModeOverride ?? prefs.NodeContextHighlightMode;
+            ToVec4(_prefs.NodeSelectionHighlightColor, new Vec4(1f, 1f, 1f, 1f));
+        public int NodeContextHighlightMode => _contextModeOverride ?? _prefs.NodeContextHighlightMode;
         public Vec4 NodeContextHighlightColor =>
-            ToVec4(prefs.NodeContextHighlightColor, new Vec4(1f, 1f, 1f, 1f));
+            ToVec4(_prefs.NodeContextHighlightColor, new Vec4(1f, 1f, 1f, 1f));
 
         private static Vec4 ToVec4(float[] values, Vec4 fallback)
         {

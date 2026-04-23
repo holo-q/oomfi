@@ -38,7 +38,7 @@ namespace Oomfi.Platform;
 ///
 /// Direct port of Python <c>oomfi.graph.workflow_io</c>.
 /// </summary>
-public static class WorkflowIO
+public static class WorkflowIo
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.workflow_io");
 

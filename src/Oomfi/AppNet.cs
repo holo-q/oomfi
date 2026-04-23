@@ -29,7 +29,7 @@ public sealed class AppNet : IComfyMediaServer
     private          SystemStats?          _systemStats;
 
     public ComfyClient Client { get; }
-    public WSListener Listener { get; }
+    public WsListener Listener { get; }
 
     /// <summary>
     /// Queue control actor — owns run mode, batch count, queue status, and
@@ -56,7 +56,7 @@ public sealed class AppNet : IComfyMediaServer
         _outputHistory = outputHistory;
         _notifier = notifier;
         Client = new ComfyClient(address);
-        Listener = new WSListener();
+        Listener = new WsListener();
 
         // QueueController's workflowProvider delegate expects a
         // (WorkflowGraph, string?) tuple with NAMED tuple fields matching the
@@ -247,9 +247,9 @@ public sealed class AppNet : IComfyMediaServer
 
     private void OnNodeStart(ListenerEventArgs e)
     {
-        var nodeId = e.NodeId ?? "";
+        var nodeId = e.nodeId ?? "";
         _windowset.SetExecutingNodes([nodeId]);
-        _outputHistory.MarkPromptStarted(e.PromptId, nodeId);
+        _outputHistory.MarkPromptStarted(e.promptId, nodeId);
     }
 
     public void ClearExecutionVisuals(string? promptId)
@@ -260,39 +260,39 @@ public sealed class AppNet : IComfyMediaServer
 
     private void OnExecutionComplete(ListenerEventArgs e)
     {
-        var promptId = e.PromptId ?? "";
+        var promptId = e.promptId ?? "";
         ClearExecutionVisuals(promptId);
         _outputHistory.MarkPromptFinished(promptId, status: "success");
     }
 
     private void OnExecutionError(ListenerEventArgs e)
     {
-        var promptId = e.PromptId ?? "";
+        var promptId = e.promptId ?? "";
         ClearExecutionVisuals(promptId);
         _outputHistory.MarkPromptFinished(promptId,
             status: "error",
-            errorMessage: e.Error?.ExceptionMessage);
+            errorMessage: e.error?.ExceptionMessage);
     }
 
     private void OnExecutionInterrupted(ListenerEventArgs e)
     {
-        var promptId = e.PromptId ?? "";
+        var promptId = e.promptId ?? "";
         ClearExecutionVisuals(promptId);
         _outputHistory.MarkPromptFinished(promptId, status: "interrupted");
     }
 
     private void OnPreview(ListenerEventArgs e)
     {
-        if (e.Data is not null)
-            _textures.StageLivePreview(Listener.CurrentPromptId, e.Data);
+        if (e.data is not null)
+            _textures.StageLivePreview(Listener.currentPromptId, e.data);
     }
 
     private void OnNodeComplete(ListenerEventArgs e)
     {
-        var promptId = e.PromptId ?? "";
-        var nodeId = e.NodeId ?? "";
-        if (e.Images is null) return;
-        foreach (var imgRef in e.Images)
+        var promptId = e.promptId ?? "";
+        var nodeId = e.nodeId ?? "";
+        if (e.images is null) return;
+        foreach (var imgRef in e.images)
             _ = Task.Run(() => FetchResultImageAsync(promptId, nodeId, imgRef));
     }
 

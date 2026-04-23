@@ -21,32 +21,29 @@ namespace Oomfi;
 /// </summary>
 public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
 {
-    public new const string Id = "queue";
-    private const string Label = "Queue";
-    private const string Icon = "";
+    private static readonly TraceLogger log = TraceLogger.Get("oomfi.queue.gizmo");
 
-    public override string GizmoId => Id;
-    public override string GizmoLabel => Label;
-    public override string GizmoIcon => Icon;
-    public override GizmoAnchor GizmoAnchor => Vibekit.Canvas.GizmoAnchor.BottomRight;
-    public override bool IsSystem => false;
-    public override bool DefaultVisible => true;
+    public override string      GizmoID        => "queue";
+    public override string      GizmoLabel     => "Queue";
+    public override string      GizmoIcon      => "";
+    public override GizmoAnchor GizmoAnchor    => GizmoAnchor.BottomRight;
+    public override bool        IsSystem       => false;
+    public override bool        DefaultVisible => true;
 
-    private static readonly TraceLogger trace = TraceLogger.Get("oomfi.queue.gizmo");
 
     // Natural footprint used for corner-anchor stacking.
-    private const float CardWidthPx = 260.0f;
-    private const float CardHeightPx = 140.0f;
-    private const int PendingMin = 1;
-    private const int PendingMax = 24;
-    private const float RowPx = 18.0f;
-    private const float SectionGapPx = 8.0f;
-    private const float PaddingPx = 20.0f;
+    private const float CARD_WIDTH_PX  = 260.0f;
+    private const float CARD_HEIGHT_PX = 140.0f;
+    private const int   PENDING_MIN    = 1;
+    private const int   PENDING_MAX    = 24;
+    private const float ROW_PX         = 18.0f;
+    private const float SECTION_GAP_PX = 8.0f;
+    private const float PADDING_PX     = 20.0f;
 
-    private AppNet? server;
-    private WorkflowOutputHistory? outputHistory;
-    private WorkflowLabelFn workflowLabel = _ => "";
-    private int maxPending = 5;
+    private AppNet?                _server;
+    private WorkflowOutputHistory? _outputHistory;
+    private WorkflowLabelFn        _workflowLabel = _ => "";
+    private int                    _maxPending    = 5;
 
     public void Bind(object target)
     {
@@ -59,15 +56,15 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
 
     public void Bind(AppNet server, WorkflowOutputHistory outputHistory, WorkflowLabelFn workflowLabel)
     {
-        this.server = server;
-        this.outputHistory = outputHistory;
-        this.workflowLabel = workflowLabel;
-        trace.TraceEvent("queue.gizmo.bound", $"address={server.Address}");
+        this._server        = server;
+        this._outputHistory = outputHistory;
+        this._workflowLabel = workflowLabel;
+        log.TraceEvent("queue.gizmo.bound", $"address={server.Address}");
     }
 
     private QueuePeekState? PeekState()
     {
-        var liveServer = server;
+        var liveServer = _server;
         if (liveServer is null) return null;
         var view = liveServer.ExecutionView();
         return QueuePeek.BuildState(new ExecViewAdapter(view), liveServer.QueueStatus);
@@ -78,16 +75,16 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
     // the queue gizmo bridges the two with this tiny record.
     private sealed record ExecViewAdapter(ServerExecutionView V) : IQueueLiveView
     {
-        public bool Executing => V.Executing;
-        public int QueueRemaining => V.QueueRemaining;
-        public string? PromptId => V.PromptId;
+        public bool    Executing      => V.Executing;
+        public int     QueueRemaining => V.QueueRemaining;
+        public string? PromptId       => V.PromptId;
     }
 
     private float MeasureHeightPx(QueuePeekState? state)
     {
-        if (state is null) return CardHeightPx;
-        var rows = QueuePeek.CalcRowCount(state, maxPending);
-        return Math.Max(CardHeightPx, PaddingPx + rows * RowPx + SectionGapPx);
+        if (state is null) return CARD_HEIGHT_PX;
+        var rows = QueuePeek.CalcRowCount(state, _maxPending);
+        return Math.Max(CARD_HEIGHT_PX, PADDING_PX + rows * ROW_PX + SECTION_GAP_PX);
     }
 
     public override GizmoSize? Measure(GizmoContext ctx)
@@ -95,7 +92,7 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
         var state = PeekState();
         if (state is null || !state.Visible) return null;
 
-        var width = CardWidthPx / Math.Max(ctx.ScaleX, 1e-6f);
+        var width = CARD_WIDTH_PX / Math.Max(ctx.ScaleX, 1e-6f);
         var height = (FloatingGizmoWindow.GetFloatingPanelWindowChromeHeight() + MeasureHeightPx(state))
                      / Math.Max(ctx.ScaleY, 1e-6f);
         return new GizmoSize(width, height);
@@ -106,31 +103,31 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
         var changed = false;
         ImGui.TextDisabled("Peek density");
         ImGui.SetNextItemWidth(120);
-        var v = maxPending;
-        if (ImGui.DragInt("Max pending", ref v, 0.2f, PendingMin, PendingMax, "%d"))
+        var v = _maxPending;
+        if (ImGui.DragInt("Max pending", ref v, 0.2f, PENDING_MIN, PENDING_MAX, "%d"))
         {
-            maxPending = Math.Clamp(v, PendingMin, PendingMax);
-            changed = true;
+            _maxPending = Math.Clamp(v, PENDING_MIN, PENDING_MAX);
+            changed     = true;
         }
         return changed;
     }
 
     public override Dictionary<string, object> GetConfig() =>
-        new() { ["max_pending"] = maxPending };
+        new() { ["max_pending"] = _maxPending };
 
     public override void SetConfig(IReadOnlyDictionary<string, object> data)
     {
         if (data.TryGetValue("max_pending", out var v) && v is int i)
         {
-            maxPending = Math.Clamp(i, PendingMin, PendingMax);
+            _maxPending = Math.Clamp(i, PENDING_MIN, PENDING_MAX);
         }
     }
 
     public override void Draw(GizmoContext ctx)
     {
-        var liveServer = server;
-        var history = outputHistory;
-        var state = PeekState();
+        var liveServer = _server;
+        var history    = _outputHistory;
+        var state      = PeekState();
         if (liveServer is null || history is null || state is null || !state.Visible) return;
 
         var widthPx = Math.Max(120.0f, (ctx.Right - ctx.Left) * ctx.ScaleX);
@@ -151,9 +148,9 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
 
         QueuePeek.GuiQueuePeek(
             state,
-            workflowLabel,
+            _workflowLabel,
             promptId => RunLabelFor(history, promptId),
-            maxPending: maxPending);
+            maxPending: _maxPending);
     }
 
     private static IRunLabel? RunLabelFor(WorkflowOutputHistory history, string? promptId)
@@ -164,15 +161,15 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
 
     private sealed class PromptRunLabel : IRunLabel
     {
-        private readonly PromptRun run;
+        private readonly PromptRun _run;
 
         public PromptRunLabel(PromptRun run)
         {
-            this.run = run;
+            this._run = run;
         }
 
-        public string WorkflowLabel => run.WorkflowLabel;
-        public string? WorkflowId => run.WorkflowId;
-        public string Status => run.Status;
+        public string  WorkflowLabel => _run.WorkflowLabel;
+        public string? WorkflowId    => _run.WorkflowId;
+        public string  Status        => _run.Status;
     }
 }

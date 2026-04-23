@@ -161,7 +161,7 @@ public partial class OomfiApp
         ReloadKeybinds();
 
         _net.Bind();
-        if (_windowset.Console is not null) _net.BindConsole(_windowset.Console);
+        if (_windowset.console is not null) _net.BindConsole(_windowset.console);
 
         if (_lifeSeconds is { } life)
         {

@@ -13,7 +13,7 @@ namespace Oomfi.Platform;
 /// collaborators keep the same shape as Python:
 /// <list type="bullet">
 ///   <item><see cref="ComfyClient"/> client -- HTTP queue operations.</item>
-///   <item><see cref="WSListener"/> listener -- live execution state reads.</item>
+///   <item><see cref="WsListener"/> listener -- live execution state reads.</item>
 ///   <item><see cref="INotifier"/>? notifier -- push notifications.</item>
 ///   <item>workflowProvider -- callable returning (workflow, activeId) when a
 ///         prompt needs to be queued, avoiding a direct workspace reach-through.</item>
@@ -34,7 +34,7 @@ public sealed class QueueController
     public const int BatchCountLimit = 1024;
 
     private readonly ComfyClient                                    _client;
-    private readonly WSListener                                     _listener;
+    private readonly WsListener                                     _listener;
     private readonly INotifier?                                     _notifier;
     private readonly Func<(WorkflowGraph Graph, string? ActiveId)?> _workflowProvider;
     private readonly IWorkflowOutputHistory                         _outputHistory;
@@ -47,7 +47,7 @@ public sealed class QueueController
 
     public QueueController(
         ComfyClient client,
-        WSListener listener,
+        WsListener listener,
         INotifier? notifier,
         Func<(WorkflowGraph Graph, string? ActiveId)?> workflowProvider,
         IWorkflowOutputHistory outputHistory,
@@ -106,19 +106,19 @@ public sealed class QueueController
     {
         var l = _listener;
         return new ServerExecutionView(
-            Connected: l.ServerConnected,
-            Reconnecting: l.ServerReconnecting,
-            Executing: l.IsExecuting,
-            QueueRemaining: l.QueueRemaining,
+            Connected: l.serverConnected,
+            Reconnecting: l.serverReconnecting,
+            Executing: l.isExecuting,
+            QueueRemaining: l.queueRemaining,
             ActiveCount: GetActiveCount(),
-            PromptId: l.CurrentPromptId,
-            NodeId: l.CurrentNode,
-            Progress: l.Progress,
-            ProgressValue: l.ProgressValue,
-            ProgressMax: l.ProgressMax,
-            CachedCount: l.CachedNodes.Count,
-            ExecutedCount: l.ExecutedNodes.Count,
-            Error: l.LastError,
+            PromptId: l.currentPromptId,
+            NodeId: l.currentNode,
+            Progress: l.progress,
+            ProgressValue: l.progressValue,
+            ProgressMax: l.progressMax,
+            CachedCount: l.cachedNodes.Count,
+            ExecutedCount: l.executedNodes.Count,
+            Error: l.lastError,
             RunMode: _runMode,
             BatchCount: _batchCount);
     }
@@ -245,7 +245,7 @@ public sealed class QueueController
     public void Interrupt()
     {
         _trace.TraceEvent("queue.interrupt.requested",
-            $"executing={_listener.IsExecuting} remaining={_listener.QueueRemaining}");
+            $"executing={_listener.isExecuting} remaining={_listener.queueRemaining}");
         var client = _client;
         var notifier = _notifier;
         var onRefresh = _onRefresh;
@@ -260,7 +260,7 @@ public sealed class QueueController
 
     public void ClearQueue()
     {
-        _trace.TraceEvent("queue.clear.requested", $"remaining={_listener.QueueRemaining}");
+        _trace.TraceEvent("queue.clear.requested", $"remaining={_listener.queueRemaining}");
         var client = _client;
         var notifier = _notifier;
         var onRefresh = _onRefresh;

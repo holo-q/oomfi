@@ -19,7 +19,7 @@ namespace Oomfi.Platform;
 public static class TextureLoading
 {
     private static readonly TraceLogger trace = TraceLogger.Get("oomfi.texture_loading");
-    private static TexturePool? texturePool;
+    private static TexturePool? _texturePool;
 
     /// <summary>
     /// Static thresholds (milliseconds) used by the Python tracing planes
@@ -37,7 +37,7 @@ public static class TextureLoading
     /// </summary>
     public static void ConfigureTexturePool(TexturePool pool)
     {
-        texturePool = pool;
+        _texturePool = pool;
     }
 
     /// <summary>
@@ -58,7 +58,7 @@ public static class TextureLoading
     public static (int TextureId, int Width, int Height) ConvertJpegToTexture(
         ReadOnlySpan<byte> jpegBytes)
     {
-        if (texturePool is null)
+        if (_texturePool is null)
         {
             throw new InvalidOperationException(
                 "TODO[integration]: call TextureLoading.ConfigureTexturePool(new TexturePool(gl)) "
@@ -81,8 +81,8 @@ public static class TextureLoading
             uint tex;
             using (trace.TraceSpan("textures.upload"))
             {
-                tex = texturePool.Rent();
-                texturePool.UpdateTexture(tex, image.Width, image.Height, bytes);
+                tex = _texturePool.Rent();
+                _texturePool.UpdateTexture(tex, image.Width, image.Height, bytes);
             }
 
             return (checked((int)tex), image.Width, image.Height);
@@ -96,7 +96,7 @@ public static class TextureLoading
     /// <summary>Return texture to pool.</summary>
     public static void ReleaseTexture(int texId)
     {
-        if (texturePool is null)
+        if (_texturePool is null)
         {
             throw new InvalidOperationException(
                 "TODO[integration]: call TextureLoading.ConfigureTexturePool(new TexturePool(gl)) "
@@ -104,7 +104,7 @@ public static class TextureLoading
                 + "/home/nuck/holoq/repositories/oomfi/src/oomfi/utils/texture_loading.py:52.");
         }
 
-        texturePool.Release(checked((uint)texId));
+        _texturePool.Release(checked((uint)texId));
     }
 
 }

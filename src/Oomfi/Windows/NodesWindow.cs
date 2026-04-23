@@ -50,7 +50,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.nodes.editor");
     private static readonly TraceLogger _windowTrace = TraceLogger.Get("oomfi.nodes.editor.window");
 
-    private static readonly IReadOnlyDictionary<string, float> WindowEditorTraceThresholds =
+    private static readonly IReadOnlyDictionary<string, float> windowEditorTraceThresholds =
         new Dictionary<string, float>
         {
             ["nodes.editor"]         = 20.0f,
@@ -62,7 +62,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
 
     // Palette sidebar width -- wide enough for long ComfyUI node names
     // like 'KSamplerAdvanced' without truncation.
-    private const float PaletteWidth = 230.0f;
+    private const float PALETTE_WIDTH = 230.0f;
 
     // --- Editor widget + per-tab state --------------------------------------
     // Python `_widget` lives here. Single reusable widget across tabs; on tab
@@ -95,8 +95,8 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     // the gizmo actor store lives here until the canvas-host bridge lands.
     private readonly Dictionary<string, ICanvasGizmoActor> _canvasGizmos = new()
     {
-        [RunnerGizmo.Id] = new RunnerGizmo(),
-        [QueueGizmo.Id] = new QueueGizmo(),
+        [RunnerGizmo.ID] = new RunnerGizmo(),
+        [QueueGizmo.ID] = new QueueGizmo(),
     };
 
     // --- Node rename dialog binding -----------------------------------------
@@ -413,7 +413,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
 
     public override void GUI_Inside()
     {
-        _windowSpans = new TraceSpanFactory(_windowTrace, WindowEditorTraceThresholds);
+        _windowSpans = new TraceSpanFactory(_windowTrace, windowEditorTraceThresholds);
         var routing = GetCanvasChromeRouting();
         using (WindowSpan(
             "nodes.editor.window",
@@ -444,7 +444,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
             if (_showPalette && widget is not null)
             {
                 var avail = ImGui.GetContentRegionAvail();
-                var paletteWidth = MathF.Min(PaletteWidth, avail.X * 0.4f);
+                var paletteWidth = MathF.Min(PALETTE_WIDTH, avail.X * 0.4f);
                 using (WindowSpan("nodes.editor.palette", "nodes.editor.palette", ("width", paletteWidth)))
                 {
                     ImGui.BeginChild("palette", new Vec2(paletteWidth, avail.Y), ImGuiChildFlags.Borders);
@@ -705,8 +705,8 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     private void OnNodeInfo(string nodeId)
     {
         _trace.TraceEvent("nodes.info.open", $"node_id={nodeId}");
-        if (App.WindowSet.Properties is not null)
-            App.OpenWindow(App.WindowSet.Properties);
+        if (App.WindowSet.properties is not null)
+            App.OpenWindow(App.WindowSet.properties);
     }
 
     private void CancelNodeRename(Vibekit.Platform.Windows.BaseWindow _)
@@ -771,7 +771,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
 
         var routing = GetCanvasChromeRouting();
         if (routing.TopToolbarMode == TopToolbarMode.Floating &&
-            _canvasGizmos.TryGetValue(RunnerGizmo.Id, out var runnerObj) &&
+            _canvasGizmos.TryGetValue(RunnerGizmo.ID, out var runnerObj) &&
             runnerObj is RunnerGizmo runner)
         {
             var size = runner.Measure(ctx);
@@ -784,7 +784,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         }
 
         if (routing.QueuePlacement == QueuePlacement.Card &&
-            _canvasGizmos.TryGetValue(QueueGizmo.Id, out var queueObj) &&
+            _canvasGizmos.TryGetValue(QueueGizmo.ID, out var queueObj) &&
             queueObj is QueueGizmo queue)
         {
             var size = queue.Measure(ctx);

@@ -30,13 +30,13 @@ public sealed class OmfiKeybindStore : IKeybindStore
             [KeybindContext.AppKit] = "Framework",
             [KeybindContext.Node] = "Node Selection",
         };
-    private static IReadOnlyDictionary<KeybindContext, IReadOnlyDictionary<string, ActionSpec>>? actionSpecs;
+    private static IReadOnlyDictionary<KeybindContext, IReadOnlyDictionary<string, ActionSpec>>? _actionSpecs;
 
-    private readonly PrefsRegistry prefs;
+    private readonly PrefsRegistry _prefs;
 
     public OmfiKeybindStore(PrefsRegistry prefs)
     {
-        this.prefs = prefs;
+        this._prefs = prefs;
     }
 
     public ChordDisplayStyle DisplayStyle
@@ -169,20 +169,20 @@ public sealed class OmfiKeybindStore : IKeybindStore
         return binding is null ? string.Empty : KeybindFormatting.FormatKeybindBinding(binding.Value, style ?? store.DisplayStyle);
     }
 
-    private KeybindPrefs KeyPrefs() => prefs.Get<KeybindPrefs>();
+    private KeybindPrefs KeyPrefs() => _prefs.Get<KeybindPrefs>();
 
-    private void Persist(KeybindPrefs keyPrefs) => prefs.Save(keyPrefs);
+    private void Persist(KeybindPrefs keyPrefs) => _prefs.Save(keyPrefs);
 
     private static IReadOnlyDictionary<KeybindContext, IReadOnlyDictionary<string, ActionSpec>> ActionSpecs()
     {
-        if (actionSpecs is not null) return actionSpecs;
-        actionSpecs = new Dictionary<KeybindContext, IReadOnlyDictionary<string, ActionSpec>>
+        if (_actionSpecs is not null) return _actionSpecs;
+        _actionSpecs = new Dictionary<KeybindContext, IReadOnlyDictionary<string, ActionSpec>>
         {
             [KeybindContext.Main] = ScanMenuActionSpecs(typeof(OomfiApp), SerializeContext(KeybindContext.Main)),
             [KeybindContext.AppKit] = AppKitActionSpecs(),
             [KeybindContext.Node] = NodeActionSpecs(),
         };
-        return actionSpecs;
+        return _actionSpecs;
     }
 
     private static IReadOnlyDictionary<string, ActionSpec> ScanMenuActionSpecs(Type targetType, string context)
@@ -408,27 +408,27 @@ public static class KeybindFormatting
 
 internal sealed class OmfiKeys
 {
-    public string new_workflow = "";
-    public string open_file = "c-o";
-    public string save_file = "c-s";
-    public string save_as = "c-s-s";
-    public string connect_server = "c-s-c";
-    public string queue_prompt = "c-cr";
-    public string open_preferences = "c-a-s";
-    public string copy_node_info = "c-c";
+    public string newWorkflow = "";
+    public string openFile = "c-o";
+    public string saveFile = "c-s";
+    public string saveAs = "c-s-s";
+    public string connectServer = "c-s-c";
+    public string queuePrompt = "c-cr";
+    public string openPreferences = "c-a-s";
+    public string copyNodeInfo = "c-c";
     public string undo = "c-z";
     public string redo = "c-s-z";
 }
 
 internal sealed class NodeKeys
 {
-    public string rename_node = "";
-    public string copy_nodes = "";
-    public string duplicate_nodes = "";
-    public string toggle_node_pin = "";
-    public string toggle_node_collapse = "";
-    public string resize_nodes_to_fit = "";
-    public string clone_nodes = "";
-    public string open_node_info = "";
-    public string remove_nodes = "";
+    public string renameNode = "";
+    public string copyNodes = "";
+    public string duplicateNodes = "";
+    public string toggleNodePin = "";
+    public string toggleNodeCollapse = "";
+    public string resizeNodesToFit = "";
+    public string cloneNodes = "";
+    public string openNodeInfo = "";
+    public string removeNodes = "";
 }

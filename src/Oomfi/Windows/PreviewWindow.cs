@@ -41,9 +41,9 @@ public sealed class PreviewWindow : BaseWindow<OomfiApp>
     public override void GUI_Inside()
     {
         var avail = ImGui.GetContentRegionAvail();
-        const float galleryH = 80.0f;
+        const float GALLERY_H = 80.0f;
 
-        var imgH = MathF.Max(avail.Y - galleryH - 4, 100.0f);
+        var imgH = MathF.Max(avail.Y - GALLERY_H - 4, 100.0f);
         ImGui.BeginChild("preview_main", new Vec2(0, imgH));
         GuiMainImage();
         ImGui.EndChild();
@@ -70,11 +70,11 @@ public sealed class PreviewWindow : BaseWindow<OomfiApp>
     {
         var avail = ImGui.GetContentRegionAvail();
         var cur = ImGui.GetCursorPos();
-        const string text = "No image";
-        var tsz = ImGui.CalcTextSize(text);
+        const string TEXT = "No image";
+        var tsz = ImGui.CalcTextSize(TEXT);
         ImGui.SetCursorPos(new Vec2(cur.X + (avail.X - tsz.X) * 0.5f,
                                     cur.Y + (avail.Y - tsz.Y) * 0.5f));
-        ImGui.TextDisabled(text);
+        ImGui.TextDisabled(TEXT);
     }
 
     /// <summary>

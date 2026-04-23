@@ -141,8 +141,8 @@ public static class ComfyDynamicComboRender
         NodeEditorWidget? widget)
     {
         if (widget is null || layout.ChildCount <= 0) return;
-        var (_pinColW, labelW, inlineGap, _rowGap) = GetDynamicComboLaneMetrics(node.id, widget);
-        var (_optionKey, childInputs) = ResolvedDynamicComboBranch(pin, value);
+        var (pinColW, labelW, inlineGap, rowGap) = GetDynamicComboLaneMetrics(node.id, widget);
+        var (optionKey, childInputs) = ResolvedDynamicComboBranch(pin, value);
         if (childInputs.Count == 0) return;
 
         var labelX = controlMin.X - labelW - inlineGap;

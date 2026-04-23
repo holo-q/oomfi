@@ -19,11 +19,11 @@ public sealed class ConsoleWindow : BaseWindow<OomfiApp>
 {
     private const int MaxEntries = 500;
 
-    private static readonly Vec4 ColInfo    = new(0.7f, 0.7f, 0.7f, 1.0f);
-    private static readonly Vec4 ColSuccess = new(0.3f, 0.9f, 0.3f, 1.0f);
-    private static readonly Vec4 ColWarn    = new(0.9f, 0.9f, 0.3f, 1.0f);
-    private static readonly Vec4 ColError   = new(1.0f, 0.3f, 0.3f, 1.0f);
-    private static readonly Vec4 ColDim     = new(0.5f, 0.5f, 0.5f, 1.0f);
+    private static readonly Vec4 colInfo    = new(0.7f, 0.7f, 0.7f, 1.0f);
+    private static readonly Vec4 colSuccess = new(0.3f, 0.9f, 0.3f, 1.0f);
+    private static readonly Vec4 colWarn    = new(0.9f, 0.9f, 0.3f, 1.0f);
+    private static readonly Vec4 colError   = new(1.0f, 0.3f, 0.3f, 1.0f);
+    private static readonly Vec4 colDim     = new(0.5f, 0.5f, 0.5f, 1.0f);
 
     public sealed record LogEntry(double Timestamp, string Text, Vec4 Color);
 
@@ -41,40 +41,40 @@ public sealed class ConsoleWindow : BaseWindow<OomfiApp>
     /// <summary>Add a log entry. Evicts oldest when exceeding MaxEntries.</summary>
     public void Log(string text, Vec4? color = null)
     {
-        _entries.Add(new LogEntry(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0, text, color ?? ColInfo));
+        _entries.Add(new LogEntry(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0, text, color ?? colInfo));
         if (_entries.Count > MaxEntries) _entries.RemoveAt(0);
     }
 
     // ── Event handlers (wired in OomfiApp.Launch) ────────────────────────
 
-    public void OnExecutionStart(string promptId) => Log($"Execution started: {promptId}", ColSuccess);
-    public void OnNodeStart(string promptId, string nodeId) => Log($"  Node executing: {nodeId}", ColWarn);
+    public void OnExecutionStart(string promptId) => Log($"Execution started: {promptId}", colSuccess);
+    public void OnNodeStart(string promptId, string nodeId) => Log($"  Node executing: {nodeId}", colWarn);
 
     public void OnNodeComplete(string promptId, string nodeId, IReadOnlyList<object> images)
     {
         // TODO[integration]: ImageRef type from Oomfi.Client (W12)
         var n = images.Count;
         var suffix = n != 0 ? $" ({n} image{(n != 1 ? "s" : "")})" : "";
-        Log($"  Node complete: {nodeId}{suffix}", ColSuccess);
+        Log($"  Node complete: {nodeId}{suffix}", colSuccess);
     }
 
     public void OnNodeCached(string promptId, IReadOnlyList<string> nodes) =>
-        Log($"  Cached: {nodes.Count} nodes", ColDim);
+        Log($"  Cached: {nodes.Count} nodes", colDim);
 
     public void OnNodeProgress(string promptId, string nodeId, int value, int max, float fraction)
     {
-        if (max > 0) Log($"  Progress: {nodeId} {value}/{max}", ColDim);
+        if (max > 0) Log($"  Progress: {nodeId} {value}/{max}", colDim);
     }
 
-    public void OnExecutionComplete(string promptId) => Log($"Execution complete: {promptId}", ColSuccess);
+    public void OnExecutionComplete(string promptId) => Log($"Execution complete: {promptId}", colSuccess);
 
     public void OnExecutionError(string promptId, object error)
     {
         // TODO[integration]: ExecutionError type from Oomfi.Client (W12)
-        Log($"Execution ERROR: {promptId}", ColError);
+        Log($"Execution ERROR: {promptId}", colError);
     }
 
-    public void OnExecutionInterrupted(string promptId) => Log($"Execution interrupted: {promptId}", ColWarn);
+    public void OnExecutionInterrupted(string promptId) => Log($"Execution interrupted: {promptId}", colWarn);
 
     // ── GUI ──────────────────────────────────────────────────────────────
 

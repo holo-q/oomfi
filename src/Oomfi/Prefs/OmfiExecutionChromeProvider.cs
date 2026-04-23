@@ -22,11 +22,11 @@ namespace Oomfi;
 /// </summary>
 public sealed class OmfiExecutionChromeProvider : ChromeRailProvider
 {
-    public const string Id = "oomfi-execution-status";
-    public const int RailPriority = 5;
+    public const string ID = "oomfi-execution-status";
+    public const int RAIL_PRIORITY = 5;
 
-    public override string ProviderId => Id;
-    public override int Priority => RailPriority;
+    public override string ProviderId => ID;
+    public override int Priority => RAIL_PRIORITY;
 
     private readonly Func<ServerExecutionView> _getView;
 

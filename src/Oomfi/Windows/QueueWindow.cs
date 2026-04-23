@@ -5,8 +5,8 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.queue");
 
-    private static readonly Vec4 ColExecuting = new(0.2f, 0.8f, 0.2f, 1.0f);
-    private static readonly Vec4 ColError = new(1.0f, 0.3f, 0.3f, 1.0f);
+    private static readonly Vec4 colExecuting = new(0.2f, 0.8f, 0.2f, 1.0f);
+    private static readonly Vec4 colError = new(1.0f, 0.3f, 0.3f, 1.0f);
 
     private AppNet? _server;
     private readonly WorkflowOutputHistory _outputHistory;
@@ -75,7 +75,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         }
         else if (view.Executing)
         {
-            ImGui.TextColored(ColExecuting, "Executing");
+            ImGui.TextColored(colExecuting, "Executing");
         }
         else
         {
@@ -108,7 +108,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         var err = view.Error;
         if (err is null) return;
         ImGui.Separator();
-        ImGui.TextColored(ColError, "Last Error:");
+        ImGui.TextColored(colError, "Last Error:");
         ImGui.TextWrapped($"{err.NodeType} ({err.NodeId}): {err.ExceptionMessage}");
     }
 

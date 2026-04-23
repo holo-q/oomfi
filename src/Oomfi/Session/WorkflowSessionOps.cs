@@ -153,10 +153,10 @@ public sealed class WorkflowSessionOps
     {
         try
         {
-            var wf = WorkflowIO.LoadWorkflow(path, _registry);
+            var wf = WorkflowIo.LoadWorkflow(path, _registry);
             var stem = Path.GetFileNameWithoutExtension(path);
             var tab = _workspace.Create(stem, wf, savePath: path);
-            _trace.TraceEvent("workflow.open.loaded", $"path={path} id={tab.Id}");
+            _trace.TraceEvent("workflow.open.loaded", $"path={path} id={tab.ID}");
             _notifier.Push($"Opened: {path}", 3.0);
             return true;
         }
@@ -174,7 +174,7 @@ public sealed class WorkflowSessionOps
         using var span = _trace.TraceSpan("workflow.open_png");
         try
         {
-            var wf = workflow ?? WorkflowIO.LoadWorkflowFromPng(path, _registry);
+            var wf = workflow ?? WorkflowIo.LoadWorkflowFromPng(path, _registry);
             if (wf is null)
             {
                 _trace.TraceEvent("workflow.open_png.missing", path);
@@ -183,7 +183,7 @@ public sealed class WorkflowSessionOps
             }
             var stem = Path.GetFileNameWithoutExtension(path);
             var tab = _workspace.Create(stem, wf);
-            _trace.TraceEvent("workflow.open_png.loaded", $"path={path} id={tab.Id}");
+            _trace.TraceEvent("workflow.open_png.loaded", $"path={path} id={tab.ID}");
             _notifier.Push($"Loaded workflow from {Path.GetFileName(path)}", 3.0);
             return true;
         }
@@ -260,7 +260,7 @@ public sealed class WorkflowSessionOps
         if (workflow is null) return;
         try
         {
-            WorkflowIO.SaveWorkflow(workflow, path);
+            WorkflowIo.SaveWorkflow(workflow, path);
             _workspace.LastSavePath = path;
             _trace.TraceEvent("workflow.save.completed", path);
             _notifier.Push($"Saved: {path}", 3.0);

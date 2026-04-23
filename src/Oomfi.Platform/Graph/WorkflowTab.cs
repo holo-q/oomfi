@@ -20,7 +20,7 @@ public sealed class WorkflowTab : IWorkflowTab
     /// Unique tab identifier (uuid4 hex[:8]). Also used as the
     /// NodeEditorWidget <c>editor_id</c> for isolated canvas state.
     /// </summary>
-    public string Id { get; set; } = ShortId();
+    public string ID { get; set; } = ShortId();
 
     /// <summary>Display name shown in the tab strip ("Workflow 1", filename, etc.)</summary>
     public string Name { get; set; } = string.Empty;
@@ -82,8 +82,8 @@ public static class WorkflowTabTrace
         }
         return new Dictionary<string, object?>
         {
-            ["tab_id"]              = tab.Id,
-            ["workflow_id"]         = tab.Id,
+            ["tab_id"]              = tab.ID,
+            ["workflow_id"]         = tab.ID,
             ["tab_name"]            = tab.Name,
             ["birth_name"]          = string.IsNullOrEmpty(tab.BirthName) ? null : tab.BirthName,
             ["name_origin"]         = tab.NameOrigin.ToSerial(),

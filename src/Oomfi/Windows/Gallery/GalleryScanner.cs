@@ -15,7 +15,7 @@ public sealed class GalleryScanner
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.gallery.scanner");
 
     /// <summary>Extensions considered as gallery images (case-insensitive).</summary>
-    private static readonly HashSet<string> ImageExts = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> imageExts = new(StringComparer.OrdinalIgnoreCase)
     {
         ".png", ".jpg", ".jpeg", ".webp",
     };
@@ -53,7 +53,7 @@ public sealed class GalleryScanner
             foreach (var p in Directory.EnumerateFiles(directory))
             {
                 var ext = Path.GetExtension(p);
-                if (!ImageExts.Contains(ext)) continue;
+                if (!imageExts.Contains(ext)) continue;
                 try
                 {
                     var fi = new FileInfo(p);

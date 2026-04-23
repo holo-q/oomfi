@@ -8,7 +8,7 @@ namespace Oomfi;
 /// </summary>
 public sealed class OutputEntry
 {
-    public string   Id          { get; set; } = NewEntryId();
+    public string   ID          { get; set; } = NewEntryId();
     public string   WorkflowId  { get; set; } = string.Empty;
     public string?  PromptId    { get; set; }
     public string?  NodeId      { get; set; }

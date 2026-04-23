@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 namespace Oomfi.Platform;
 
 /// <summary>
-/// Events emitted by <see cref="WSListener"/> for GUI subscribers.
+/// Events emitted by <see cref="WsListener"/> for GUI subscribers.
 ///
 /// These are <i>semantic</i> -- they describe what happened in terms the GUI
 /// cares about, not raw ComfyUI protocol strings. Each event carries keyword
@@ -38,18 +38,18 @@ public enum ListenerEvent
 /// </summary>
 public sealed class ListenerEventArgs
 {
-    public string? PromptId;
-    public string? NodeId;
-    public int Remaining;
-    public IReadOnlyList<string>? Nodes;
-    public int Value;
-    public int Max;
-    public double Fraction;
-    public IReadOnlyList<ImageRef>? Images;
-    public ExecutionError? Error;
-    public byte[]? Data;
-    public string? Source;
-    public string? Reason;
+    public string? promptId;
+    public string? nodeId;
+    public int remaining;
+    public IReadOnlyList<string>? nodes;
+    public int value;
+    public int max;
+    public double fraction;
+    public IReadOnlyList<ImageRef>? images;
+    public ExecutionError? error;
+    public byte[]? data;
+    public string? source;
+    public string? reason;
 }
 
 /// <summary>
@@ -75,26 +75,26 @@ public sealed class ListenerEventArgs
 /// </list>
 /// Port of <c>client/ws_listener.py:WSListener</c>.
 /// </summary>
-public sealed class WSListener
+public sealed class WsListener
 {
     private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.comfy.ws");
 
     // ── Execution state ────────────────────────────────────────────────
     // These are the "model" that GUI windows poll each frame.
-    public string? CurrentPromptId;
-    public string? CurrentNode;
-    public double Progress;
-    public int ProgressValue;
-    public int ProgressMax;
-    public HashSet<string> CachedNodes = new();
-    public HashSet<string> ExecutedNodes = new();
-    public bool IsExecuting;
-    public ExecutionError? LastError;
-    public List<ImageRef> LastImages = new();
-    public byte[]? PreviewImage;
-    public int QueueRemaining;
-    public bool ServerConnected;
-    public bool ServerReconnecting;
+    public string? currentPromptId;
+    public string? currentNode;
+    public double progress;
+    public int progressValue;
+    public int progressMax;
+    public HashSet<string> cachedNodes = new();
+    public HashSet<string> executedNodes = new();
+    public bool isExecuting;
+    public ExecutionError? lastError;
+    public List<ImageRef> lastImages = new();
+    public byte[]? previewImage;
+    public int queueRemaining;
+    public bool serverConnected;
+    public bool serverReconnecting;
 
     // event -> list[callback]. Callbacks receive a ListenerEventArgs bag.
     private readonly Dictionary<ListenerEvent, List<Action<ListenerEventArgs>>> _cbs = new();
@@ -201,18 +201,18 @@ public sealed class WSListener
     /// <summary>Reset all execution state. Does NOT clear callback registrations.</summary>
     public void Reset()
     {
-        CurrentPromptId = null;
-        CurrentNode = null;
-        Progress = 0.0;
-        ProgressValue = 0;
-        ProgressMax = 0;
-        CachedNodes = new();
-        ExecutedNodes = new();
-        IsExecuting = false;
-        LastError = null;
-        LastImages = new();
-        PreviewImage = null;
-        QueueRemaining = 0;
+        currentPromptId = null;
+        currentNode = null;
+        progress = 0.0;
+        progressValue = 0;
+        progressMax = 0;
+        cachedNodes = new();
+        executedNodes = new();
+        isExecuting = false;
+        lastError = null;
+        lastImages = new();
+        previewImage = null;
+        queueRemaining = 0;
     }
 
     private static string Tag(object? v) => v is null ? "none" : v.ToString() ?? "none";
@@ -234,38 +234,38 @@ public sealed class WSListener
     {
         if (message is not StatusMessage status) return;
         var remaining = status.Status.ExecInfo.QueueRemaining;
-        var prev = QueueRemaining;
-        QueueRemaining = remaining;
+        var prev = queueRemaining;
+        queueRemaining = remaining;
         TraceStateTransition("ws.queue.remaining", prev, remaining);
-        Emit(ListenerEvent.QueueUpdate, new ListenerEventArgs { Remaining = remaining });
+        Emit(ListenerEvent.QueueUpdate, new ListenerEventArgs { remaining = remaining });
     }
 
     private void OnServerConnected(ComfyWsMessage message)
     {
-        var prev = ServerReconnecting ? "reconnecting" : "disconnected";
-        ServerConnected = true;
-        ServerReconnecting = false;
+        var prev = serverReconnecting ? "reconnecting" : "disconnected";
+        serverConnected = true;
+        serverReconnecting = false;
         TraceStateTransition("ws.connection", prev, "connected");
-        Emit(ListenerEvent.Connected, new ListenerEventArgs { Source = ComfyJson.NullableString(Payload(message), "source") });
+        Emit(ListenerEvent.Connected, new ListenerEventArgs { source = ComfyJson.NullableString(Payload(message), "source") });
     }
 
     private void OnServerReconnected(ComfyWsMessage message)
     {
-        var prev = ServerReconnecting ? "reconnecting" : "disconnected";
-        ServerConnected = true;
-        ServerReconnecting = false;
+        var prev = serverReconnecting ? "reconnecting" : "disconnected";
+        serverConnected = true;
+        serverReconnecting = false;
         TraceStateTransition("ws.connection", prev, "connected");
-        Emit(ListenerEvent.Reconnected, new ListenerEventArgs { Source = ComfyJson.NullableString(Payload(message), "source") });
+        Emit(ListenerEvent.Reconnected, new ListenerEventArgs { source = ComfyJson.NullableString(Payload(message), "source") });
     }
 
     private void OnServerDisconnected(ComfyWsMessage message)
     {
-        var prev = ServerReconnecting ? "reconnecting" : (ServerConnected ? "connected" : "disconnected");
+        var prev = serverReconnecting ? "reconnecting" : (serverConnected ? "connected" : "disconnected");
         Reset();
-        ServerConnected = false;
-        ServerReconnecting = false;
+        serverConnected = false;
+        serverReconnecting = false;
         TraceStateTransition("ws.connection", prev, "disconnected");
-        Emit(ListenerEvent.Disconnected, new ListenerEventArgs { Reason = ComfyJson.NullableString(Payload(message), "reason") });
+        Emit(ListenerEvent.Disconnected, new ListenerEventArgs { reason = ComfyJson.NullableString(Payload(message), "reason") });
     }
 
     private void OnServerReconnecting(ComfyWsMessage message)
@@ -274,33 +274,33 @@ public sealed class WSListener
         // disconnect. UI surfaces should be able to communicate "backend is
         // gone, retry loop is active" without pretending everything is simply
         // disconnected and inert.
-        var prev = ServerConnected ? "connected" : "disconnected";
+        var prev = serverConnected ? "connected" : "disconnected";
         Reset();
-        ServerConnected = false;
-        ServerReconnecting = true;
+        serverConnected = false;
+        serverReconnecting = true;
         TraceStateTransition("ws.connection", prev, "reconnecting");
-        Emit(ListenerEvent.Reconnecting, new ListenerEventArgs { Reason = ComfyJson.NullableString(Payload(message), "reason") });
+        Emit(ListenerEvent.Reconnecting, new ListenerEventArgs { reason = ComfyJson.NullableString(Payload(message), "reason") });
     }
 
     private void OnExecutionStart(ComfyWsMessage message)
     {
         if (message is not ExecutionStartMessage start) return;
         var pid = start.PromptId;
-        var prevPrompt = CurrentPromptId;
-        CurrentPromptId = pid;
-        CurrentNode = null;
-        Progress = 0.0;
-        ProgressValue = 0;
-        ProgressMax = 0;
-        CachedNodes = new();
-        ExecutedNodes = new();
-        IsExecuting = true;
-        LastError = null;
-        LastImages = new();
-        PreviewImage = null;
+        var prevPrompt = currentPromptId;
+        currentPromptId = pid;
+        currentNode = null;
+        progress = 0.0;
+        progressValue = 0;
+        progressMax = 0;
+        cachedNodes = new();
+        executedNodes = new();
+        isExecuting = true;
+        lastError = null;
+        lastImages = new();
+        previewImage = null;
         TraceStateTransition("ws.execution.prompt", prevPrompt, pid);
         TraceStateTransition("ws.execution.active", "idle", "executing");
-        Emit(ListenerEvent.ExecutionStart, new ListenerEventArgs { PromptId = pid });
+        Emit(ListenerEvent.ExecutionStart, new ListenerEventArgs { promptId = pid });
     }
 
     private void OnExecutionCached(ComfyWsMessage message)
@@ -308,8 +308,8 @@ public sealed class WSListener
         if (message is not ExecutionCachedMessage cached) return;
         var pid = cached.PromptId;
         var nodes = cached.Nodes.ToList();
-        foreach (var node in nodes) CachedNodes.Add(node);
-        Emit(ListenerEvent.NodeCached, new ListenerEventArgs { PromptId = pid, Nodes = nodes });
+        foreach (var node in nodes) cachedNodes.Add(node);
+        Emit(ListenerEvent.NodeCached, new ListenerEventArgs { promptId = pid, nodes = nodes });
     }
 
     private void OnExecuting(ComfyWsMessage message)
@@ -324,18 +324,18 @@ public sealed class WSListener
 
         if (node is { Length: > 0 } nodeStr)
         {
-            var prevNode = CurrentNode;
-            CurrentNode = nodeStr;
-            Progress = 0.0;
-            ProgressValue = 0;
-            ProgressMax = 0;
+            var prevNode = currentNode;
+            currentNode = nodeStr;
+            progress = 0.0;
+            progressValue = 0;
+            progressMax = 0;
             TraceStateTransition("ws.execution.node", prevNode, nodeStr);
-            Emit(ListenerEvent.NodeStart, new ListenerEventArgs { PromptId = pid, NodeId = nodeStr });
+            Emit(ListenerEvent.NodeStart, new ListenerEventArgs { promptId = pid, nodeId = nodeStr });
         }
         else
         {
-            var prevNode = CurrentNode;
-            CurrentNode = null;
+            var prevNode = currentNode;
+            currentNode = null;
             TraceStateTransition("ws.execution.node", prevNode, "none");
         }
     }
@@ -346,8 +346,8 @@ public sealed class WSListener
         var pid = executed.PromptId;
         var node = executed.NodeId;
         var output = executed.Output;
-        ExecutedNodes.Add(node);
-        Progress = 1.0;
+        executedNodes.Add(node);
+        progress = 1.0;
 
         List<ImageRef> images;
         if (output?["images"] is JsonArray imgList)
@@ -358,11 +358,11 @@ public sealed class WSListener
         {
             images = new();
         }
-        if (images.Count > 0) LastImages = images;
+        if (images.Count > 0) lastImages = images;
 
         Emit(ListenerEvent.NodeComplete, new ListenerEventArgs
         {
-            PromptId = pid, NodeId = node, Images = images,
+            promptId = pid, nodeId = node, images = images,
         });
     }
 
@@ -374,12 +374,12 @@ public sealed class WSListener
         var val = progress.Value;
         var mx = progress.Max;
         var frac = mx > 0 ? (double)val / mx : 0.0;
-        ProgressValue = val;
-        ProgressMax = mx;
-        Progress = frac;
+        progressValue = val;
+        progressMax   = mx;
+        this.progress = frac;
         Emit(ListenerEvent.NodeProgress, new ListenerEventArgs
         {
-            PromptId = pid, NodeId = node, Value = val, Max = mx, Fraction = frac,
+            promptId = pid, nodeId = node, value = val, max = mx, fraction = frac,
         });
     }
 
@@ -387,11 +387,11 @@ public sealed class WSListener
     {
         if (message is not ExecutionSuccessMessage success) return;
         var pid = success.PromptId;
-        IsExecuting = false;
-        CurrentNode = null;
-        Progress = 1.0;
+        isExecuting = false;
+        currentNode = null;
+        progress = 1.0;
         TraceStateTransition("ws.execution.active", "executing", "idle");
-        Emit(ListenerEvent.ExecutionComplete, new ListenerEventArgs { PromptId = pid });
+        Emit(ListenerEvent.ExecutionComplete, new ListenerEventArgs { promptId = pid });
     }
 
     private void OnExecutionError(ComfyWsMessage message)
@@ -407,28 +407,28 @@ public sealed class WSListener
             ExceptionMessage = error.ExceptionMessage,
             Traceback = error.Traceback.ToList(),
         };
-        IsExecuting = false;
-        CurrentNode = null;
-        LastError = err;
+        isExecuting = false;
+        currentNode = null;
+        lastError = err;
         TraceStateTransition("ws.execution.active", "executing", "idle");
         _trace.TraceErr("ws.execution_error", $"{err.NodeType}:{err.NodeId} {err.ExceptionMessage}");
-        Emit(ListenerEvent.ExecutionError, new ListenerEventArgs { PromptId = pid, Error = err });
+        Emit(ListenerEvent.ExecutionError, new ListenerEventArgs { promptId = pid, error = err });
     }
 
     private void OnExecutionInterrupted(ComfyWsMessage message)
     {
         if (message is not ExecutionInterruptedMessage interrupted) return;
         var pid = interrupted.PromptId;
-        IsExecuting = false;
-        CurrentNode = null;
+        isExecuting = false;
+        currentNode = null;
         TraceStateTransition("ws.execution.active", "executing", "idle");
-        Emit(ListenerEvent.ExecutionInterrupted, new ListenerEventArgs { PromptId = pid });
+        Emit(ListenerEvent.ExecutionInterrupted, new ListenerEventArgs { promptId = pid });
     }
 
     private void OnPreview(byte[] jpegBytes)
     {
-        PreviewImage = jpegBytes;
-        Emit(ListenerEvent.Preview, new ListenerEventArgs { Data = jpegBytes });
+        previewImage = jpegBytes;
+        Emit(ListenerEvent.Preview, new ListenerEventArgs { data = jpegBytes });
     }
 
     // ════════════════════════════════════════════════════════════════════════
@@ -460,7 +460,7 @@ public sealed class WSListener
     public override string ToString()
     {
         var nCbs = _cbs.Values.Sum(v => v.Count);
-        var state = IsExecuting ? "executing" : "idle";
+        var state = isExecuting ? "executing" : "idle";
         var bound = _client is not null ? $" bound={_client}" : "";
         return $"<WSListener [{state}] {nCbs} callbacks{bound}>";
     }

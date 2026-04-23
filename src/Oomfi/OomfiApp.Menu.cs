@@ -137,7 +137,7 @@ public partial class OomfiApp
     [MenuCommand("Edit/Preferences", Icon = "gear")]
     public void OpenPreferences()
     {
-        if (_windowset?.Prefs is { } w)
+        if (_windowset?.prefs is { } w)
         {
             TraceMenuAction("edit.open_preferences", "window=Preferences");
             OpenWindow(w);
@@ -230,7 +230,7 @@ public partial class OomfiApp
     {
         if (_workspace is null) return;
         ImGui.Separator();
-        var items = _workspace.Tabs.Select(t => (t.Id, t.Name)).ToList();
+        var items = _workspace.Tabs.Select(t => (ID: t.ID, t.Name)).ToList();
         // TODO[integration]: tab_strip widget. TabStrip.Render(…) isn't in
         // Vibekit.Core.Widgets yet — sibling worker owns the port. When it
         // lands restore:

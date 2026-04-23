@@ -101,17 +101,17 @@ public sealed class AppWorkspace : IWorkflowWorkspace
 
     string IWorkflowWorkspace.LabelFor(string? workflowId) => GetLabel(workflowId);
 
-    void IWorkflowWorkspace.Activate(IWorkflowTab tab) => Activate(tab.Id);
+    void IWorkflowWorkspace.Activate(IWorkflowTab tab) => Activate(tab.ID);
 
     bool IWorkflowWorkspace.SelectOutputEntry(Oomfi.Platform.OutputEntry entry, bool focusWorkflow)
     {
-        var concrete = _outputHistory.GetEntryById(entry.Id);
+        var concrete = _outputHistory.GetEntryById(entry.ID);
         return concrete is not null && SelectOutputEntry(concrete, focusWorkflow);
     }
 
     bool IWorkflowWorkspace.RevealOutputEntry(Oomfi.Platform.OutputEntry entry, string target)
     {
-        var concrete = _outputHistory.GetEntryById(entry.Id);
+        var concrete = _outputHistory.GetEntryById(entry.ID);
         return concrete is not null && RevealOutputEntry(concrete, target);
     }
 
@@ -136,7 +136,7 @@ public sealed class AppWorkspace : IWorkflowWorkspace
     public WorkflowTab? GetTab(string? wid)
     {
         if (string.IsNullOrEmpty(wid)) return null;
-        return _tabs.FirstOrDefault(t => t.Id == wid);
+        return _tabs.FirstOrDefault(t => t.ID == wid);
     }
 
     public string GetLabel(string? wid)
@@ -186,7 +186,7 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         // Object-initializer form matches the C# idiom for this DTO shape.
         var tab = new WorkflowTab
         {
-            Id = tabId ?? Guid.NewGuid().ToString("N")[..8],
+            ID = tabId ?? Guid.NewGuid().ToString("N")[..8],
             Name = name,
             BirthName = resolvedBirthName,
             NameOrigin = origin,
@@ -196,12 +196,12 @@ public sealed class AppWorkspace : IWorkflowWorkspace
             EditorSession = editorSession,
         };
         _tabs.Add(tab);
-        _outputHistory.EnsureWorkflow(tab.Id, workflowLabel: tab.Name);
+        _outputHistory.EnsureWorkflow(tab.ID, workflowLabel: tab.Name);
         if (tab.NameOrigin == WorkflowNameOrigin.Default)
-            RefreshAutoName(tab.Id, reason: "tab_created");
+            RefreshAutoName(tab.ID, reason: "tab_created");
         _trace.TraceEvent("workspace.tab.created",
-            $"id={tab.Id} name={tab.Name} restored={editorSession is not null}");
-        Activate(tab.Id);
+            $"id={tab.ID} name={tab.Name} restored={editorSession is not null}");
+        Activate(tab.ID);
         return tab;
     }
 
@@ -224,7 +224,7 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         if (prevName == nextName && prevOrigin == nextOrigin) return false;
         tab.Name = nextName;
         tab.NameOrigin = nextOrigin;
-        _outputHistory.SetWorkflowLabel(tab.Id, tab.Name);
+        _outputHistory.SetWorkflowLabel(tab.ID, tab.Name);
         if (prevName != nextName)
         {
             _trace.TraceTransition("workspace.workflow_name",
@@ -252,7 +252,7 @@ public sealed class AppWorkspace : IWorkflowWorkspace
     public void RefreshManagedNames(string reason)
     {
         foreach (var tab in _tabs.ToList())
-            RefreshAutoName(tab.Id, reason);
+            RefreshAutoName(tab.ID, reason);
     }
 
     public bool Activate(string? wid)
@@ -262,13 +262,13 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         if (tab is null) return false;
         var prevId = _activeId.Length == 0 ? null : _activeId;
         _activeId = wid;
-        _outputHistory.SetWorkflowLabel(tab.Id, tab.Name);
+        _outputHistory.SetWorkflowLabel(tab.ID, tab.Name);
         _trace.TraceTransition("workspace.tab",
             from: prevId ?? "none", to: wid);
         if (tab.Workflow is not null)
         {
             _windowset.ActivateEditorTab(
-                tab.Id, tab.Workflow,
+                tab.ID, tab.Workflow,
                 @delegate: _delegate,
                 undo: tab.Undoable,
                 restoreState: tab.EditorSession);
@@ -286,7 +286,7 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         var wasActive = _activeId == wid;
         var prevCount = _tabs.Count;
         _tabVersions.Remove(wid);
-        _tabs.RemoveAll(t => t.Id == wid);
+        _tabs.RemoveAll(t => t.ID == wid);
         _outputHistory.ClearWorkflow(wid);
         _windowset.CloseEditorTab(wid);
         var bootstrapBlank = false;
@@ -299,7 +299,7 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         }
         else if (wasActive)
         {
-            Activate(_tabs[^1].Id);
+            Activate(_tabs[^1].ID);
         }
         _trace.TraceEvent("workspace.tab.closed",
             $"id={wid} was_active={wasActive} before={prevCount} after={_tabs.Count} " +
@@ -319,16 +319,16 @@ public sealed class AppWorkspace : IWorkflowWorkspace
 
     public bool SelectOutputEntry(OutputEntry entry, bool focusWorkflow = false)
     {
-        var selected = _outputHistory.SelectHistoryEntry(entry.Id);
+        var selected = _outputHistory.SelectHistoryEntry(entry.ID);
         if (selected is null)
         {
             _trace.TraceEvent("workspace.output.select",
-                $"entry={entry.Id} result=missing");
+                $"entry={entry.ID} result=missing");
             return false;
         }
         if (focusWorkflow) Activate(selected.WorkflowId);
         _trace.TraceEvent("workspace.output.select",
-            $"entry={selected.Id} workflow={selected.WorkflowId} result=selected");
+            $"entry={selected.ID} workflow={selected.WorkflowId} result=selected");
         return true;
     }
 
@@ -336,8 +336,8 @@ public sealed class AppWorkspace : IWorkflowWorkspace
     {
         var openWindow = target == "bench" ? "bench" : "preview";
         _trace.TraceEvent("workspace.output.reveal",
-            $"entry={entry.Id} target={target} open={openWindow}");
-        return RevealHistoryEntry(entry.Id, openWindow);
+            $"entry={entry.ID} target={target} open={openWindow}");
+        return RevealHistoryEntry(entry.ID, openWindow);
     }
 
     public bool RevealHistoryEntry(string? entryId, string? openWindow = null)
@@ -352,7 +352,7 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         Activate(entry.WorkflowId);
         if (openWindow is not null) _windowset.OpenNamed(openWindow);
         _trace.TraceEvent("workspace.history.reveal",
-            $"entry={entry.Id} workflow={entry.WorkflowId} open={openWindow} result=revealed");
+            $"entry={entry.ID} workflow={entry.WorkflowId} open={openWindow} result=revealed");
         return true;
     }
 

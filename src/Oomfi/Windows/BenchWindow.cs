@@ -67,8 +67,8 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
         _trace.TraceEvent(
             "bench.media.target.detail",
             $"workflow_id={workflowId} workflow_label={App.Workspace.GetLabel(workflowId)} " +
-            $"entry_id={entry?.Id} prompt_id={entry?.PromptId} node_id={entry?.NodeId} " +
-            $"selected_output_id={state?.SelectedOutputId} live_preview_id={state?.LivePreview?.Id}");
+            $"entry_id={entry?.ID} prompt_id={entry?.PromptId} node_id={entry?.NodeId} " +
+            $"selected_output_id={state?.SelectedOutputId} live_preview_id={state?.LivePreview?.ID}");
         _lastMediaSignature = signature;
     }
 
@@ -82,7 +82,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
             return $"preview:{state.ActivePromptId ?? workflowId ?? ""}";
 
         var selected = _outputHistory.SelectedOutput(workflowId);
-        return selected is null ? null : $"output:{selected.Id}";
+        return selected is null ? null : $"output:{selected.ID}";
     }
 
     private void GuiBenchToolbar()
@@ -94,7 +94,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
         if (entries.Count == 0) ImGui.BeginDisabled();
 
         var current = ActiveEntry();
-        var currentId = current?.Id;
+        var currentId = current?.ID;
         if (ImGui.Button("Prev"))
         {
             _trace.TraceEvent(
@@ -114,12 +114,12 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
         if (entries.Count == 0) ImGui.EndDisabled();
 
         ImGui.SameLine();
-        if (App.WindowSet.History is not null && ImGui.Button("History"))
+        if (App.WindowSet.history is not null && ImGui.Button("History"))
         {
             _trace.TraceEvent(
                 "bench.toolbar.action",
                 $"action=open_history workflow_id={workflowId}");
-            App.OpenWindow(App.WindowSet.History);
+            App.OpenWindow(App.WindowSet.history);
         }
 
         ImGui.Separator();

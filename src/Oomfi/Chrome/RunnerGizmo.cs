@@ -20,19 +20,19 @@ namespace Oomfi;
 /// </summary>
 public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
 {
-    public new const string Id = "runner";
-    private const string Label = "Nodes Top Toolbar";
-    private const float RowHeightPx = 34.0f;
-    private const float BarStripPx = 12.0f;
-    private const float CompactWidthPx = 520.0f;
+    public new const string ID = "runner";
+    private const string LABEL = "Nodes Top Toolbar";
+    private const float ROW_HEIGHT_PX = 34.0f;
+    private const float BAR_STRIP_PX = 12.0f;
+    private const float COMPACT_WIDTH_PX = 520.0f;
 
     private AppNet? _server;
     private NodesWindow? _editor;
     private bool _compact;
     private bool _showProgress = true;
 
-    public override string GizmoId => Id;
-    public override string GizmoLabel => Label;
+    public override string GizmoID => ID;
+    public override string GizmoLabel => LABEL;
     public override string GizmoIcon => NodeToolsGui.NodeToolsPanelIcon;
     public override GizmoAnchor GizmoAnchor => GizmoAnchor.TopBar;
     public override bool DefaultVisible => true;
@@ -71,10 +71,10 @@ public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
         if (!hasRunner && !hasNodeTools) return null;
 
         var width = MathF.Max(1.0f, ctx.FrameSize.X - ctx.Pad * 2) / MathF.Max(ctx.ScaleX, 1e-6f);
-        var heightPx = RowHeightPx;
+        var heightPx = ROW_HEIGHT_PX;
         if (hasRunner && _showProgress && server is not null &&
             GuiRunnerPanel.ProgressVisible(server.ExecutionView()))
-            heightPx += BarStripPx;
+            heightPx += BAR_STRIP_PX;
         return new GizmoSize(width, heightPx / MathF.Max(ctx.ScaleY, 1e-6f));
     }
 
@@ -106,7 +106,7 @@ public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
         if (server is null && !showNodeTools) return;
 
         var widthPx = MathF.Max(64.0f, (ctx.Right - ctx.Left) * ctx.ScaleX);
-        var compact = _compact || widthPx < CompactWidthPx;
+        var compact = _compact || widthPx < COMPACT_WIDTH_PX;
         var view = server?.ExecutionView();
 
         using var opened = FloatingGizmoWindow.OpenFloatingHostWindow(

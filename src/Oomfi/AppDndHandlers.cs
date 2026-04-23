@@ -108,7 +108,7 @@ public sealed class AppDndHandlers
             if (suffix == ".png" && !forceMedia)
             {
                 // TODO[integration]: load_workflow_from_png in oomfi.graph.workflow_io.
-                workflow = WorkflowIO.LoadWorkflowFromPng(path, _registry);
+                workflow = WorkflowIo.LoadWorkflowFromPng(path, _registry);
             }
             if (workflow is not null && forceWorkflow && !forceMedia)
             {
