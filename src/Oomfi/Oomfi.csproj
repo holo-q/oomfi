@@ -22,6 +22,10 @@
     <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Nodes\Vibekit.Nodes.csproj" />
     <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Tracing\Vibekit.Tracing.csproj" />
     <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Platform\Vibekit.Platform.csproj" />
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Platform.Menus.Sourcegen\Vibekit.Platform.Menus.Sourcegen.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all" />
     <!--
       Gui + Session + Prefs all merged in-tree (Windows/, Chrome/,
       Session/, Prefs/). Only the embeddable comfy SPI remains a sibling
