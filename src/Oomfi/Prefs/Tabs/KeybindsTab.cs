@@ -22,7 +22,7 @@ public sealed class KeybindsTab : IPrefTab
 
     public KeybindsTab(
         OmfiKeybindStore store,
-        IKeybindManager keybindManager,
+        KeybindManager keybindManager,
         Action onReload)
     {
         _gui = new KeybindsGuiWidget(store, ResolvePlatformKeybindManager(keybindManager), onReload);
@@ -37,7 +37,7 @@ public sealed class KeybindsTab : IPrefTab
         _gui.Gui();
     }
 
-    private static PlatformKeybindManager ResolvePlatformKeybindManager(IKeybindManager keybindManager)
+    private static PlatformKeybindManager ResolvePlatformKeybindManager(KeybindManager keybindManager)
     {
         return keybindManager as object is PlatformKeybindManager platform
             ? platform

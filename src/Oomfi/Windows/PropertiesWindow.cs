@@ -28,13 +28,16 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
 
     private readonly ParamSurface _params;
 
-    public PropertiesWindow(OomfiApp app) : base(app, "Properties")
+    public override string Title => "Properties";
+    public override string? Icon => null;
+
+    public PropertiesWindow(OomfiApp app) : base(app)
     {
         _params = new ParamSurface("Properties",
             workflowScopeFn: () => app.ActiveWorkflowId);
     }
 
-    public override void GuiInside()
+    public override void GUI_Inside()
     {
         _params.BeginFrame();
         try

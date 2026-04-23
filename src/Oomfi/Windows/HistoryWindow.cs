@@ -29,7 +29,10 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
     private readonly HistorySurfaceContext _ctx;
     private HistoryWindowConfig _layout = new();
 
-    public HistoryWindow(OomfiApp app) : base(app, "History")
+    public override string Title => "History";
+    public override string? Icon => null;
+
+    public HistoryWindow(OomfiApp app) : base(app)
     {
         _ctx = new HistorySurfaceContext(
             outputHistory: ResolveOutputHistory(app),
@@ -37,7 +40,7 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
             activeWorkflowId: () => app.Workspace.ActiveId);
     }
 
-    public override void GuiInside()
+    public override void GUI_Inside()
     {
         GuiToolbar();
         ImGui.Separator();

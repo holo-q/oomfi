@@ -20,7 +20,10 @@ public sealed class RunnerWindow : BaseWindow<OomfiApp>
 
     private AppNet? _server;
 
-    public RunnerWindow(OomfiApp app) : base(app, "Runner")
+    public override string Title => "Runner";
+    public override string? Icon => null;
+
+    public RunnerWindow(OomfiApp app) : base(app)
     {
     }
 
@@ -30,7 +33,7 @@ public sealed class RunnerWindow : BaseWindow<OomfiApp>
         _trace.TraceEvent("runner.window.bound", $"address={server.Address}");
     }
 
-    public override void GuiInside()
+    public override void GUI_Inside()
     {
         var server = _server;
         if (server is null)

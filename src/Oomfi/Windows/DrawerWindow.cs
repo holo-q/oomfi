@@ -25,13 +25,16 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
     private bool? _lastShowMetaTrace;
     private DrawerWindowConfig _layout = new();
 
-    public DrawerWindow(OomfiApp app) : base(app, "Drawer")
+    public override string Title => "Drawer";
+    public override string? Icon => null;
+
+    public DrawerWindow(OomfiApp app) : base(app)
     {
         _params = new ParamSurface("Drawer",
             workflowScopeFn: () => app.ActiveWorkflowId);
     }
 
-    public override void GuiInside()
+    public override void GUI_Inside()
     {
         _params.BeginFrame();
         try

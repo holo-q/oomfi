@@ -18,8 +18,11 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
     /// <summary>Optional callback when the user chooses to reveal a queued prompt's output.</summary>
     public Action<string>? OnRevealPrompt { get; set; }
 
+    public override string Title => "Queue";
+    public override string? Icon => null;
+
     public QueueWindow(OomfiApp app, WorkflowOutputHistory outputHistory, Func<string?, string> workflowLabel)
-        : base(app, "Queue")
+        : base(app)
     {
         _outputHistory = outputHistory;
         _workflowLabel = workflowLabel;
@@ -34,7 +37,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         _trace.TraceEvent("queue.window.bound", $"address={server.Address}");
     }
 
-    public override void GuiInside()
+    public override void GUI_Inside()
     {
         var server = _server;
         if (server is null)

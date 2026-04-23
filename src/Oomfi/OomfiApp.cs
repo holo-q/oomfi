@@ -417,7 +417,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
         if (editor is not null && Windows.Contains(editor)) return editor;
         foreach (var wnd in Windows)
         {
-            if (wnd is NodesWindow nw && nw.WindowName == "Nodes")
+            if (wnd is NodesWindow nw && nw.ImID == "Nodes")
             {
                 if (_windowset is not null) _windowset.Editor = nw;
                 return nw;
@@ -479,7 +479,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
     /// </summary>
     public void ReloadKeybinds()
     {
-        if (Keybinds is Vibekit.Core.KeybindManager coreKeybinds)
+        if (Keybinds is { } coreKeybinds)
             coreKeybinds.ClearAll();
 
         // Core AppKit currently dispatches bare key names from Silk.NET.
@@ -489,7 +489,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
         Keybinds.Register("default", "escape", Quit);
 
         _menuKeybinds.Clear();
-        _menuKeybinds.AddContributor(this);
+        _menuKeybinds.AddProvider(this);
         _trace.TraceEvent("keybinds.reload", "core=f5,escape menu=shortcuts");
     }
 
@@ -578,13 +578,13 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
 
         foreach (var wnd in Windows)
         {
-            if (wnd is Vibekit.Platform.Windows.BaseWindow { IsPopup: true }) continue;
+            if (wnd is { IsPopup: true }) continue;
             wnd.IsOpen = true;
         }
         _trace.TraceEvent("app.windows.created", $"count={Windows.Count}");
     }
 
-    private void AddWindow(IBaseWindow w) => OpenWindow(w);
+    private void AddWindow(BaseWindow w) => OpenWindow(w);
 
     // ════════════════════════════════════════════════════════════════════
     // Clipboard — copy selected nodes (Ctrl+C bug-report scope)

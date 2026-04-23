@@ -19,12 +19,15 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
     private Dictionary<string, List<string>>? _pendingModels;
     private double _lastRefreshAt;
 
+    public override string Title => "Model Browser";
+    public override string? Icon => null;
+
     public ModelBrowserWindow(
         OomfiApp app,
         ModelCatalog catalog,
         Func<WorkflowGraph?> activeWorkflow,
         Func<string?> selectedNodeId)
-        : base(app, "Model Browser")
+        : base(app)
     {
         _catalog = catalog;
         _activeWorkflow = activeWorkflow;
@@ -34,7 +37,7 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
         RequestRefresh();
     }
 
-    public override void GuiInside()
+    public override void GUI_Inside()
     {
         DrainFetch();
         if (_catalog.IsConnected && Models.Count == 0 && !_loading)

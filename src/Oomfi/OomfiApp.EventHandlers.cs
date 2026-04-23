@@ -318,7 +318,7 @@ public partial class OomfiApp
             $"session_changed={sessionChanged}");
     }
 
-    private void ConnectWindows(IReadOnlyList<IBaseWindow> windows)
+    private void ConnectWindows(IReadOnlyList<BaseWindow> windows)
     {
         _trace.TraceEvent("app.windows.connected", $"count={windows.Count}");
     }

@@ -298,7 +298,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
                 if (edge.dstNode == nid)
                 {
                     var srcIdx = OutputPinIndex(edge.srcNode, edge.srcPin);
-                    if (srcIdx is int idx)
+                    if (srcIdx is { } idx)
                         inputs[edge.dstPin] = new ComfyValue.Link(edge.srcNode, idx);
                 }
             }

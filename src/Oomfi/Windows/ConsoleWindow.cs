@@ -31,7 +31,10 @@ public sealed class ConsoleWindow : BaseWindow<OomfiApp>
     private bool _autoScroll = true;
     private string _filterText = "";
 
-    public ConsoleWindow(OomfiApp app) : base(app, "Console")
+    public override string Title => "Console";
+    public override string? Icon => null;
+
+    public ConsoleWindow(OomfiApp app) : base(app)
     {
     }
 
@@ -75,7 +78,7 @@ public sealed class ConsoleWindow : BaseWindow<OomfiApp>
 
     // ── GUI ──────────────────────────────────────────────────────────────
 
-    public override void GuiInside()
+    public override void GUI_Inside()
     {
         if (ImGui.Button("Clear")) _entries.Clear();
         ImGui.SameLine();

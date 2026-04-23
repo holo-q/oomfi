@@ -19,7 +19,7 @@ namespace Oomfi;
 /// </summary>
 public sealed class AppWindowSet
 {
-    private readonly Action<IBaseWindow> _openWindow;
+    private readonly Action<BaseWindow> _openWindow;
 
     public NodesWindow? Editor;
     public QueueWindow? Queue;
@@ -34,7 +34,7 @@ public sealed class AppWindowSet
     public ModelBrowserWindow? ModelBrowser;
     public PreferencesWindow? Prefs;
 
-    public AppWindowSet(Action<IBaseWindow> openWindow)
+    public AppWindowSet(Action<BaseWindow> openWindow)
     {
         _openWindow = openWindow;
     }
@@ -44,7 +44,7 @@ public sealed class AppWindowSet
     /// and <see cref="OpenNamed"/> to go from a persisted name back to a
     /// live window reference.
     /// </summary>
-    public IBaseWindow? Named(string name) => name switch
+    public BaseWindow? Named(string name) => name switch
     {
         "bench" => Bench,
         "preview" => Preview,

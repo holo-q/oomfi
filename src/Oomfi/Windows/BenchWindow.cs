@@ -17,15 +17,15 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
     private readonly WorkflowOutputHistory _outputHistory;
     private string? _lastMediaSignature;
 
-    public override string Id => "Bench";
     public override string Title => "Bench";
+    public override string? Icon => null;
 
-    public BenchWindow(OomfiApp app) : base(app, "Bench")
+    public BenchWindow(OomfiApp app) : base(app)
     {
         _outputHistory = ResolveOutputHistory(app);
     }
 
-    public override void GuiInside()
+    public override void GUI_Inside()
     {
         TraceMediaTarget();
         GuiGizmoButton();

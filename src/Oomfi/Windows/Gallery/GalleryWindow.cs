@@ -43,7 +43,10 @@ public sealed class GalleryWindow : BaseWindow<OomfiApp>
     /// </summary>
     public Action<string>? OnLoadWorkflow { get; set; }
 
-    public GalleryWindow(OomfiApp app) : base(app, "Gallery")
+    public override string Title => "Gallery";
+    public override string? Icon => null;
+
+    public GalleryWindow(OomfiApp app) : base(app)
     {
     }
 
@@ -55,7 +58,7 @@ public sealed class GalleryWindow : BaseWindow<OomfiApp>
     public GalleryEntry? ResolveDrag(int dragId) =>
         _dragMap.TryGetValue(dragId, out var e) ? e : null;
 
-    public override void GuiInside()
+    public override void GUI_Inside()
     {
         // TODO[integration]: toolbar (refresh, sort combo, size slider, filenames checkbox),
         // scanner/loader drain, thumbnail grid, selection, preview, metadata display,

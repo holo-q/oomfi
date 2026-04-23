@@ -37,7 +37,7 @@ namespace Oomfi;
 ///   1. <see cref="OomfiApp"/> creates <c>new NodesWindow(this)</c>
 ///   2. App bootstraps workflow tabs immediately, even before registry hydrate
 ///   3. App calls <see cref="ActivateTab"/> for each workflow tab
-///   4. Each frame: <see cref="GuiInside"/> renders gizmo button + toolbar + widget
+///   4. Each frame: <see cref="GUI_Inside"/> renders gizmo button + toolbar + widget
 ///   5. <see cref="Destroy"/> cleans up editor contexts only on true teardown
 ///
 /// Remaining integration boundaries stay explicit: host-side layout config,
@@ -112,7 +112,10 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     /// </summary>
     public Action<int>? OnGalleryDrop { get; set; }
 
-    public NodesWindow(OomfiApp app) : base(app, "Nodes")
+    public override string Title => "Nodes";
+    public override string? Icon => null;
+
+    public NodesWindow(OomfiApp app) : base(app)
     {
     }
 
@@ -408,7 +411,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
 
     // ── GUI ────────────────────────────────────────────────────────────────
 
-    public override void GuiInside()
+    public override void GUI_Inside()
     {
         _windowSpans = new TraceSpanFactory(_windowTrace, WindowEditorTraceThresholds);
         var routing = GetCanvasChromeRouting();
@@ -744,7 +747,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     // ── Lifecycle ──────────────────────────────────────────────────────────
 
     /// <summary>Layout-close is not teardown; widget survives workspace hops.</summary>
-    public override void GuiClosed()
+    public override void GUI_Closed()
     {
         _trace.TraceEvent(
             "nodes.window.closed",
@@ -752,7 +755,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     }
 
     /// <summary>Rebind the app's active workflow when the window comes back.</summary>
-    public override void GuiOpened()
+    public override void GUI_Opened()
     {
         _trace.TraceEvent(
             "nodes.window.opened",
@@ -760,7 +763,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         EnsureActiveWidget("window_open");
     }
 
-    public override void GuiAfterWindow()
+    public override void GUI_AfterWindows()
     {
         var ctx = _pendingGizmoCtx;
         _pendingGizmoCtx = null;

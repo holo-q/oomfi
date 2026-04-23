@@ -30,12 +30,15 @@ public sealed class PreviewWindow : BaseWindow<OomfiApp>
 
     private string? _lastDisplaySignature;
 
-    public PreviewWindow(OomfiApp app) : base(app, "Preview")
+    public override string Title => "Preview";
+    public override string? Icon => null;
+
+    public PreviewWindow(OomfiApp app) : base(app)
     {
     }
 
     /// <summary>Main content: large image area + gallery strip at the bottom.</summary>
-    public override void GuiInside()
+    public override void GUI_Inside()
     {
         var avail = ImGui.GetContentRegionAvail();
         const float galleryH = 80.0f;

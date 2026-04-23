@@ -259,9 +259,9 @@ public static class WorkflowNaming
         foreach (var name in siblingNames)
         {
             var idx = FamilyNameIndex(name, family);
-            if (idx is int i) used.Add(i);
+            if (idx is { } i) used.Add(i);
         }
-        if (currentIdx is int cur && !used.Contains(cur))
+        if (currentIdx is { } cur && !used.Contains(cur))
             return currentName;
 
         var slot = 1;
