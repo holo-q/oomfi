@@ -166,18 +166,25 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
                 // Frame-loop spans that fire every tick and don't carry
                 // information a developer scanning the trace wants by
                 // default. Warn/err inside them still surface (severity
-                // override in AllowsRecord).
+                // override in AllowsRecord). Names mirror EditorSpanEvent
+                // plus oomfi's per-frame drains; whitelist via
+                // VTR_TRACE_PLANES when investigating a specific plane.
                 "oomfi.frame",
+                "oomfi.textures",
                 "nodes.editor",
                 "canvas",
                 "frame",
                 "gui",
                 "pins",
+                "nodes",
+                "draw",
+                "sync",
                 "edges",
                 "creation",
                 "deletion",
                 "menus",
                 "shortcuts",
+                "selection",
                 "flow",
                 "overlays",
                 "palette",
