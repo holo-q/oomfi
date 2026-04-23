@@ -86,22 +86,13 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
         }
     }
 
-    public override JsonObject? CaptureLayoutState() => new()
-    {
-        ["show_node_meta"] = _layout.ShowNodeMeta,
-    };
+    public override JsonObject? CaptureLayoutState() => _layout.ToJsonObject();
 
-    public override object? DecodeLayoutState(JsonObject config) => DecodeLayout(config);
+    public override ILayoutState? DecodeLayoutState(JsonObject config) => DecodeLayout(config);
 
-    public override void RestoreLayoutState(object? config)
+    public override void RestoreLayoutState(ILayoutState? state)
     {
-        _layout = config switch
-        {
-            DrawerWindowConfig state => state,
-            JsonObject obj => DecodeLayout(obj),
-            IReadOnlyDictionary<string, object?> legacy => DecodeLayout(legacy),
-            _ => new DrawerWindowConfig(),
-        };
+        _layout = state as DrawerWindowConfig ?? new DrawerWindowConfig();
         _trace.TraceEvent("drawer.window.layout.restored",
             $"show_meta={_layout.ShowNodeMeta}");
     }
@@ -223,16 +214,6 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
         }
     }
 
-    private static DrawerWindowConfig DecodeLayout(IReadOnlyDictionary<string, object?> raw)
-    {
-        if (!raw.TryGetValue("show_node_meta", out var value) || value is null)
-            return new DrawerWindowConfig();
-        if (value is bool b) return new DrawerWindowConfig(b);
-        if (value is JsonElement { ValueKind: JsonValueKind.True }) return new DrawerWindowConfig(true);
-        if (value is JsonElement { ValueKind: JsonValueKind.False }) return new DrawerWindowConfig(false);
-        return new DrawerWindowConfig(bool.TryParse(value.ToString(), out var parsed) && parsed);
-    }
-
     private static DrawerWindowConfig DecodeLayout(JsonObject raw)
     {
         if (!raw.TryGetPropertyValue("show_node_meta", out var value) || value is null)
@@ -244,4 +225,10 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
 }
 
 /// <summary>Per-window layout config stored under the window's layout slot.</summary>
-public sealed record DrawerWindowConfig(bool ShowNodeMeta = false);
+public sealed record DrawerWindowConfig(bool ShowNodeMeta = false) : ILayoutState
+{
+    public JsonObject ToJsonObject() => new()
+    {
+        ["show_node_meta"] = ShowNodeMeta,
+    };
+}

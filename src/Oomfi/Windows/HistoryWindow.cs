@@ -10,7 +10,16 @@ public sealed record HistoryWindowConfig(
     string Scope = "global",
     string Presentation = "table",
     string PrimaryAction = "select_output",
-    string ShiftAction = "show_on_bench");
+    string ShiftAction = "show_on_bench") : ILayoutState
+{
+    public JsonObject ToJsonObject() => new()
+    {
+        ["scope"] = Scope,
+        ["presentation"] = Presentation,
+        ["primary_action"] = PrimaryAction,
+        ["shift_action"] = ShiftAction,
+    };
+}
 
 /// <summary>Global-first output history with workflow drill-down.</summary>
 public sealed class HistoryWindow : BaseWindow<OomfiApp>
@@ -51,25 +60,13 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
             onFallbackAction: App.Net.DeleteHistoryEntry);
     }
 
-    public override JsonObject? CaptureLayoutState() => new()
-    {
-        ["scope"] = Scope,
-        ["presentation"] = Presentation,
-        ["primary_action"] = PrimaryAction,
-        ["shift_action"] = ShiftAction,
-    };
+    public override JsonObject? CaptureLayoutState() => _layout.ToJsonObject();
 
-    public override object? DecodeLayoutState(JsonObject config) => DecodeHistoryWindowConfig(config);
+    public override ILayoutState? DecodeLayoutState(JsonObject config) => DecodeHistoryWindowConfig(config);
 
-    public override void RestoreLayoutState(object? config)
+    public override void RestoreLayoutState(ILayoutState? state)
     {
-        _layout = config switch
-        {
-            HistoryWindowConfig state => state,
-            JsonObject obj => DecodeHistoryWindowConfig(obj),
-            IReadOnlyDictionary<string, object?> legacy => DecodeHistoryWindowConfig(legacy),
-            _ => new HistoryWindowConfig(),
-        };
+        _layout = state as HistoryWindowConfig ?? new HistoryWindowConfig();
         _trace.TraceEvent("history.window.layout.restored",
             $"scope={Scope} presentation={Presentation} primary={PrimaryAction} shift={ShiftAction}");
     }
@@ -92,27 +89,6 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
         throw new InvalidOperationException("HistoryWindow constructed before OomfiApp output history exists.");
     }
 
-    private static HistoryWindowConfig DecodeHistoryWindowConfig(IReadOnlyDictionary<string, object?> raw)
-    {
-        var scope = ReadString(raw, "scope", "global");
-        if (!Contains(HistorySurface.Scopes, scope)) scope = "global";
-
-        var presentation = ReadString(raw, "presentation", "table");
-        if (!Contains(HistorySurface.Presentations, presentation)) presentation = "table";
-
-        var primaryAction = ReadString(raw, "primary_action", "select_output");
-        if (!ContainsAction(primaryAction)) primaryAction = "select_output";
-
-        var shiftAction = ReadString(raw, "shift_action", "show_on_bench");
-        if (!ContainsAction(shiftAction)) shiftAction = "show_on_bench";
-
-        return new HistoryWindowConfig(
-            Scope: scope,
-            Presentation: presentation,
-            PrimaryAction: primaryAction,
-            ShiftAction: shiftAction);
-    }
-
     private static HistoryWindowConfig DecodeHistoryWindowConfig(JsonObject raw)
     {
         var scope = ReadString(raw, "scope", "global");
@@ -132,22 +108,6 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
             Presentation: presentation,
             PrimaryAction: primaryAction,
             ShiftAction: shiftAction);
-    }
-
-    private static string ReadString(
-        IReadOnlyDictionary<string, object?> raw,
-        string key,
-        string fallback)
-    {
-        if (!raw.TryGetValue(key, out var value) || value is null) return fallback;
-        if (value is string s && !string.IsNullOrEmpty(s)) return s;
-        if (value is JsonElement { ValueKind: JsonValueKind.String } e)
-        {
-            var text = e.GetString();
-            return string.IsNullOrEmpty(text) ? fallback : text;
-        }
-        var converted = value.ToString();
-        return string.IsNullOrEmpty(converted) ? fallback : converted;
     }
 
     private static string ReadString(JsonObject raw, string key, string fallback)
