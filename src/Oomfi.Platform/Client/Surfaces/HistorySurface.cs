@@ -75,9 +75,9 @@ public static class HistorySurface
     private static readonly Dictionary<string, string> lastScopeBySurface        = new();
     private static readonly Dictionary<string, string> lastPresentationBySurface = new();
 
-    public static readonly IReadOnlyList<string> Scopes        = ["global", "workflow"];
-    public static readonly IReadOnlyList<string> Presentations = ["table", "strip"];
-    public static readonly IReadOnlyList<(string Name, string Label)> Actions =
+    public static readonly IReadOnlyList<string> SCOPES        = ["global", "workflow"];
+    public static readonly IReadOnlyList<string> PRESENTATIONS = ["table", "strip"];
+    public static readonly IReadOnlyList<(string Name, string Label)> ACTIONS =
     [
         ("select_output", "Select output"),
         ("show_on_bench", "Show on Bench"),
@@ -117,10 +117,10 @@ public static class HistorySurface
             lastScopeBySurface[surfaceId] = currentScope;
         }
 
-        int scopeIdx = IndexOf(Scopes, currentScope);
+        int scopeIdx = IndexOf(SCOPES, currentScope);
         ImGui.SetNextItemWidth(120.0f);
-        if (ImGui.Combo("Scope", ref scopeIdx, ["Global", "Workflow"], Scopes.Count))
-            onScope(Scopes[Math.Clamp(scopeIdx, 0, Scopes.Count - 1)]);
+        if (ImGui.Combo("Scope", ref scopeIdx, ["Global", "Workflow"], SCOPES.Count))
+            onScope(SCOPES[Math.Clamp(scopeIdx, 0, SCOPES.Count - 1)]);
 
         ImGui.SameLine();
         if (!lastPresentationBySurface.TryGetValue(surfaceId, out string? prevPresentation)
@@ -130,13 +130,13 @@ public static class HistorySurface
             lastPresentationBySurface[surfaceId] = currentPresentation;
         }
 
-        int presentationIdx = IndexOf(Presentations, currentPresentation);
+        int presentationIdx = IndexOf(PRESENTATIONS, currentPresentation);
         ImGui.SetNextItemWidth(130.0f);
-        if (ImGui.Combo("Presentation", ref presentationIdx, ["Table", "Strip"], Presentations.Count))
-            onPresentation(Presentations[Math.Clamp(presentationIdx, 0, Presentations.Count - 1)]);
+        if (ImGui.Combo("Presentation", ref presentationIdx, ["Table", "Strip"], PRESENTATIONS.Count))
+            onPresentation(PRESENTATIONS[Math.Clamp(presentationIdx, 0, PRESENTATIONS.Count - 1)]);
     }
 
-    public static void Gui(
+    public static void GUI(
         HistorySurfaceContext ctx,
         string surfaceId,
         string scope,

@@ -165,8 +165,8 @@ public partial class OomfiApp :
                 "fonts.set_density"));
 
         // Breadcrumb palette — severity still overrides when warn/err hit.
-        TraceColors.Register("app.run", TraceColors.Error);
-        TraceColors.Register("oomfi", TraceColors.Highlight);
+        TraceColors.Register("app.run", TraceColors.ERROR);
+        TraceColors.Register("oomfi", TraceColors.HIGHLIGHT);
     }
 
     // ════════════════════════════════════════════════════════════════════

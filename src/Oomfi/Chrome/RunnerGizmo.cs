@@ -33,7 +33,7 @@ public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
 
     public override string      GizmoID        => ID;
     public override string      GizmoLabel     => LABEL;
-    public override string      GizmoIcon      => NodeToolsGui.NodeToolsPanelIcon;
+    public override string      GizmoIcon      => NodeToolsGui.NODE_TOOLS_PANEL_ICON;
     public override GizmoAnchor GizmoAnchor    => GizmoAnchor.TopBar;
     public override bool        DefaultVisible => true;
 

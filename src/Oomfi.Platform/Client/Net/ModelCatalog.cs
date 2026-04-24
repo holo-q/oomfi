@@ -22,17 +22,23 @@ public sealed class ModelCatalog
 {
     private static readonly TraceLogger _log = TraceLogger.Get("comfy.model_catalog");
 
+    /// <summary>
+    /// One section in the ComfyUI model catalog (checkpoints, loras, vae, ...).
+    /// Port of <c>client/model_catalog_section.py:ModelCatalogSection</c>.
+    /// </summary>
+    public sealed record Section(string Name, string Label);
+
     // ── Section policy ────────────────────────────────────────────────────
-    private static readonly ImmutableArray<ModelCatalogSection> _sections = [
-        new ModelCatalogSection("checkpoints", "Checkpoints"),
-        new ModelCatalogSection("loras", "LoRAs"),
-        new ModelCatalogSection("vae", "VAEs"),
-        new ModelCatalogSection("controlnet", "ControlNets"),
-        new ModelCatalogSection("clip", "CLIP"),
-        new ModelCatalogSection("clip_vision", "CLIP Vision"),
-        new ModelCatalogSection("diffusion_models", "Diffusion"),
-        new ModelCatalogSection("upscale_models", "Upscalers"),
-        new ModelCatalogSection("embeddings", "Embeddings")
+    private static readonly ImmutableArray<Section> _sections = [
+        new Section("checkpoints", "Checkpoints"),
+        new Section("loras", "LoRAs"),
+        new Section("vae", "VAEs"),
+        new Section("controlnet", "ControlNets"),
+        new Section("clip", "CLIP"),
+        new Section("clip_vision", "CLIP Vision"),
+        new Section("diffusion_models", "Diffusion"),
+        new Section("upscale_models", "Upscalers"),
+        new Section("embeddings", "Embeddings")
     ];
 
     private readonly ComfyClient _client;
@@ -53,7 +59,7 @@ public sealed class ModelCatalog
     /// is. That vocabulary belongs with the catalog actor that fetches and
     /// refreshes it.
     /// </summary>
-    public ImmutableArray<ModelCatalogSection> GetSections() => _sections;
+    public ImmutableArray<Section> GetSections() => _sections;
 
     public string? GetPinFolderHint(PinDef pin)
         => PinAcceptsModel(pin) ? ModelPinFolderHint(pin) : null;
@@ -71,8 +77,8 @@ public sealed class ModelCatalog
     private static bool PinAcceptsModel(PinDef pin)
     {
         List<string>? options  = pin.Options;
-        string           pinName  = pin.Name.ToLowerInvariant();
-        string           typeName = pin.TypeName.ToLowerInvariant();
+        string        pinName  = pin.Name.ToLowerInvariant();
+        string        typeName = pin.TypeName.ToLowerInvariant();
         if (options is not null && options.Take(8).Any(HasModelExtension)) return true;
 
         string[] nameTokens = new[] { "model", "ckpt", "checkpoint", "lora", "vae", "control", "clip", "embedding", "upscale" };
@@ -107,7 +113,7 @@ public sealed class ModelCatalog
         if (node is null) return [];
         NodeTypeDef? tdef = workflow.GetNodeType(node.typeId);
         if (tdef is null) return [];
-        string                         label   = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
+        string                      label   = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
         List<ModelAssignmentTarget> targets = [];
         foreach (PinDef pin in tdef.Inputs)
         {
@@ -145,7 +151,7 @@ public sealed class ModelCatalog
         AsyncThread.Run(async () =>
         {
             Dictionary<string, List<string>> models = new();
-            foreach (ModelCatalogSection section in _sections)
+            foreach (Section section in _sections)
             {
                 List<string> list = section.Name == "embeddings"
                     ? await client.GetEmbeddingsAsync()

@@ -135,10 +135,10 @@ public partial class OomfiApp {
         string primaryAction = "select_output",
         string shiftAction = "show_on_bench") =>
         new() {
-            [nameof(HistoryWindow.State.Scope)]         = scope,
-            [nameof(HistoryWindow.State.Presentation)]  = presentation,
-            [nameof(HistoryWindow.State.PrimaryAction)] = primaryAction,
-            [nameof(HistoryWindow.State.ShiftAction)]   = shiftAction
+            [nameof(HistoryWindow.State.scope)]         = scope,
+            [nameof(HistoryWindow.State.presentation)]  = presentation,
+            [nameof(HistoryWindow.State.primaryAction)] = primaryAction,
+            [nameof(HistoryWindow.State.shiftAction)]   = shiftAction
         };
 
     // ════════════════════════════════════════════════════════════════════

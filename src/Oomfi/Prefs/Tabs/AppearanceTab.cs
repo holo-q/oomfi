@@ -19,8 +19,8 @@ public sealed class AppearanceTab : IPrefTab
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.prefs.appearance");
 
-    private const int DarkMode  = 0;
-    private const int LightMode = 1;
+    private const int DARK_MODE  = 0;
+    private const int LIGHT_MODE = 1;
 
     public string TabId    => "appearance";
     public string TabIcon  => "palette";
@@ -101,15 +101,15 @@ public sealed class AppearanceTab : IPrefTab
 
         ig.TableNextColumn();
         bool modified = prefs.Mode != defaults.Mode;
-        if (ModeSwatchButton("Dark", DarkMode, "theme_mode_dark"))
+        if (ModeSwatchButton("Dark", DARK_MODE, "theme_mode_dark"))
         {
-            prefs.Mode = DarkMode;
+            prefs.Mode = DARK_MODE;
             PersistTheme();
         }
         ig.SameLine();
-        if (ModeSwatchButton("Light", LightMode, "theme_mode_light"))
+        if (ModeSwatchButton("Light", LIGHT_MODE, "theme_mode_light"))
         {
-            prefs.Mode = LightMode;
+            prefs.Mode = LIGHT_MODE;
             PersistTheme();
         }
         if (PrefEditor.ResetButton("theme_mode", modified))
@@ -315,7 +315,7 @@ public sealed class AppearanceTab : IPrefTab
         public Vec4      Accent                     => ToVec4(_prefs.Accent, new Vec4(0.80f, 0.16f, 0.16f, 1.00f));
         public Vec4      AccentBg                   => ToVec4(_prefs.AccentBg, new Vec4(0.61f, 0.23f, 0.23f, 1.00f));
         public float     Brightness                 => _prefs.Brightness;
-        public ThemeMode Mode                       => (_modeOverride ?? _prefs.Mode) == LightMode ? ThemeMode.Light : ThemeMode.Dark;
+        public ThemeMode Mode                       => (_modeOverride ?? _prefs.Mode) == LIGHT_MODE ? ThemeMode.Light : ThemeMode.Dark;
         public bool      FollowSystemTheme          => _followSystemThemeOverride ?? _prefs.FollowSystemTheme;
         public int       NodeSelectionHighlightMode => _selectionModeOverride ?? _prefs.NodeSelectionHighlightMode;
 

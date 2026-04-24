@@ -32,7 +32,7 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
         _catalog        = catalog;
         _activeWorkflow = activeWorkflow;
         _selectedNodeId = selectedNodeId;
-        ImmutableArray<ModelCatalogSection> sections = _catalog.GetSections();
+        ImmutableArray<ModelCatalog.Section> sections = _catalog.GetSections();
         _selectedFolder = sections.Length > 0 ? sections[0].Name : "";
         RequestRefresh();
     }
@@ -51,8 +51,8 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
             return;
         }
 
-        Vec2 avail = ig.GetContentRegionAvail();
-        float     leftW = MathF.Min(180.0f, MathF.Max(140.0f, avail.X * 0.28f));
+        Vec2  avail = ig.GetContentRegionAvail();
+        float leftW = MathF.Min(180.0f, MathF.Max(140.0f, avail.X * 0.28f));
 
         ig.BeginChild("##model_folders", new Vec2(leftW, 0), ImGuiChildFlags.Borders);
         GuiFolders();
@@ -82,12 +82,12 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
 
     private void GuiFolders()
     {
-        foreach (ModelCatalogSection section in _catalog.GetSections())
+        foreach (ModelCatalog.Section section in _catalog.GetSections())
         {
             string folderName = section.Name;
             string label      = section.Label;
-            int count      = Models.TryGetValue(folderName, out List<string>? items) ? items.Count : 0;
-            bool selected   = folderName == _selectedFolder;
+            int    count      = Models.TryGetValue(folderName, out List<string>? items) ? items.Count : 0;
+            bool   selected   = folderName == _selectedFolder;
             if (ig.Selectable($"{label} ({count})", selected))
                 _selectedFolder = folderName;
         }
@@ -103,7 +103,7 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
         }
         foreach (string name in models)
         {
-            bool selected                                         = name == _selectedModel;
+            bool selected                                     = name == _selectedModel;
             if (ig.Selectable(name, selected)) _selectedModel = name;
         }
     }
@@ -205,7 +205,7 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
         _loading       = false;
         if (!Models.ContainsKey(_selectedFolder))
         {
-            ImmutableArray<ModelCatalogSection> sections = _catalog.GetSections();
+            ImmutableArray<ModelCatalog.Section> sections = _catalog.GetSections();
             _selectedFolder = FirstModelKey() ?? (sections.Length > 0 ? sections[0].Name : _selectedFolder);
         }
         if (_selectedModel is not null && (!Models.TryGetValue(_selectedFolder, out List<string>? list) || !list.Contains(_selectedModel)))

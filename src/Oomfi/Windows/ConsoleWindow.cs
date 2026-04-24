@@ -17,7 +17,7 @@ namespace Oomfi;
 /// </summary>
 public sealed class ConsoleWindow : BaseWindow<OomfiApp>
 {
-    private const int MaxEntries = 500;
+    private const int MAX_ENTRIES = 500;
 
     private static readonly Vec4 colInfo    = new(0.7f, 0.7f, 0.7f, 1.0f);
     private static readonly Vec4 colSuccess = new(0.3f, 0.9f, 0.3f, 1.0f);
@@ -40,7 +40,7 @@ public sealed class ConsoleWindow : BaseWindow<OomfiApp>
     public void Log(string text, Vec4? color = null)
     {
         _entries.Add(new LogEntry(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0, text, color ?? colInfo));
-        if (_entries.Count > MaxEntries) _entries.RemoveAt(0);
+        if (_entries.Count > MAX_ENTRIES) _entries.RemoveAt(0);
     }
 
     // ── Event handlers (wired in OomfiApp.Launch) ────────────────────────

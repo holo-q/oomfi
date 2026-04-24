@@ -15,13 +15,13 @@ namespace Oomfi;
 /// </summary>
 public static class NodeToolsGui
 {
-    public const string NodeToolsPanelIcon  = ""; // FA_WRENCH
-    public const string NodeToolsPanelLabel = "Node Tools";
+    public const string NODE_TOOLS_PANEL_ICON  = ""; // FA_WRENCH
+    public const string NODE_TOOLS_PANEL_LABEL = "Node Tools";
 
     /// <summary>Render the stable host label for node-tools surfaces.</summary>
     public static void GuiTitle(bool subdued = true)
     {
-        string label = $"{NodeToolsPanelIcon}  {NodeToolsPanelLabel}";
+        string label = $"{NODE_TOOLS_PANEL_ICON}  {NODE_TOOLS_PANEL_LABEL}";
         if (subdued) ig.TextDisabled(label);
         else ig.Text(label);
     }

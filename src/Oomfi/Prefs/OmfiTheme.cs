@@ -14,8 +14,8 @@ namespace Oomfi;
 /// </summary>
 public sealed class OmfiTheme
 {
-    private const int DarkMode  = 0;
-    private const int LightMode = 1;
+    private const int DARK_MODE  = 0;
+    private const int LIGHT_MODE = 1;
 
     private static readonly TraceLogger log = TraceLogger.Get("oomfi.theme");
 
@@ -54,7 +54,7 @@ public sealed class OmfiTheme
         int            current = GetEffectiveMode();
         OmfiThemePrefs prefs   = ThemePrefs();
         prefs.FollowSystemTheme = false;
-        prefs.Mode              = current == LightMode ? DarkMode : LightMode;
+        prefs.Mode              = current == LIGHT_MODE ? DARK_MODE : LIGHT_MODE;
         ApplyAndSave();
     }
 
@@ -64,13 +64,13 @@ public sealed class OmfiTheme
     {
         OmfiThemePrefs prefs = ThemePrefs();
         if (prefs.FollowSystemTheme) return "circle-half-stroke";
-        return GetEffectiveMode() == LightMode ? "sun" : "moon";
+        return GetEffectiveMode() == LIGHT_MODE ? "sun" : "moon";
     }
 
     public string GetModeTooltip()
     {
         OmfiThemePrefs prefs   = ThemePrefs();
-        string            current = GetEffectiveMode() == LightMode ? "light" : "dark";
+        string            current = GetEffectiveMode() == LIGHT_MODE ? "light" : "dark";
         if (prefs.FollowSystemTheme)
         {
             return $"Following the automatic day/night heuristic and currently {current}. " +
@@ -93,7 +93,7 @@ public sealed class OmfiTheme
         public Vec4      Accent                     => ToVec4(_prefs.Accent, new Vec4(0.80f, 0.16f, 0.16f, 1.00f));
         public Vec4      AccentBg                   => ToVec4(_prefs.AccentBg, new Vec4(0.61f, 0.23f, 0.23f, 1.00f));
         public float     Brightness                 => _prefs.Brightness;
-        public ThemeMode Mode                       => _prefs.Mode == LightMode ? ThemeMode.Light : ThemeMode.Dark;
+        public ThemeMode Mode                       => _prefs.Mode == LIGHT_MODE ? ThemeMode.Light : ThemeMode.Dark;
         public bool      FollowSystemTheme          => _prefs.FollowSystemTheme;
         public int       NodeSelectionHighlightMode => _prefs.NodeSelectionHighlightMode;
 
