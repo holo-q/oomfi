@@ -5,14 +5,11 @@ using Vibekit.Tracing;
 // Port of oomfi/app_menu_mixin.py — menu commands + workflow tab strip.
 //
 // Python uses `@MenuManager.menu('File/Open...', icon=…, enabled=lambda self: …)`
-// decorators on instance methods. The C# equivalent is a method attribute
-// (see `MenuCommandAttribute`) that the MenuManager scanner reads by
-// reflection — same mental model, typed instead of string-keyed.
-//
-// TODO[integration]: the real `MenuCommandAttribute` + `MenuManager.ScanObject`
-// API is owned by Vibekit.Platform. Until that lands, the methods exist with
-// the expected body and the attribute references become real once the
-// attribute type is defined in vibekit.
+// decorators on instance methods. The C# port uses [MenuCommand] plus the
+// Vibekit.Platform.Menus source generator: every decorated method on an
+// IMenuProvider partial class emits a BuildGeneratedMenu that MenuManager
+// calls during the post-OnSetup scan. Same mental model, typed instead of
+// string-keyed, no reflection at runtime.
 namespace Oomfi;
 
 public partial class OomfiApp
