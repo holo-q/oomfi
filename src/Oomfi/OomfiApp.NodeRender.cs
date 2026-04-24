@@ -22,10 +22,6 @@ public partial class OomfiApp {
         _nodeRegistry ?? throw new InvalidOperationException("OomfiApp.Registry accessed before OnSetup.");
 
     public NodeEditorWidget? ActiveEditorWidget => _windowset?.editor?.ActiveWidget;
-    public float             ActiveCanvasZoom   => ActiveEditorWidget?.Canvas.zoom ?? 1.0f;
-
-    public void SyncPromptShortcutCapture() => ActiveEditorWidget?.Overlays._sync_shortcut_capture();
-    public void ReleasePromptShortcutCapture() => ActiveEditorWidget?.Overlays.ReleaseShortcutCapture();
 
     /// <summary>
     /// Port of Python ``_build_node_render_delegate``. Python pulls the class

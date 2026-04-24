@@ -64,13 +64,13 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 
     public void RefreshPromptShortcutCapture()
     {
-        _host?.SyncPromptShortcutCapture();
+        _host?.ActiveEditorWidget?.Overlays._sync_shortcut_capture();
         _log.TraceEvent("comfy.delegate.shortcut.refresh");
     }
 
     public void ReleasePromptShortcutCapture()
     {
-        _host?.ReleasePromptShortcutCapture();
+        _host?.ActiveEditorWidget?.Overlays.ReleaseShortcutCapture();
         _log.TraceEvent("comfy.delegate.shortcut.release");
     }
 
@@ -80,7 +80,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 
     private NodeEditorWidget? GetActiveEditorWidget() => _host?.ActiveEditorWidget;
 
-    private float GetActiveCanvasZoom() => _host?.ActiveCanvasZoom ?? 1.0f;
+    private float GetActiveCanvasZoom() => _host?.ActiveEditorWidget?.Canvas.zoom ?? 1.0f;
 
     private bool IsMissing(NodeTypeDef? typeDef)
     {
