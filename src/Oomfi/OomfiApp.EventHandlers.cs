@@ -149,7 +149,7 @@ public partial class OomfiApp
         CreateWindows();
         ConnectWindows(window);
         ConnectMenus(false, false);
-        menuManager?.AddProvider(this);
+        menuManager?.AddProvider((Vibekit.Platform.Menus.IMenuContributor)this);
         BindMenuTabs(menuManager);
         ConnectPalette([]);
         ConnectTheme(_theme.Apply, _theme.Signature);
@@ -321,7 +321,7 @@ public partial class OomfiApp
     {
         menuManager = new Vibekit.Platform.Menus.MenuManager(menuKeybinds);
         menuManager.RegisterWindows(window);
-        if (scan) menuManager.AddProvider(this);
+        if (scan) menuManager.AddProvider((Vibekit.Platform.Menus.IMenuContributor)this);
         _log.TraceEvent("app.menus.connected", $"scan={scan} quit={quit}");
     }
 

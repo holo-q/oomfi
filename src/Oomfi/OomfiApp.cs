@@ -59,11 +59,7 @@ namespace Oomfi;
 ///   Connection flow: Server menu → Connect() → fetch /object_info →
 ///   hydrate registry → create WorkflowGraph → wire into NodesWindow.
 /// </summary>
-public partial class OomfiApp :
-    AppKit,
-    IComfyRenderHost,
-    Vibekit.Platform.Keybinds.IKeybindProvider,
-    IMenuContributor {
+public partial class OomfiApp : AppKit, IComfyRenderHost {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.app");
 
     // --- identity ----------------------------------------------------------
@@ -445,7 +441,7 @@ public partial class OomfiApp :
         keybinds.Register("default", "escape", Quit);
 
         menuKeybinds.Clear();
-        menuKeybinds.AddProvider(this);
+        menuKeybinds.AddProvider((Vibekit.Platform.Keybinds.IKeybindProvider)this);
         _log.TraceEvent("keybinds.reload", "core=f5,escape menu=shortcuts");
     }
 
