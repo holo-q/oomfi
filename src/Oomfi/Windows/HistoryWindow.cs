@@ -53,10 +53,10 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindowConfig, OomfiApp>
             App.Net.DeleteHistoryEntry);
     }
 
-    private string Scope         => State.Scope;
-    private string Presentation  => State.Presentation;
-    private string PrimaryAction => State.PrimaryAction;
-    private string ShiftAction   => State.ShiftAction;
+    private string Scope         => state.Scope;
+    private string Presentation  => state.Presentation;
+    private string PrimaryAction => state.PrimaryAction;
+    private string ShiftAction   => state.ShiftAction;
 
     private static WorkflowOutputHistory ResolveOutputHistory(OomfiApp app)
     {
@@ -74,28 +74,28 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindowConfig, OomfiApp>
     private void SetScope(string value)
     {
         if (Scope == value) return;
-        State = State with { Scope = value };
+        state = state with { Scope = value };
         _log.TraceEvent("history.window.scope", value);
     }
 
     private void SetPresentation(string value)
     {
         if (Presentation == value) return;
-        State = State with { Presentation = value };
+        state = state with { Presentation = value };
         _log.TraceEvent("history.window.presentation", value);
     }
 
     private void SetPrimaryAction(string value)
     {
         if (PrimaryAction == value) return;
-        State = State with { PrimaryAction = value };
+        state = state with { PrimaryAction = value };
         _log.TraceEvent("history.window.primary_action", value);
     }
 
     private void SetShiftAction(string value)
     {
         if (ShiftAction == value) return;
-        State = State with { ShiftAction = value };
+        state = state with { ShiftAction = value };
         _log.TraceEvent("history.window.shift_action", value);
     }
 

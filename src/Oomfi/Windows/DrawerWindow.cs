@@ -109,15 +109,15 @@ public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
         if (!ig.BeginPopup("##drawer_settings")) return;
         try
         {
-            bool showMeta = State.ShowNodeMeta;
+            bool showMeta = state.ShowNodeMeta;
             if (ig.Checkbox("Show ID / Type line", ref showMeta))
             {
                 _log.TraceTransition(
                     "drawer.show_meta",
-                    State.ShowNodeMeta ? "on" : "off",
+                    state.ShowNodeMeta ? "on" : "off",
                     showMeta ? "on" : "off");
                 _lastShowMetaTrace = showMeta;
-                State = State with { ShowNodeMeta = showMeta };
+                state = state with { ShowNodeMeta = showMeta };
             }
         }
         finally
@@ -158,7 +158,7 @@ public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
             try
             {
                 ig.TextUnformatted(title);
-                if (State.ShowNodeMeta)
+                if (state.ShowNodeMeta)
                 {
                     string meta                      = $"ID: {nodeId}";
                     if (title != nodeTypeId) meta = $"{meta}  Type: {nodeTypeId}";
