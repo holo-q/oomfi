@@ -1,33 +1,23 @@
 using System.Reflection;
-using System.Text.Json.Nodes;
 using Vibekit.Platform.Layout;
 
 namespace Oomfi;
 
-/// <summary>Per-window layout config stored under the window's layout slot.</summary>
-public sealed record HistoryWindowConfig(
-    string Scope = "global",
-    string Presentation = "table",
-    string PrimaryAction = "select_output",
-    string ShiftAction = "show_on_bench") : ILayoutState
+/// <summary>Per-window layout state stored under the window's layout slot.</summary>
+public sealed record HistoryWindowConfig
 {
-    public JsonObject ToJsonObject() =>
-        new()
-        {
-            ["scope"]          = Scope,
-            ["presentation"]   = Presentation,
-            ["primary_action"] = PrimaryAction,
-            ["shift_action"]   = ShiftAction
-        };
+    public string Scope         { get; init; } = "global";
+    public string Presentation  { get; init; } = "table";
+    public string PrimaryAction { get; init; } = "select_output";
+    public string ShiftAction   { get; init; } = "show_on_bench";
 }
 
 /// <summary>Global-first output history with workflow drill-down.</summary>
-public sealed class HistoryWindow : BaseWindow<OomfiApp>
+public sealed class HistoryWindow : BaseWindow<HistoryWindowConfig, OomfiApp>
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.history");
 
     private readonly HistorySurfaceContext _ctx;
-    private          HistoryWindowConfig   _layout = new();
 
     public override string  Title => "History";
     public override string? Icon  => null;
@@ -63,21 +53,10 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
             App.Net.DeleteHistoryEntry);
     }
 
-    public override JsonObject? CaptureLayoutState() => _layout.ToJsonObject();
-
-    public override ILayoutState? DecodeLayoutState(JsonObject config) => DecodeHistoryWindowConfig(config);
-
-    public override void RestoreLayoutState(ILayoutState? state)
-    {
-        _layout = state as HistoryWindowConfig ?? new HistoryWindowConfig();
-        _log.TraceEvent("history.window.layout.restored",
-            $"scope={Scope} presentation={Presentation} primary={PrimaryAction} shift={ShiftAction}");
-    }
-
-    private string Scope         => _layout.Scope;
-    private string Presentation  => _layout.Presentation;
-    private string PrimaryAction => _layout.PrimaryAction;
-    private string ShiftAction   => _layout.ShiftAction;
+    private string Scope         => State.Scope;
+    private string Presentation  => State.Presentation;
+    private string PrimaryAction => State.PrimaryAction;
+    private string ShiftAction   => State.ShiftAction;
 
     private static WorkflowOutputHistory ResolveOutputHistory(OomfiApp app)
     {
@@ -92,77 +71,31 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
         throw new InvalidOperationException("HistoryWindow constructed before OomfiApp output history exists.");
     }
 
-    private static HistoryWindowConfig DecodeHistoryWindowConfig(JsonObject raw)
-    {
-        string scope                                       = ReadString(raw, "scope", "global");
-        if (!Contains(HistorySurface.Scopes, scope)) scope = "global";
-
-        string presentation                                                     = ReadString(raw, "presentation", "table");
-        if (!Contains(HistorySurface.Presentations, presentation)) presentation = "table";
-
-        string primaryAction                              = ReadString(raw, "primary_action", "select_output");
-        if (!ContainsAction(primaryAction)) primaryAction = "select_output";
-
-        string shiftAction                            = ReadString(raw, "shift_action", "show_on_bench");
-        if (!ContainsAction(shiftAction)) shiftAction = "show_on_bench";
-
-        return new HistoryWindowConfig(
-            scope,
-            presentation,
-            primaryAction,
-            shiftAction);
-    }
-
-    private static string ReadString(JsonObject raw, string key, string fallback)
-    {
-        if (!raw.TryGetPropertyValue(key, out JsonNode? value) || value is null) return fallback;
-        string converted = value.GetValueKind() == JsonValueKind.String
-            ? value.GetValue<string>()
-            : value.ToString();
-        return string.IsNullOrEmpty(converted) ? fallback : converted;
-    }
-
-    private static bool Contains(IReadOnlyList<string> values, string candidate)
-    {
-        for (int i = 0; i < values.Count; i++)
-            if (values[i] == candidate)
-                return true;
-        return false;
-    }
-
-    private static bool ContainsAction(string candidate)
-    {
-        for (int i = 0; i < HistorySurface.Actions.Count; i++)
-            if (HistorySurface.Actions[i].Name == candidate)
-                return true;
-        return false;
-    }
-
     private void SetScope(string value)
     {
         if (Scope == value) return;
-        _layout = _layout with { Scope = value };
+        State = State with { Scope = value };
         _log.TraceEvent("history.window.scope", value);
     }
 
     private void SetPresentation(string value)
     {
         if (Presentation == value) return;
-        _layout = _layout with { Presentation = value };
+        State = State with { Presentation = value };
         _log.TraceEvent("history.window.presentation", value);
     }
 
     private void SetPrimaryAction(string value)
     {
         if (PrimaryAction == value) return;
-        _layout = _layout with { PrimaryAction = value };
+        State = State with { PrimaryAction = value };
         _log.TraceEvent("history.window.primary_action", value);
     }
 
     private void SetShiftAction(string value)
     {
         if (ShiftAction == value) return;
-        _layout = _layout with { ShiftAction = value };
+        State = State with { ShiftAction = value };
         _log.TraceEvent("history.window.shift_action", value);
     }
 

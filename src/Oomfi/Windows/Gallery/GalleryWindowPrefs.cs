@@ -12,7 +12,8 @@ namespace Oomfi;
 /// <see cref="ThumbnailSize"/> is pixels per tile side (64–256).
 /// <see cref="SortOrder"/> is one of 'newest' | 'oldest' | 'name_asc' | 'name_desc'.
 ///
-/// TODO[integration]: WindowPrefs base (vibekit/platform/storage).
+/// TODO: thread this through GalleryWindow's BaseWindow&lt;GalleryWindowPrefs,
+/// OomfiApp&gt; (not yet migrated) so the state persists per layout preset.
 /// </summary>
 public sealed class GalleryWindowPrefs
 {

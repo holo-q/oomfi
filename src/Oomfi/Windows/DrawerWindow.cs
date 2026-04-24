@@ -1,4 +1,3 @@
-using System.Text.Json.Nodes;
 using Vibekit.Core.Widgets;
 
 namespace Oomfi;
@@ -16,14 +15,13 @@ namespace Oomfi;
 /// maintains independent multiline editor state (cursor, selection, undo)
 /// while sharing the same ComfyUI widget vocabulary.
 /// </summary>
-public sealed class DrawerWindow : BaseWindow<OomfiApp>
+public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.drawer");
 
-    private readonly ParamSurface       _params;
-    private          string?            _lastWorkflowTrace;
-    private          bool?              _lastShowMetaTrace;
-    private          DrawerWindowConfig _layout = new();
+    private readonly ParamSurface _params;
+    private          string?      _lastWorkflowTrace;
+    private          bool?        _lastShowMetaTrace;
 
     public override string  Title => "Drawer";
     public override string? Icon  => null;
@@ -89,17 +87,6 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
         }
     }
 
-    public override JsonObject? CaptureLayoutState() => _layout.ToJsonObject();
-
-    public override ILayoutState? DecodeLayoutState(JsonObject config) => DecodeLayout(config);
-
-    public override void RestoreLayoutState(ILayoutState? state)
-    {
-        _layout = state as DrawerWindowConfig ?? new DrawerWindowConfig();
-        _log.TraceEvent("drawer.window.layout.restored",
-            $"show_meta={_layout.ShowNodeMeta}");
-    }
-
     private void TraceWorkflowTarget(WorkflowGraph? workflow)
     {
         string? workflowId = App.ActiveWorkflowId;
@@ -122,15 +109,15 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
         if (!ig.BeginPopup("##drawer_settings")) return;
         try
         {
-            bool showMeta = _layout.ShowNodeMeta;
+            bool showMeta = State.ShowNodeMeta;
             if (ig.Checkbox("Show ID / Type line", ref showMeta))
             {
                 _log.TraceTransition(
                     "drawer.show_meta",
-                    _layout.ShowNodeMeta ? "on" : "off",
+                    State.ShowNodeMeta ? "on" : "off",
                     showMeta ? "on" : "off");
                 _lastShowMetaTrace = showMeta;
-                _layout            = _layout with { ShowNodeMeta = showMeta };
+                State = State with { ShowNodeMeta = showMeta };
             }
         }
         finally
@@ -171,7 +158,7 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
             try
             {
                 ig.TextUnformatted(title);
-                if (_layout.ShowNodeMeta)
+                if (State.ShowNodeMeta)
                 {
                     string meta                      = $"ID: {nodeId}";
                     if (title != nodeTypeId) meta = $"{meta}  Type: {nodeTypeId}";
@@ -220,22 +207,10 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
         }
     }
 
-    private static DrawerWindowConfig DecodeLayout(JsonObject raw)
-    {
-        if (!raw.TryGetPropertyValue("show_node_meta", out JsonNode? value) || value is null)
-            return new DrawerWindowConfig();
-        if (value.GetValueKind() == JsonValueKind.True) return new DrawerWindowConfig(true);
-        if (value.GetValueKind() == JsonValueKind.False) return new DrawerWindowConfig(false);
-        return new DrawerWindowConfig(bool.TryParse(value.ToString(), out bool parsed) && parsed);
-    }
 }
 
-/// <summary>Per-window layout config stored under the window's layout slot.</summary>
-public sealed record DrawerWindowConfig(bool ShowNodeMeta = false) : ILayoutState
+/// <summary>Per-window layout state stored under the window's layout slot.</summary>
+public sealed record DrawerWindowConfig
 {
-    public JsonObject ToJsonObject() =>
-        new()
-        {
-            ["show_node_meta"] = ShowNodeMeta
-        };
+    public bool ShowNodeMeta { get; init; } = false;
 }

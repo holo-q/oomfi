@@ -381,11 +381,11 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         };
     }
 
-    public override ILayoutState? DecodeLayoutState(JsonObject config) => NodesWindowLayoutState.FromConfig(config);
-
-    public override void RestoreLayoutState(ILayoutState? state)
+    public override void RestoreLayoutState(JsonObject? config)
     {
-        _layoutState = state as NodesWindowLayoutState ?? new NodesWindowLayoutState();
+        _layoutState = config is not null
+            ? NodesWindowLayoutState.FromConfig(config)
+            : new NodesWindowLayoutState();
         _showPalette = _layoutState.ShowPalette;
         _layoutEditorSessions.Clear();
         if (_layoutState.EditorSessions is not null)
@@ -812,7 +812,7 @@ public sealed record NodesWindowLayoutState(
     bool ShowPalette = true,
     IReadOnlyDictionary<string, EditorSessionState>? EditorSessions = null,
     TopToolbarMode TopToolbarMode = TopToolbarMode.Floating,
-    QueuePlacement QueuePlacement = QueuePlacement.Card) : ILayoutState
+    QueuePlacement QueuePlacement = QueuePlacement.Card)
 {
     public JsonObject ToJsonObject()
     {

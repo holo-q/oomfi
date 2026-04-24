@@ -127,7 +127,9 @@ public partial class OomfiApp
     private static Dictionary<string, object> MkDrawerLayoutConfig(bool showNodeMeta) =>
         new()
         {
-            ["show_node_meta"] = showNodeMeta
+            // Keys match DrawerWindowConfig property names so SectionSerializer
+            // reflection picks them up at restore time.
+            [nameof(DrawerWindowConfig.ShowNodeMeta)] = showNodeMeta
         };
 
     /// <summary>
@@ -143,10 +145,10 @@ public partial class OomfiApp
         string shiftAction = "show_on_bench") =>
         new()
         {
-            ["scope"]          = scope,
-            ["presentation"]   = presentation,
-            ["primary_action"] = primaryAction,
-            ["shift_action"]   = shiftAction
+            [nameof(HistoryWindowConfig.Scope)]         = scope,
+            [nameof(HistoryWindowConfig.Presentation)]  = presentation,
+            [nameof(HistoryWindowConfig.PrimaryAction)] = primaryAction,
+            [nameof(HistoryWindowConfig.ShiftAction)]   = shiftAction
         };
 
     // ════════════════════════════════════════════════════════════════════
