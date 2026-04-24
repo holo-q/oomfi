@@ -29,24 +29,24 @@ public static class GuiRunnerPanel
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.runner.panel");
 
     // Stacked inline bars, matching the 3px bars in ComfyUI's QueueInlineProgress.
-    private const float InlineBarHeight = 3.0f;
+    private const float INLINE_BAR_HEIGHT = 3.0f;
 
     // Muted text alpha for chips. Theme-derived so light/dark both stay readable.
-    private const float ChipTextAlpha       = 0.72f;
-    private const float ChipTextActiveAlpha = 0.95f;
+    private const float CHIP_TEXT_ALPHA       = 0.72f;
+    private const float CHIP_TEXT_ACTIVE_ALPHA = 0.95f;
 
     // Width of the small chevron half of the split button.
-    private const float DropdownChevronWidth = 22.0f;
+    private const float DROPDOWN_CHEVRON_WIDTH = 22.0f;
 
     // Visual width of the batch count spinner's numeric field.
-    private const float BatchInputWidth = 40.0f;
+    private const float BATCH_INPUT_WIDTH = 40.0f;
 
-    private const string IconPlay        = "\uf04b";
-    private const string IconForwardStep = "\uf051";
-    private const string IconForwardFast = "\uf050";
-    private const string IconStop        = "\uf04d";
-    private const string IconXmark       = "\uf00d";
-    private const string IconCaretDown   = "\uf0d7";
+    private const string ICON_PLAY        = "\uf04b";
+    private const string ICON_FORWARD_STEP = "\uf051";
+    private const string ICON_FORWARD_FAST = "\uf050";
+    private const string ICON_STOP        = "\uf04d";
+    private const string ICON_XMARK       = "\uf00d";
+    private const string ICON_CARET_DOWN   = "\uf0d7";
 
     /// <summary>Emit the runner control row + inline progress bars.</summary>
     public static void Gui(AppNet server, ServerExecutionView view, bool compact = false, bool showProgress = true)
@@ -100,7 +100,7 @@ public static class GuiRunnerPanel
 
         ig.SameLine(0.0f, 0.0f);
         string popupId = "##runner_mode_popup";
-        if (ig.Button($"{IconCaretDown}##runner_mode", new Vec2(DropdownChevronWidth, 0.0f)))
+        if (ig.Button($"{ICON_CARET_DOWN}##runner_mode", new Vec2(DROPDOWN_CHEVRON_WIDTH, 0.0f)))
         {
             _log.TraceEvent("runner.mode.popup.opened", $"mode={view.RunMode}");
             ig.OpenPopup(popupId);
@@ -118,9 +118,9 @@ public static class GuiRunnerPanel
         RunMode current    = view.RunMode;
         RunMode normalized = current == RunMode.InstantRunning ? RunMode.InstantIdle : current;
 
-        GuiModeMenuItem(server, normalized, RunMode.Manual, IconPlay, "Run");
-        GuiModeMenuItem(server, normalized, RunMode.OnChange, IconForwardStep, "Run (On Change)");
-        GuiModeMenuItem(server, normalized, RunMode.InstantIdle, IconForwardFast, "Run (Instant)");
+        GuiModeMenuItem(server, normalized, RunMode.Manual, ICON_PLAY, "Run");
+        GuiModeMenuItem(server, normalized, RunMode.OnChange, ICON_FORWARD_STEP, "Run (On Change)");
+        GuiModeMenuItem(server, normalized, RunMode.InstantIdle, ICON_FORWARD_FAST, "Run (Instant)");
     }
 
     private static void GuiModeMenuItem(
@@ -158,10 +158,10 @@ public static class GuiRunnerPanel
     {
         return mode switch
         {
-            RunMode.Manual      => (IconPlay, "Run"),
-            RunMode.OnChange    => (IconForwardStep, "Run (On Change)"),
-            RunMode.InstantIdle => (IconForwardFast, "Run (Instant)"),
-            var _               => (IconStop, "Stop")
+            RunMode.Manual      => (ICON_PLAY, "Run"),
+            RunMode.OnChange    => (ICON_FORWARD_STEP, "Run (On Change)"),
+            RunMode.InstantIdle => (ICON_FORWARD_FAST, "Run (Instant)"),
+            var _               => (ICON_STOP, "Stop")
         };
     }
 
@@ -182,7 +182,7 @@ public static class GuiRunnerPanel
         ig.EndDisabled();
 
         ig.SameLine(0.0f, 2.0f);
-        ig.SetNextItemWidth(BatchInputWidth);
+        ig.SetNextItemWidth(BATCH_INPUT_WIDTH);
         int newValue = batch;
         if (ig.InputInt("##value", ref newValue, 0, 0))
         {
@@ -210,7 +210,7 @@ public static class GuiRunnerPanel
     {
         bool enabled = view.Executing || view.ActiveCount > 0;
         ig.BeginDisabled(!enabled);
-        string label = compact ? IconXmark : $"{IconXmark}  Cancel";
+        string label = compact ? ICON_XMARK : $"{ICON_XMARK}  Cancel";
         if (ig.Button(label))
         {
             _log.TraceEvent(
@@ -227,7 +227,7 @@ public static class GuiRunnerPanel
         if (count <= 0) return;
 
         Vec4 text        = ig.GetStyle().Colors[(int)ImGuiCol.Text];
-        float     alphaFactor = count > 0 ? ChipTextActiveAlpha : ChipTextAlpha;
+        float     alphaFactor = count > 0 ? CHIP_TEXT_ACTIVE_ALPHA : CHIP_TEXT_ALPHA;
         string     label       = compact ? count.ToString() : $"{count} active";
         ig.TextColored(new Vec4(text.X, text.Y, text.Z, text.W * alphaFactor), label);
     }
@@ -237,8 +237,8 @@ public static class GuiRunnerPanel
         float total   = TotalProgress(view);
         float current = view.Executing ? (float)view.Progress : 0.0f;
 
-        ig.ProgressBar(total, new Vec2(-1.0f, InlineBarHeight), "");
-        ig.ProgressBar(current, new Vec2(-1.0f, InlineBarHeight), "");
+        ig.ProgressBar(total, new Vec2(-1.0f, INLINE_BAR_HEIGHT), "");
+        ig.ProgressBar(current, new Vec2(-1.0f, INLINE_BAR_HEIGHT), "");
     }
 
     private static float TotalProgress(ServerExecutionView view)

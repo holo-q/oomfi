@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+
 using Vibekit.Platform.Layout;
 using Vibekit.Tracing;
 // LayoutPanelBlueprint/LayoutSplitBlueprint expect Vibekit.Platform.Layout.DockSide
@@ -19,37 +20,34 @@ using DockSide = Vibekit.Platform.Layout.DockSide;
 // Oomfi.Prefs.
 namespace Oomfi;
 
-public partial class OomfiApp
-{
+public partial class OomfiApp {
     // ════════════════════════════════════════════════════════════════════
     // Constants
     // ════════════════════════════════════════════════════════════════════
 
-    public const  string NodesLayoutName = "Nodes";
-    public const  string BenchLayoutName = "Bench";
-    private const string NodesWindowName = "Nodes";
+    public const  string NODES_LAYOUT_NAME = "Nodes";
+    public const  string BENCH_LAYOUT_NAME = "Bench";
+    private const string NODES_WINDOW_NAME = "Nodes";
 
     /// <summary>
     /// Window-type → persisted layout name mapping. The Python source keys
     /// this by `type` objects; in C# we key by `Type` with the same name
     /// value.
     /// </summary>
-    private static readonly Dictionary<Type, string> _layoutWindowNames = new()
-    {
+    private static readonly Dictionary<Type, string> _layoutWindowNames = new() {
         [typeof(BenchWindow)]       = "Bench",
         [typeof(ConsoleWindow)]     = "Console",
         [typeof(DrawerWindow)]      = "Drawer",
         [typeof(GalleryWindow)]     = "Gallery",
         [typeof(HistoryWindow)]     = "History",
-        [typeof(NodesWindow)]       = NodesWindowName,
+        [typeof(NodesWindow)]       = NODES_WINDOW_NAME,
         [typeof(PreferencesWindow)] = "Preferences",
         [typeof(PreviewWindow)]     = "Preview",
         [typeof(PropertiesWindow)]  = "Properties",
         [typeof(QueueWindow)]       = "Queue"
     };
 
-    private static string GetLayoutWindowName(object @ref)
-    {
+    private static string GetLayoutWindowName(object @ref) {
         if (@ref is string s) return s;
         if (@ref is Type t)
             return _layoutWindowNames.TryGetValue(t, out string? n) ? n : t.Name;
@@ -59,26 +57,21 @@ public partial class OomfiApp
     // LayoutBlueprint.WindowConfig is a JsonObject carrier keyed by window name.
     // Built-in presets still author defaults with small dictionaries because the
     // values are literal knobs, then normalize once at the layout boundary.
-    private static Dictionary<string, JsonObject> GetLayoutWindowConfig(
-        Dictionary<object, Dictionary<string, object>> config)
-    {
+    private static Dictionary<string, JsonObject> GetLayoutWindowConfig(Dictionary<object, Dictionary<string, object>> config) {
         Dictionary<string, JsonObject> result = new();
         foreach ((object @ref, Dictionary<string, object> value) in config)
             result[GetLayoutWindowName(@ref)] = JsonObjectFromConfig(value);
         return result;
     }
 
-    private static Dictionary<string, JsonObject> GetLayoutWindowConfig(
-        Dictionary<string, JsonObject> config)
-    {
+    private static Dictionary<string, JsonObject> GetLayoutWindowConfig(Dictionary<string, JsonObject> config) {
         Dictionary<string, JsonObject> result = new();
         foreach ((string name, JsonObject value) in config)
             result[name] = CloneJsonObject(value);
         return result;
     }
 
-    private static JsonObject JsonObjectFromConfig(IReadOnlyDictionary<string, object> config)
-    {
+    private static JsonObject JsonObjectFromConfig(IReadOnlyDictionary<string, object> config) {
         JsonObject result = new();
         foreach ((string key, object value) in config)
             result[key] = JsonValue.Create(value);
@@ -107,8 +100,7 @@ public partial class OomfiApp
         string shiftAction,
         bool loadEmbeddedWorkflowOnClick,
         string historyScope = "active_workflow") =>
-        new()
-        {
+        new() {
             ["mode"]                            = mode,
             ["presentation"]                    = presentation,
             ["primary_action"]                  = primaryAction,
@@ -125,8 +117,7 @@ public partial class OomfiApp
     /// config system instead of becoming another one-off prefs channel.
     /// </summary>
     private static Dictionary<string, object> MkDrawerLayoutConfig(bool showNodeMeta) =>
-        new()
-        {
+        new() {
             // Keys match DrawerWindowConfig property names so SectionSerializer
             // reflection picks them up at restore time.
             [nameof(DrawerWindowConfig.ShowNodeMeta)] = showNodeMeta
@@ -143,12 +134,11 @@ public partial class OomfiApp
         string presentation,
         string primaryAction = "select_output",
         string shiftAction = "show_on_bench") =>
-        new()
-        {
-            [nameof(HistoryWindowConfig.Scope)]         = scope,
-            [nameof(HistoryWindowConfig.Presentation)]  = presentation,
-            [nameof(HistoryWindowConfig.PrimaryAction)] = primaryAction,
-            [nameof(HistoryWindowConfig.ShiftAction)]   = shiftAction
+        new() {
+            [nameof(HistoryWindow.State.Scope)]         = scope,
+            [nameof(HistoryWindow.State.Presentation)]  = presentation,
+            [nameof(HistoryWindow.State.PrimaryAction)] = primaryAction,
+            [nameof(HistoryWindow.State.ShiftAction)]   = shiftAction
         };
 
     // ════════════════════════════════════════════════════════════════════
@@ -165,13 +155,10 @@ public partial class OomfiApp
     // positional ctors). We rebuild the blueprints using C# object-initializer
     // syntax and project Type[] → string[] through WindowsByType/WindowConfig
     // so the Python-flavored Type-keyed authoring stays readable.
-    private static readonly LayoutBlueprint _nodesLayoutBlueprint = new()
-    {
+    private static readonly LayoutBlueprint _nodesLayoutBlueprint = new() {
         OpenWindows = WindowsByType(typeof(NodesWindow)),
-        Panels =
-        [
-            new LayoutPanelBlueprint
-            {
+        Panels = [
+            new LayoutPanelBlueprint {
                 PanelId   = "inspect",
                 Direction = DockSide.Right,
                 Ratio     = 0.33f,
@@ -186,8 +173,7 @@ public partial class OomfiApp
             }
         ],
         Root = null,
-        WindowConfig = GetLayoutWindowConfig(new Dictionary<object, Dictionary<string, object>>
-        {
+        WindowConfig = GetLayoutWindowConfig(new Dictionary<object, Dictionary<string, object>> {
             [typeof(DrawerWindow)] = MkDrawerLayoutConfig(false),
             [typeof(HistoryWindow)] = MkHistoryLayoutConfig(
                 "workflow",
@@ -204,48 +190,41 @@ public partial class OomfiApp
         })
     };
 
-    private static readonly LayoutBlueprint _benchLayoutBlueprint = new()
-    {
+    private static readonly LayoutBlueprint _benchLayoutBlueprint = new() {
         OpenWindows = WindowsByType(
             typeof(DrawerWindow),
             typeof(BenchWindow),
             typeof(GalleryWindow),
             typeof(HistoryWindow)),
         Panels = [],
-        Root = new LayoutSplitBlueprint
-        {
+        Root = new LayoutSplitBlueprint {
             Direction = DockSide.Left,
             Ratio     = 0.24f,
             SplitId   = "bench_shell",
-            AtDir = new LayoutPanelBlueprint
-            {
+            AtDir = new LayoutPanelBlueprint {
                 PanelId   = "drawer",
                 Direction = DockSide.Left,
                 Ratio     = 0.24f,
                 Windows   = WindowsByType(typeof(DrawerWindow))
             },
-            Opposite = new LayoutSplitBlueprint
-            {
+            Opposite = new LayoutSplitBlueprint {
                 Direction = DockSide.Down,
                 Ratio     = 0.24f,
                 SplitId   = "bench_main",
-                AtDir = new LayoutPanelBlueprint
-                {
+                AtDir = new LayoutPanelBlueprint {
                     PanelId   = "history",
                     Direction = DockSide.Down,
                     Ratio     = 0.24f,
                     Windows   = WindowsByType(typeof(HistoryWindow), typeof(GalleryWindow))
                 },
-                Opposite = new LayoutPanelBlueprint
-                {
+                Opposite = new LayoutPanelBlueprint {
                     PanelId   = "bench",
                     Direction = DockSide.Main,
                     Windows   = WindowsByType(typeof(BenchWindow))
                 }
             }
         },
-        WindowConfig = GetLayoutWindowConfig(new Dictionary<object, Dictionary<string, object>>
-        {
+        WindowConfig = GetLayoutWindowConfig(new Dictionary<object, Dictionary<string, object>> {
             [typeof(DrawerWindow)] = MkDrawerLayoutConfig(false),
             [typeof(HistoryWindow)] = MkHistoryLayoutConfig(
                 "global",
@@ -269,10 +248,9 @@ public partial class OomfiApp
         _benchLayoutBlueprint.OpenWindows.Select(t => GetLayoutWindowName(t)).ToList();
 
     public static IReadOnlyDictionary<string, LayoutBlueprint> BuiltinLayoutBlueprints { get; } =
-        new Dictionary<string, LayoutBlueprint>
-        {
-            [NodesLayoutName] = _nodesLayoutBlueprint,
-            [BenchLayoutName] = _benchLayoutBlueprint
+        new Dictionary<string, LayoutBlueprint> {
+            [NODES_LAYOUT_NAME] = _nodesLayoutBlueprint,
+            [BENCH_LAYOUT_NAME] = _benchLayoutBlueprint
         };
 
     // ════════════════════════════════════════════════════════════════════
@@ -294,24 +272,20 @@ public partial class OomfiApp
     /// </summary>
     private static (LayoutPresetsPrefs, ActiveLayoutPrefs) MigrateLayoutPrefs(
         LayoutPresetsPrefs presetsSection,
-        ActiveLayoutPrefs activeSection)
-    {
+        ActiveLayoutPrefs activeSection) {
         List<string> seededLayouts = new();
-        string          activeBefore  = activeSection.Value;
+        string       activeBefore  = activeSection.Value;
 
         Dictionary<string, LayoutPreset> presetsByName = presetsSection.Items
             .ToDictionary(p => p.Name, p => p);
 
-        foreach ((string name, LayoutBlueprint blueprint) in BuiltinLayoutBlueprints)
-        {
-            if (!presetsByName.TryGetValue(name, out LayoutPreset? preset))
-            {
+        foreach ((string name, LayoutBlueprint blueprint) in BuiltinLayoutBlueprints) {
+            if (!presetsByName.TryGetValue(name, out LayoutPreset? preset)) {
                 seededLayouts.Add(name);
-                preset = new LayoutPreset
-                {
-                    Name        = name,
-                    IniData     = string.Empty,
-                    OpenWindows = (name == NodesLayoutName
+                preset = new LayoutPreset {
+                    Name    = name,
+                    IniData = string.Empty,
+                    OpenWindows = (name == NODES_LAYOUT_NAME
                         ? NodesLayoutWindows
                         : BenchLayoutWindows).ToList(),
                     WindowConfig = GetLayoutWindowConfig(blueprint.WindowConfig),
@@ -323,21 +297,17 @@ public partial class OomfiApp
             }
 
             if (!preset.IsBuiltin) continue;
-            if (preset.IniData.Length == 0 && preset.OpenWindows.Count == 0)
-            {
-                preset.OpenWindows = (name == NodesLayoutName
+            if (preset.IniData.Length == 0 && preset.OpenWindows.Count == 0) {
+                preset.OpenWindows = (name == NODES_LAYOUT_NAME
                     ? NodesLayoutWindows
                     : BenchLayoutWindows).ToList();
             }
-            foreach ((string windowName, JsonObject config) in GetLayoutWindowConfig(blueprint.WindowConfig))
-            {
-                if (!preset.WindowConfig.TryGetValue(windowName, out JsonObject? current))
-                {
+            foreach ((string windowName, JsonObject config) in GetLayoutWindowConfig(blueprint.WindowConfig)) {
+                if (!preset.WindowConfig.TryGetValue(windowName, out JsonObject? current)) {
                     preset.WindowConfig[windowName] = CloneJsonObject(config);
                     continue;
                 }
-                foreach ((string key, JsonNode? value) in config)
-                {
+                foreach ((string key, JsonNode? value) in config) {
                     if (!current.ContainsKey(key))
                         current[key] = value?.DeepClone();
                 }
@@ -348,10 +318,9 @@ public partial class OomfiApp
         // been chosen yet. Vibekit's ActiveLayoutPrefs defaults to empty
         // (no app-level opinion); oomfi's opinion is "start on Nodes".
         if (activeSection.Value.Length == 0)
-            activeSection.Value = NodesLayoutName;
+            activeSection.Value = NODES_LAYOUT_NAME;
 
-        if (seededLayouts.Count > 0 || activeSection.Value != activeBefore)
-        {
+        if (seededLayouts.Count > 0 || activeSection.Value != activeBefore) {
             _log.TraceEvent("prefs.layout.migrate",
                 $"seeded=[{string.Join(",", seededLayouts)}] " +
                 $"active_before={activeBefore} active_after={activeSection.Value} " +
