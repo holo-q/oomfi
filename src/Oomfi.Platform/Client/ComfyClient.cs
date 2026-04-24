@@ -42,8 +42,8 @@ public sealed class ComfyClient : IAsyncDisposable
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.comfy.client");
 
     // Binary frame type indicators (big-endian uint32 prefix).
-    private const uint BinPreviewImage    = 1;
-    private const uint BinPreviewWithMeta = 4;
+    private const uint BIN_PREVIEW_IMAGE    = 1;
+    private const uint BIN_PREVIEW_WITH_META = 4;
 
     public string Address  { get; }
     public string ClientId { get; } = Guid.NewGuid().ToString();
@@ -561,7 +561,7 @@ public sealed class ComfyClient : IAsyncDisposable
         // raw[4..8] is the image format; skip past to reach the actual image bytes.
         byte[] payload = raw.AsSpan(8).ToArray();
 
-        if (btype == BinPreviewImage || btype == BinPreviewWithMeta)
+        if (btype == BIN_PREVIEW_IMAGE || btype == BIN_PREVIEW_WITH_META)
         {
             foreach (Action<byte[]> cb in _previewCbs)
             {

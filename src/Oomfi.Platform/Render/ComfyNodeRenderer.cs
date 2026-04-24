@@ -17,9 +17,9 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.comfy.renderer");
 
-    private const float MultilineH           = 80.0f;
-    private const float NodeImagePreviewMaxW = 160.0f;
-    private const float NodeImagePreviewMaxH = 110.0f;
+    private const float MULTILINE_H           = 80.0f;
+    private const float NODE_IMAGE_PREVIEW_MAX_W = 160.0f;
+    private const float NODE_IMAGE_PREVIEW_MAX_H = 110.0f;
 
     private static readonly Color4                      missingNodeBodyWash = new(0.55f, 0.12f, 0.10f, 0.13f);
     private static readonly (string Text, Color4 Color) missingNodeBadge    = ("!", new Color4(0.90f, 0.34f, 0.28f, 1.0f));
@@ -91,8 +91,8 @@ public sealed class ComfyNodeRenderer : INodeRenderer
     private static Vec2 GetImagePreviewSize(int width, int height)
     {
         if (width <= 0 || height <= 0)
-            return new Vec2(NodeImagePreviewMaxW, NodeImagePreviewMaxH);
-        float scale = MathF.Min(NodeImagePreviewMaxW / width, NodeImagePreviewMaxH / height);
+            return new Vec2(NODE_IMAGE_PREVIEW_MAX_W, NODE_IMAGE_PREVIEW_MAX_H);
+        float scale = MathF.Min(NODE_IMAGE_PREVIEW_MAX_W / width, NODE_IMAGE_PREVIEW_MAX_H / height);
         return new Vec2(MathF.Max(1.0f, width * scale), MathF.Max(1.0f, height * scale));
     }
 
@@ -173,13 +173,13 @@ public sealed class ComfyNodeRenderer : INodeRenderer
             }
             else
             {
-                ImGui.Button("Loading preview...", new Vec2(NodeImagePreviewMaxW, 0.0f));
+                ImGui.Button("Loading preview...", new Vec2(NODE_IMAGE_PREVIEW_MAX_W, 0.0f));
                 AcceptGalleryImageDrop(node.id, pin.Name);
             }
         }
         else
         {
-            ImGui.Button("Drop image here", new Vec2(NodeImagePreviewMaxW, 0.0f));
+            ImGui.Button("Drop image here", new Vec2(NODE_IMAGE_PREVIEW_MAX_W, 0.0f));
             AcceptGalleryImageDrop(node.id, pin.Name);
         }
 
@@ -339,7 +339,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
                         pin.Name,
                         text,
                         setParam,
-                        height: pin.MultilineHeight is > 0.0f ? pin.MultilineHeight.Value : MultilineH,
+                        height: pin.MultilineHeight is > 0.0f ? pin.MultilineHeight.Value : MULTILINE_H,
                         chrome: chrome,
                         shortcutHook: GetPromptEditorShortcut);
                 }

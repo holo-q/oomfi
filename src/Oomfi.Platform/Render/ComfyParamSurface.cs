@@ -17,9 +17,9 @@ namespace Oomfi.Platform;
 public class ComfyParamSurface
 {
     private static readonly TraceLogger log           = TraceLogger.Get("oomfi.comfy.params");
-    private const           float       OwnedMultilineH = 120.0f;
-    private const           long        Int32Min        = int.MinValue;
-    private const           long        Int32Max        = int.MaxValue;
+    private const           float       OWNED_MULTILINE_H = 120.0f;
+    private const           long        INT32_MIN        = int.MinValue;
+    private const           long        INT32_MAX        = int.MaxValue;
 
     private readonly Dictionary<string, string> _multilineEditors = new(StringComparer.Ordinal);
     private readonly HashSet<string>            _seenEditorKeys   = new(StringComparer.Ordinal);
@@ -179,7 +179,7 @@ public class ComfyParamSurface
                     "##val",
                     ref text,
                     4096,
-                    new Vec2(MathF.Max(1.0f, ImGui.GetContentRegionAvail().X), OwnedMultilineH)))
+                    new Vec2(MathF.Max(1.0f, ImGui.GetContentRegionAvail().X), OWNED_MULTILINE_H)))
             {
                 _multilineEditors[MultilineEditorKey(ctx, key)] = text;
                 CommitParam(ctx, key, new ComfyValue.Text(text));
@@ -224,8 +224,8 @@ public class ComfyParamSurface
             if (key.Contains("seed", StringComparison.OrdinalIgnoreCase))
             {
                 long seedLo                  = (long)(pin.MinValue ?? 0.0f);
-                long seedHi                  = (long)(pin.MaxValue ?? Math.Max(seedLo, Int32Max));
-                if (seedHi < seedLo) seedHi = Math.Max(seedLo, Int32Max);
+                long seedHi                  = (long)(pin.MaxValue ?? Math.Max(seedLo, INT32_MAX));
+                if (seedHi < seedLo) seedHi = Math.Max(seedLo, INT32_MAX);
                 ImGui.SameLine();
                 if (ImGui.Button("Rand##seed"))
                     CommitParam(ctx, key, new ComfyValue.Number(Random.Shared.NextInt64(seedLo, seedHi + 1), true));
@@ -281,9 +281,9 @@ public class ComfyParamSurface
     private static bool OverflowsInt32Widget(string key, long value, PinDef pin)
     {
         if (key.Contains("seed", StringComparison.OrdinalIgnoreCase)) return true;
-        if (value is < Int32Min or > Int32Max) return true;
-        if (pin.MinValue is { } min && (min < Int32Min || min > Int32Max)) return true;
-        if (pin.MaxValue is { } max && (max < Int32Min || max > Int32Max)) return true;
+        if (value is < INT32_MIN or > INT32_MAX) return true;
+        if (pin.MinValue is { } min && (min < INT32_MIN || min > INT32_MAX)) return true;
+        if (pin.MaxValue is { } max && (max < INT32_MIN || max > INT32_MAX)) return true;
         return false;
     }
 }

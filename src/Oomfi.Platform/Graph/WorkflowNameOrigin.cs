@@ -22,23 +22,23 @@ public enum WorkflowNameOrigin
 /// </summary>
 public static class WorkflowNameOrigins
 {
-    public const string DefaultValue  = "default";
-    public const string AutoValue     = "auto";
-    public const string ExplicitValue = "explicit";
+    public const string DEFAULT_VALUE  = "default";
+    public const string AUTO_VALUE     = "auto";
+    public const string EXPLICIT_VALUE = "explicit";
 
     public static string ToSerial(this WorkflowNameOrigin origin) => origin switch
     {
-        WorkflowNameOrigin.Default  => DefaultValue,
-        WorkflowNameOrigin.Auto     => AutoValue,
-        WorkflowNameOrigin.Explicit => ExplicitValue,
-        var _                       => ExplicitValue
+        WorkflowNameOrigin.Default  => DEFAULT_VALUE,
+        WorkflowNameOrigin.Auto     => AUTO_VALUE,
+        WorkflowNameOrigin.Explicit => EXPLICIT_VALUE,
+        var _                       => EXPLICIT_VALUE
     };
 
     public static WorkflowNameOrigin FromSerial(string? raw) => raw switch
     {
-        DefaultValue  => WorkflowNameOrigin.Default,
-        AutoValue     => WorkflowNameOrigin.Auto,
-        ExplicitValue => WorkflowNameOrigin.Explicit,
+        DEFAULT_VALUE  => WorkflowNameOrigin.Default,
+        AUTO_VALUE     => WorkflowNameOrigin.Auto,
+        EXPLICIT_VALUE => WorkflowNameOrigin.Explicit,
         var _         => WorkflowNameOrigin.Explicit
     };
 }

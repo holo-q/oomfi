@@ -193,10 +193,10 @@ public static class GuiRunnerPanel
         }
 
         ig.SameLine(0.0f, 2.0f);
-        ig.BeginDisabled(batch >= QueueController.BatchCountLimit);
+        ig.BeginDisabled(batch >= QueueController.BATCH_COUNT_LIMIT);
         if (ig.SmallButton("+"))
         {
-            int nextBatch = Math.Min(QueueController.BatchCountLimit, Math.Max(2, batch * 2));
+            int nextBatch = Math.Min(QueueController.BATCH_COUNT_LIMIT, Math.Max(2, batch * 2));
             _log.TraceEvent(
                 "runner.batch.clicked",
                 $"direction=increment from_count={batch} to_count={nextBatch}");

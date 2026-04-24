@@ -100,9 +100,9 @@ public static class WorkflowNaming
         }
 
         string text = (raw?.ToString() ?? string.Empty).Trim();
-        if (text == WorkflowNameOrigins.DefaultValue) return WorkflowNameOrigin.Default;
-        if (text == WorkflowNameOrigins.AutoValue) return WorkflowNameOrigin.Auto;
-        if (text == WorkflowNameOrigins.ExplicitValue) return WorkflowNameOrigin.Explicit;
+        if (text == WorkflowNameOrigins.DEFAULT_VALUE) return WorkflowNameOrigin.Default;
+        if (text == WorkflowNameOrigins.AUTO_VALUE) return WorkflowNameOrigin.Auto;
+        if (text == WorkflowNameOrigins.EXPLICIT_VALUE) return WorkflowNameOrigin.Explicit;
 
         if (savePath is null && IsDefaultBirthName(name))
             return WorkflowNameOrigin.Default;

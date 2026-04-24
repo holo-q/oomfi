@@ -31,7 +31,7 @@ public sealed class QueueController
     /// Kept as a module constant so UI + server agree on the clamp without
     /// tracking the number through function parameters.
     /// </summary>
-    public const int BatchCountLimit = 1024;
+    public const int BATCH_COUNT_LIMIT = 1024;
 
     private readonly ComfyClient                                    _client;
     private readonly WsListener                                     _listener;
@@ -81,7 +81,7 @@ public sealed class QueueController
         get => _batchCount;
         set
         {
-            int clamped = Math.Max(1, Math.Min(BatchCountLimit, value));
+            int clamped = Math.Max(1, Math.Min(BATCH_COUNT_LIMIT, value));
             if (clamped == _batchCount) return;
             _log.TraceEvent("runner.batch.change", $"count={clamped}");
             _batchCount = clamped;

@@ -27,8 +27,8 @@ public static class TextureLoading
     /// the integration pass can wire them straight into the real tracing
     /// plane registry when that lands.
     /// </summary>
-    public const double DecodeThresholdMs = 6.0;
-    public const double UploadThresholdMs = 6.0;
+    public const double DECODE_THRESHOLD_MS = 6.0;
+    public const double UPLOAD_THRESHOLD_MS = 6.0;
 
     /// <summary>
     /// Install the GUI-thread texture pool used by module-level helpers.

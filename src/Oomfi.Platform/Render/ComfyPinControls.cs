@@ -25,8 +25,8 @@ public abstract record ParamValue
 public static class ComfyPinControls
 {
     // nanobind's drag_int binds to C int32 — values outside this range crash.
-    public const int Int32Min = int.MinValue;
-    public const int Int32Max = int.MaxValue;
+    public const int INT32_MIN = int.MinValue;
+    public const int INT32_MAX = int.MaxValue;
 
     /// <summary>
     /// Render one compact control and return (Changed, Value, Capture).
