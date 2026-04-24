@@ -23,23 +23,21 @@ using KeybindManager = Vibekit.Platform.Keybinds.KeybindManager;
 // the same live app. C# has no multi-inheritance; the faithful 1:1 port is
 // `partial class OomfiApp` spread across multiple files in this directory:
 //
-//     OomfiApp.cs                    — composition root (this file)
-//     OomfiApp.EventHandlers.cs      — AppKit lifecycle hooks (on_setup/on_gui/…)
-//     OomfiApp.Menu.cs               — [MenuCommand] decorated methods + tab strip
-//     OomfiApp.Net.cs                — hosts the `_net` field wiring note, actual
-//                                      surface is `AppNet.cs`
-//     OomfiApp.Layouts.cs            — layout blueprint statics + migration
-//     OomfiApp.WindowSet.cs          — hosts the `_windowSet` field wiring note,
-//                                      actual surface is `AppWindowSet.cs`
-//     OomfiApp.Workspace.cs          — hosts the `_workspace` field wiring note,
-//                                      actual surface is `AppWorkspace.cs`
-//     OomfiApp.DndHandlers.cs        — hosts the `_dnd` field wiring note, actual
-//                                      surface is `AppDndHandlers.cs`
-//
-// Cross-worker note: this file names the app-layer collaborators that were
-// ported by earlier waves (ComfyClient, NodeRegistry, WorkflowGraph,
-// NodesWindow, …). Keep this partial as the composition root instead of
-// moving ownership into individual windows.
+//     OomfiApp.cs                — composition root (this file): ctor, identity,
+//                                  trace presentation, Prefs, shell keybinds,
+//                                  CreateWindows, clipboard, Quit, and the
+//                                  fields that glue everything else together
+//                                  (_windowset, _dnd, _theme, _keybindStore)
+//     OomfiApp.EventHandlers.cs  — AppKit lifecycle hooks (OnSetup, OnGui, …)
+//     OomfiApp.Menu.cs           — [MenuCommand] decorated methods + tab strip
+//     OomfiApp.Layouts.cs        — layout blueprint statics + migration
+//     OomfiApp.NodeRender.cs     — _nodeRegistry, _nodeRenderer + delegate
+//                                  rebind + editor rewire (hot reload)
+//     OomfiApp.Workspace.cs      — _workspace, _outputHistory, _fileOps +
+//                                  shell-facing Workflow / ActiveWorkflowId
+//     OomfiApp.Net.cs            — _net, _modelCatalog, _executionChrome
+//     OomfiApp.Media.cs          — _textures, _nodeImages + the IComfyRenderHost
+//                                  image surface (delegates into the two actors)
 namespace Oomfi;
 
 /// <summary>
@@ -84,32 +82,21 @@ public partial class OomfiApp :
     // Most of these are non-null once OnSetup runs; they are nullable only
     // to permit deferred construction inside OnSetup (Python does that in
     // __init__, but AppKit's OnLoad is the C# equivalent seam).
-
-    // ComfyUI subsystems — bound in OnSetup.
-    private NodeRegistry      _nodeRegistry;
-    private ComfyNodeRenderer _nodeRenderer;
-
-    // Live workspace authority + media custody actors (see partial files).
-    // TODO most of these should become partial classes; this is an inherited pattern from python
-    private WorkflowOutputHistory       _outputHistory;
-    private AppWorkspace                _workspace;
-    private TextureStore                _textures;
-    private NodeImageStore              _nodeImages;
-    private WorkflowSessionOps          _fileOps;
-    private AppDndHandlers              _dnd;
-    private AppNet                      _net;
-    private ModelCatalog                _modelCatalog;
-    private OmfiExecutionChromeProvider _executionChrome;
-    private AppWindowSet                _windowset;
-    private OmfiTheme?                  _theme;
-    private OmfiKeybindStore?           _keybindStore;
+    //
+    // Actor fields are split into dedicated partial files (see
+    // OomfiApp.NodeRender.cs, .Workspace.cs, .Net.cs, .Media.cs). What's
+    // left on the composition root is the DnD router, theme, keybind store,
+    // and the window-set registry — the collaborators that glue everything
+    // else together. The public accessor properties for those fields live
+    // here next to the fields.
+    private AppDndHandlers    _dnd;
+    private AppWindowSet      _windowset;
+    private OmfiTheme?        _theme;
+    private OmfiKeybindStore? _keybindStore;
 
     public LocalStore       Store        => store ?? throw new InvalidOperationException("OomfiApp.Store accessed before OnSetup.");
     public AppWindowSet     WindowSet    => _windowset ?? throw new InvalidOperationException("OomfiApp.WindowSet accessed before OnSetup.");
-    public AppWorkspace     Workspace    => _workspace ?? throw new InvalidOperationException("OomfiApp.Workspace accessed before OnSetup.");
-    public AppNet           Net          => _net ?? throw new InvalidOperationException("OomfiApp.Net accessed before OnSetup.");
     public AppDndHandlers   Dnd          => _dnd ?? throw new InvalidOperationException("OomfiApp.Dnd accessed before OnSetup.");
-    public NodeRegistry     Registry     => _nodeRegistry ?? throw new InvalidOperationException("OomfiApp.Registry accessed before OnSetup.");
     public OmfiTheme        Theme        => _theme ?? throw new InvalidOperationException("OomfiApp.Theme accessed before OnSetup.");
     public OmfiKeybindStore KeybindStore => _keybindStore ?? throw new InvalidOperationException("OomfiApp.KeybindStore accessed before OnSetup.");
     public Notifier         Notifier     => notifier ?? throw new InvalidOperationException("OomfiApp.Notifier accessed before OnSetup.");
@@ -203,181 +190,6 @@ public partial class OomfiApp :
         }
     }
 
-
-    /// <summary>
-    /// Port of Python ``OmfiApp.workflow`` property. Active workflow;
-    /// kept on the app as a stable shell-facing property.
-    /// </summary>
-    public WorkflowGraph? Workflow {
-        get => _workspace?.Workflow;
-        set {
-            if (_workspace is not null) _workspace.Workflow = value;
-        }
-    }
-
-    public string? ActiveWorkflowId => _workspace?.ActiveId;
-
-    public NodeEditorWidget? ActiveEditorWidget => _windowset?.editor?.ActiveWidget;
-
-    public float ActiveCanvasZoom => ActiveEditorWidget?.Canvas.zoom ?? 1.0f;
-
-    public NodeImageStore? NodeImages => _nodeImages;
-
-    public void SyncPromptShortcutCapture() => ActiveEditorWidget?.Overlays._sync_shortcut_capture();
-
-    public void ReleasePromptShortcutCapture() =>
-        ActiveEditorWidget?.Overlays.ReleaseShortcutCapture();
-
-    public void AssignGalleryEntry(string nodeId, string pinName, int dragId) =>
-        _nodeImages?.AssignGalleryEntry(nodeId, pinName, dragId);
-
-    public void OpenNodeImagePicker(string nodeId, string pinName) =>
-        _nodeImages?.OpenPicker(nodeId, pinName);
-
-    public ComfyRenderImage? PreviewNodeImage(string imagePath, string folderType) {
-        NodeImagePreview? preview = _nodeImages?.Preview(imagePath, folderType);
-        return preview is null
-            ? null
-            : new ComfyRenderImage(
-                preview,
-                preview.Width,
-                preview.Height,
-                preview.ImagePath,
-                (IntPtr)preview.TextureId);
-    }
-
-    public void RequestNodeImagePreview(string imagePath, string folderType) =>
-        _nodeImages?.RequestPreview(imagePath, folderType);
-
-    public ComfyRenderImage? LatestOutputForNode(string nodeId) {
-        OutputEntry? entry = _outputHistory?.LatestOutputForNode(_workspace?.ActiveId, nodeId);
-        return entry is null
-            ? null
-            : new ComfyRenderImage(
-                entry,
-                entry.Width,
-                entry.Height,
-                entry.Filename,
-                (IntPtr)entry.TextureId);
-    }
-
-    public void RevealOutputEntry(ComfyRenderImage output, string target) {
-        if (output.Source is OutputEntry entry)
-            _workspace?.RevealOutputEntry(entry, target);
-    }
-
-    /// <summary>
-    /// Route gallery drag payload to file_ops for workflow-from-PNG opening.
-    /// Python: ``OmfiApp.on_gallery_drop``.
-    /// </summary>
-    public void OnGalleryDrop(int dragId) {
-        _fileOps.OpenGalleryDrop(dragId, _windowset.ResolveGalleryDragPath);
-    }
-
-    /// <summary>Reset pending dialog and drop modifier state on exit.</summary>
-    private void ClearWorkflowFileState() {
-        _fileOps?.ClearState();
-        _dnd?.ClearState();
-    }
-
-
-    // ════════════════════════════════════════════════════════════════════
-    // Node-render delegate + hot-reload rebinding
-    // ════════════════════════════════════════════════════════════════════
-
-    /// <summary>
-    /// Port of Python ``_build_node_render_delegate``. Python pulls the class
-    /// from ``import_module('oomfi.widgets.nodes.comfy_node_render_delegate')``
-    /// each call so hot reload can swap the class without reloading oomfi.app.
-    /// In C# without live module reload we construct the concrete type
-    /// directly; the "live class pointer" seam is not expressible the same way.
-    /// </summary>
-    private ComfyNodeRenderer BuildNodeRenderDelegate() {
-        ComfyNodeRenderer d = new();
-        d.BindApp(this);
-        return d;
-    }
-
-    /// <summary>
-    /// Swap in a fresh node-render delegate and rewire live editor surfaces.
-    /// Port of Python ``_rebind_node_render_delegate``.
-    /// </summary>
-    private void RebindNodeRenderDelegate(string reason, string? modulePath = null) {
-        ComfyNodeRenderer? old = _nodeRenderer;
-        // Python: `release_prompt_shortcut_capture` opportunistically called.
-        old.ReleasePromptShortcutCapture();
-        ComfyNodeRenderer d = BuildNodeRenderDelegate();
-        _nodeRenderer = d;
-        _workspace.BindDelegate(d);
-        if (_windowset.editor is { } editor)
-            editor.RebindDelegate(d);
-        // Devtools register — skipped in C# port until a DevBridge lands.
-        int tabs = _windowset?.editor is { } ed && ed.Widgets is { } w ? w.Count : 0;
-        _log.TraceEvent(
-            "workflow.delegate.rebound",
-            $"reason={reason} module={modulePath ?? ""} editor_tabs={tabs}");
-    }
-
-    private void OnNodeRenderReload(ReloadResult result) =>
-        RebindNodeRenderDelegate("hot_reload", result.ModulePath);
-
-    /// <summary>
-    /// Return the live Nodes window, repairing stale windowset handles.
-    /// Port of Python ``_live_editor_window``.
-    /// </summary>
-    private NodesWindow? LiveEditorWindow() {
-        NodesWindow? editor = _windowset?.editor;
-        if (editor is not null && window.Contains(editor)) return editor;
-        foreach (BaseWindow wnd in window) {
-            if (wnd is NodesWindow nw && nw.ImId == "Nodes") {
-                if (_windowset is not null) _windowset.editor = nw;
-                return nw;
-            }
-        }
-        return null;
-    }
-
-    private Dictionary<string, bool> BindEditorGizmos(NodesWindow editor) {
-        if (_net is null || _outputHistory is null || _workspace is null)
-            return new Dictionary<string, bool>();
-        return new Dictionary<string, bool> {
-            ["runner"] = editor.BindCanvasGizmo("runner", new GizmoBindArgs(_net, editor)),
-            ["queue"] = editor.BindCanvasGizmo(
-                "queue", new GizmoBindArgs(_net, _outputHistory, (Func<string?, string>)_workspace.GetLabel)),
-            ["node_tools"] = editor.BindCanvasGizmo("node_tools", editor)
-        };
-    }
-
-    /// <summary>
-    /// Repair live editor wiring after construction or hot reload. One
-    /// operator owns the editor-side collaborator graph: delegate,
-    /// gallery-drop callback, shared font source, and the floating gizmos.
-    /// Port of Python ``_rewire_editor_window``.
-    /// </summary>
-    private void RewireEditorWindow(string reason, string? modulePath = null) {
-        NodesWindow? prior  = _windowset?.editor;
-        NodesWindow? editor = LiveEditorWindow();
-        if (editor is null) {
-            _log.TraceEvent("editor.window.rewire",
-                $"reason={reason} status=missing_editor");
-            return;
-        }
-        bool replacedHandle = !ReferenceEquals(prior, editor);
-        editor.OnGalleryDrop = OnGalleryDrop;
-        if (_nodeRenderer is not null) editor.RebindDelegate(_nodeRenderer);
-        Dictionary<string, bool> bound   = BindEditorGizmos(editor);
-        CanvasChromeRouting      routing = editor.GetCanvasChromeRouting();
-        _log.TraceEvent(
-            "editor.window.rewire",
-            $"reason={reason} module={modulePath ?? ""} replaced={replacedHandle} " +
-            $"top_toolbar={routing.TopToolbarMode} queue_placement={routing.QueuePlacement} " +
-            $"runner_bound={bound.GetValueOrDefault("runner")} " +
-            $"queue_bound={bound.GetValueOrDefault("queue")} " +
-            $"node_tools_bound={bound.GetValueOrDefault("node_tools")}");
-    }
-
-    private void OnEditorGizmoReload(ReloadResult result) =>
-        RewireEditorWindow("hot_reload", result.ModulePath);
 
     /// <summary>
     /// Re-scan keybind actions with current overrides. Stacks an app-level
