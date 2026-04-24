@@ -19,7 +19,7 @@ public abstract record ParamValue
 /// control: combo for enums, slider/input for numerics, input_text for
 /// strings, checkbox for booleans.
 ///
-/// TODO[integration]: PinDef, ControlOverlayState, NodeEditorOverlayHost,
+/// TODO[integration]: PinDef, ControlOverlayState, CanvasOverlayHost,
 /// left_aligned_combo_chrome — all vibekit types (W1-W11).
 /// </summary>
 public static class ComfyPinControls

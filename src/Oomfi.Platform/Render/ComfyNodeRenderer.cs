@@ -404,7 +404,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         return count;
     }
 
-    public void GUI_ScreenOverlays(NodeEditorOverlayHost overlayHost)
+    public void GUI_ScreenOverlays(CanvasOverlayHost overlayHost)
     {
         if (overlayHost.NodeId is null)
         {
@@ -506,7 +506,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 
     private void GuiWidgetOverlayControl(
         CanvasOverlayManager.ControlOverlayState state,
-        NodeEditorOverlayHost overlayHost,
+        CanvasOverlayHost overlayHost,
         OverlayChildFrame frame)
     {
         PinDef? pin = ResolvePinFromOverlayKey(state.Key);
@@ -624,7 +624,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
     private bool GetPromptEditorShortcut(TextEditorState editor) => ComfyWidgets.ApplyPromptEditorShortcut(editor);
 
     private static void DrawAnchoredBalloon(
-        NodeEditorOverlayHost overlayHost,
+        CanvasOverlayHost overlayHost,
         string title,
         string detail,
         BalloonVariant variant,

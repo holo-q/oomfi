@@ -171,7 +171,7 @@ public static class ComfyDynamicComboRender
     public static bool GuiDynamicCombo(
         ParamEditContext ctx,
         PinDef parent,
-        NodeEditorOverlayHost? overlayHost = null,
+        CanvasOverlayHost? overlayHost = null,
         Action<string, NodeValue>? setParam = null)
     {
         _ = overlayHost;

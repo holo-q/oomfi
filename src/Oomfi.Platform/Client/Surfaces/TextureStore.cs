@@ -12,11 +12,14 @@ public sealed class TextureStore
 {
     private static readonly TraceLogger log = TraceLogger.Get("oomfi.textures");
 
-    private readonly IOutputHistorySurface                                                  _outputHistory;
-    private readonly Func<string?>                                                          _activeWorkflowId;
-    private readonly List<(string? PromptId, string? NodeId, byte[] Data, string Filename)> _pendingImages = new(); // TODO tuple to record
+    private readonly IOutputHistorySurface _outputHistory;
+    private readonly Func<string?>         _activeWorkflowId;
+    private readonly List<PendingOutput>   _pendingImages = [];
 
-    private (string? PromptId, byte[] Data)? _pendingPreview;
+    private PendingPreview? _pendingPreview;
+
+    private readonly record struct PendingOutput(string? PromptId, string? NodeId, byte[] Data, string Filename);
+    private readonly record struct PendingPreview(string? PromptId, byte[] Data);
 
     public TextureStore(IOutputHistorySurface outputHistory, Func<string?> activeWorkflowId)
     {
@@ -31,10 +34,10 @@ public sealed class TextureStore
     }
 
     public void StageLivePreview(string? promptId, byte[] data) =>
-        _pendingPreview = (promptId, data);
+        _pendingPreview = new PendingPreview(promptId, data);
 
     public void StageResultImage(string promptId, string nodeId, string filename, byte[] data) =>
-        _pendingImages.Add((promptId, nodeId, data, filename));
+        _pendingImages.Add(new PendingOutput(promptId, nodeId, data, filename));
 
     public void Drain()
     {
