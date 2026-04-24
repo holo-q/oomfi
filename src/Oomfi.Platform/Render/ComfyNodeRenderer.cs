@@ -64,7 +64,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 
     public void RefreshPromptShortcutCapture()
     {
-        _host?.ActiveEditorWidget?.Overlays._sync_shortcut_capture();
+        _host?.ActiveEditorWidget?.Overlays.SyncShortcutCapture();
         _log.TraceEvent("comfy.delegate.shortcut.refresh");
     }
 
