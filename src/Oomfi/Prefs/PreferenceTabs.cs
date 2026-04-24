@@ -35,7 +35,7 @@ public static class PreferenceTabs
         new AppearanceTab(
             host.Prefs.Get<OmfiThemePrefs>(),
             host.Theme.ApplyAndSave,
-            msg => host.Notifier.Push(msg, 2.0)),
+            msg => host.notifier.Push(msg, 2.0)),
         new EditorTab(host.Prefs.Get<EditorPrefs>()),
         new ServerTab(host.Prefs.Get<ServerConfig>()),
         new PerformanceTab(

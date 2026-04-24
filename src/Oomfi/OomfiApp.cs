@@ -89,8 +89,8 @@ public partial class OomfiApp :
     // and the window-set registry — the collaborators that glue everything
     // else together. The public accessor properties for those fields live
     // here next to the fields.
-    private AppDndHandlers    _dnd;
-    private AppWindowSet      _windowset;
+    private AppDndHandlers    _dnd; // TODO make partial class
+    private AppWindowSet      _windowset; // TODO make partial class
     private OmfiTheme?        _theme;
     private OmfiKeybindStore? _keybindStore;
 
@@ -99,7 +99,6 @@ public partial class OomfiApp :
     public AppDndHandlers   Dnd          => _dnd ?? throw new InvalidOperationException("OomfiApp.Dnd accessed before OnSetup.");
     public OmfiTheme        Theme        => _theme ?? throw new InvalidOperationException("OomfiApp.Theme accessed before OnSetup.");
     public OmfiKeybindStore KeybindStore => _keybindStore ?? throw new InvalidOperationException("OomfiApp.KeybindStore accessed before OnSetup.");
-    public Notifier         Notifier     => notifier ?? throw new InvalidOperationException("OomfiApp.Notifier accessed before OnSetup.");
 
     private OmfiThemeChromeProvider? _themeChrome;
 
@@ -398,7 +397,7 @@ public partial class OomfiApp :
             "workflow.copy_report",
             $"scope={copyScope} node_count={copiedNodeIds.Count} edge_count={allEdges.Count} " +
             $"canvas_pan=({editorState.Pan.X:F1},{editorState.Pan.Y:F1}) canvas_zoom={editorState.Zoom:F3}");
-        Notifier.Push(
+        notifier.Push(
             copyScope == "selection"
                 ? $"Copied {copiedNodeIds.Count} selected node{(copiedNodeIds.Count == 1 ? "" : "s")} to clipboard"
                 : $"Copied workflow report ({copiedNodeIds.Count} node{(copiedNodeIds.Count == 1 ? "" : "s")}) to clipboard",
