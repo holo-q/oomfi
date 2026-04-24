@@ -163,7 +163,7 @@ public sealed class EditorTab : IPrefTab
             //     PrefEditor.RowToggleSet(
             //         'Pan Drag Buttons',
             //         prefs.canvas_mouse.pan_button_bindings, ...),
-            //     prefs, nameof(prefs.CanvasMouse),
+            //     prefs, nameof(prefs.canvasMouse),
             //     transform: bindings => new CanvasMousePrefs { PanButtonBindings = bindings.ToArray() });
 
             PrefEditor.EndTable();

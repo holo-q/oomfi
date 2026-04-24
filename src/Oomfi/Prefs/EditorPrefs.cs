@@ -17,7 +17,13 @@ public sealed class EditorPrefs : Prefs
     // parallels the vibekit record's Default (pan on RMB). Using the
     // Default singleton keeps this identical to CanvasMousePrefs()'s
     // Python no-arg behavior.
-    public CanvasMousePrefs CanvasMouse { get; set; } = CanvasMousePrefs.Default;
+    //
+    // Demoted to field: it's a data holder (the record is replaced
+    // wholesale when the user reconfigures pan buttons), not a
+    // control lever. SectionSerializer PascalCases the JSON key so
+    // existing saved prefs keep loading under the historical
+    // <c>"CanvasMouse"</c> key.
+    public CanvasMousePrefs canvasMouse = CanvasMousePrefs.Default;
 
     public bool  SnapToGrid                { get; set; }
     public float GridSize                  { get; set; } = 16f;

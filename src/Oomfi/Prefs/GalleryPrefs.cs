@@ -14,5 +14,11 @@ namespace Oomfi;
 /// </summary>
 public sealed class GalleryPrefs : Prefs
 {
-    public List<string> Paths { get; set; } = [];
+    /// <summary>
+    /// Gallery scan directories. Demoted to field: plain data bag
+    /// mutated in-place by settings UIs. SectionSerializer PascalCases
+    /// the JSON key so existing saved prefs keep loading under the
+    /// historical <c>"Paths"</c>.
+    /// </summary>
+    public List<string> paths = [];
 }

@@ -78,7 +78,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
     public IReadOnlyDictionary<string, ChordBinding?> GetOverrides()
     {
         Dictionary<string, ChordBinding?> result = new(StringComparer.Ordinal);
-        foreach ((string key, string? value) in KeyPrefs().Overrides)
+        foreach ((string key, string? value) in KeyPrefs().overrides)
             result[key] = DeserializeStoredBinding(value);
         return result;
     }
@@ -90,15 +90,15 @@ public sealed class OmfiKeybindStore : IKeybindStore
     }
 
     public bool IsOverridden(string context, string action) =>
-        KeyPrefs().Overrides.ContainsKey(Qualify(context, action));
+        KeyPrefs().overrides.ContainsKey(Qualify(context, action));
 
     public void SaveOverride(string context, string action, ChordBinding? chord)
     {
         string          qualified = Qualify(context, action);
         KeybindPrefs kp        = KeyPrefs();
-        kp.Overrides.TryGetValue(qualified, out string? prev);
+        kp.overrides.TryGetValue(qualified, out string? prev);
         string? stored = chord is null ? null : SerializeStoredBinding(CanonicalizeBinding(chord.Value));
-        kp.Overrides[qualified] = stored;
+        kp.overrides[qualified] = stored;
         Persist(kp);
         if (prev != stored)
         {
@@ -113,7 +113,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
     {
         string          qualified = Qualify(context, action);
         KeybindPrefs kp        = KeyPrefs();
-        if (!kp.Overrides.Remove(qualified, out string? prev)) return;
+        if (!kp.overrides.Remove(qualified, out string? prev)) return;
         Persist(kp);
         log.TraceTransition("keybind.override", prev ?? "(default)", "(default)");
     }
@@ -121,9 +121,9 @@ public sealed class OmfiKeybindStore : IKeybindStore
     public void ResetAll()
     {
         KeybindPrefs kp = KeyPrefs();
-        if (kp.Overrides.Count == 0) return;
-        int prev = kp.Overrides.Count;
-        kp.Overrides.Clear();
+        if (kp.overrides.Count == 0) return;
+        int prev = kp.overrides.Count;
+        kp.overrides.Clear();
         Persist(kp);
         log.TraceTransition("keybind.overrides", $"{prev} overrides", "0 overrides");
     }
@@ -135,7 +135,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
     public static object GetEffectiveKeys(KeybindContext context, PrefsRegistry prefs)
     {
         object                         target    = CreateDefaults(context);
-        Dictionary<string, string?> overrides = prefs.Get<KeybindPrefs>().Overrides;
+        Dictionary<string, string?> overrides = prefs.Get<KeybindPrefs>().overrides;
         foreach (FieldInfo field in KeyFields(target.GetType()))
         {
             string qualified = $"{SerializeContext(context)}.{field.Name}";

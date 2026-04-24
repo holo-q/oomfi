@@ -20,8 +20,14 @@ namespace Oomfi;
 /// </summary>
 public sealed class KeybindPrefs : Prefs
 {
-    /// <summary>User chord overrides keyed by action id. Null = user cleared the binding.</summary>
-    public Dictionary<string, string?> Overrides { get; set; } = [];
+    /// <summary>
+    /// User chord overrides keyed by action id. Null value = user explicitly
+    /// cleared the binding. Demoted from property to field because this is a
+    /// data bag (callers mutate in-place via <c>overrides[key] = ...</c>),
+    /// not a control lever. SectionSerializer PascalCases the JSON key so
+    /// saved prefs still round-trip under the historical <c>"Overrides"</c>.
+    /// </summary>
+    public Dictionary<string, string?> overrides = [];
 
     /// <summary>
     /// First-run chord presentation style. Defaults to <c>"vim"</c> on Linux
