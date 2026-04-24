@@ -2,40 +2,40 @@ using Vibekit.Platform.Layout;
 
 namespace Oomfi;
 
-/// <summary>Per-window layout state stored under the window's layout slot.</summary>
-public sealed record HistoryWindowConfig
-{
-    public string Scope         { get; init; } = "global";
-    public string Presentation  { get; init; } = "table";
-    public string PrimaryAction { get; init; } = "select_output";
-    public string ShiftAction   { get; init; } = "show_on_bench";
-}
-
 /// <summary>Global-first output history with workflow drill-down.</summary>
-public sealed class HistoryWindow : BaseWindow<HistoryWindowConfig, OomfiApp>
+public sealed class HistoryWindow : BaseWindow<HistoryWindow.State, OomfiApp>
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.history");
+
+    /// <summary>Per-window layout state stored under the window's layout slot.</summary>
+    public class State
+    {
+        public string scope          = "global";
+        public string presentation   = "table";
+        public string primaryAction  = "select_output";
+        public string shiftAction    = "show_on_bench";
+    }
 
     // Pre-extracted label arrays for ig.Combo. Source lists are static
     // readonly on HistorySurface, so these materialize once at class init
     // instead of once per frame per combo (was 3x string[] + 2x string[]
     // allocations per GuiToolbar call).
-    private static readonly string[] _scopeLabels        = ToArray(HistorySurface.Scopes);
-    private static readonly string[] _presentationLabels = ToArray(HistorySurface.Presentations);
+    private static readonly string[] _scopeLabels        = ToArray(HistorySurface.SCOPES);
+    private static readonly string[] _presentationLabels = ToArray(HistorySurface.PRESENTATIONS);
     private static readonly string[] _actionLabels       = ExtractActionLabels();
 
     private static string[] ToArray(IReadOnlyList<string> source)
     {
-        string[] result = new string[source.Count];
+        string[] result                                  = new string[source.Count];
         for (int i = 0; i < source.Count; i++) result[i] = source[i];
         return result;
     }
 
     private static string[] ExtractActionLabels()
     {
-        IReadOnlyList<(string Name, string Label)> actions = HistorySurface.Actions;
-        string[] result = new string[actions.Count];
-        for (int i = 0; i < actions.Count; i++) result[i] = actions[i].Label;
+        IReadOnlyList<(string Name, string Label)> actions = HistorySurface.ACTIONS;
+        string[]                                   result  = new string[actions.Count];
+        for (int i = 0; i < actions.Count; i++) result[i]  = actions[i].Label;
         return result;
     }
 
@@ -54,10 +54,10 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindowConfig, OomfiApp>
 
     public override void GUI_Inside()
     {
-        GuiToolbar();
+        GUI_Toolbar();
         ig.Separator();
 
-        string empty = Scope == "global"
+        string empty = state.scope == "global"
             ? "Outputs from all workflows will appear here"
             : "Outputs from the active workflow will appear here";
 
@@ -65,58 +65,53 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindowConfig, OomfiApp>
         // oomfi/src/Oomfi.Platform/Client/Surfaces/HistorySurface.cs. The
         // window now passes the same context/action contract as python
         // history_window.py; the shared surface must finish querying/rendering.
-        HistorySurface.Gui(_ctx,
+        HistorySurface.GUI(_ctx,
             "history_window",
-            Scope,
-            Presentation,
-            PrimaryAction,
-            ShiftAction,
+            state.scope,
+            state.presentation,
+            state.primaryAction,
+            state.shiftAction,
             empty,
             App.Net.DeleteHistoryEntry);
     }
 
-    private string Scope         => state.Scope;
-    private string Presentation  => state.Presentation;
-    private string PrimaryAction => state.PrimaryAction;
-    private string ShiftAction   => state.ShiftAction;
-
     private void SetScope(string value)
     {
-        if (Scope == value) return;
-        state = state with { Scope = value };
+        if (state.scope == value) return;
+        state.scope = value;
         _log.TraceEvent("history.window.scope", value);
     }
 
     private void SetPresentation(string value)
     {
-        if (Presentation == value) return;
-        state = state with { Presentation = value };
+        if (state.presentation == value) return;
+        state.presentation = value;
         _log.TraceEvent("history.window.presentation", value);
     }
 
     private void SetPrimaryAction(string value)
     {
-        if (PrimaryAction == value) return;
-        state = state with { PrimaryAction = value };
+        if (state.primaryAction == value) return;
+        state.primaryAction = value;
         _log.TraceEvent("history.window.primary_action", value);
     }
 
     private void SetShiftAction(string value)
     {
-        if (ShiftAction == value) return;
-        state = state with { ShiftAction = value };
+        if (state.shiftAction == value) return;
+        state.shiftAction = value;
         _log.TraceEvent("history.window.shift_action", value);
     }
 
-    private void GuiToolbar()
+    private void GUI_Toolbar()
     {
-        GuiChoice("Scope", Scope, HistorySurface.Scopes, _scopeLabels, SetScope);
+        GUI_Choice("Scope", state.scope, HistorySurface.SCOPES, _scopeLabels, SetScope);
         ig.SameLine();
-        GuiChoice("Presentation", Presentation, HistorySurface.Presentations, _presentationLabels, SetPresentation);
+        GUI_Choice("Presentation", state.presentation, HistorySurface.PRESENTATIONS, _presentationLabels, SetPresentation);
         ig.SameLine();
-        GuiActionChoice("Primary click", PrimaryAction, SetPrimaryAction);
+        GUI_ActionChoice("Primary click", state.primaryAction, SetPrimaryAction);
         ig.SameLine();
-        GuiActionChoice("Shift+click", ShiftAction, SetShiftAction);
+        GUI_ActionChoice("Shift+click", state.shiftAction, SetShiftAction);
     }
 
     /// <summary>
@@ -124,7 +119,7 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindowConfig, OomfiApp>
     /// array (hoisted to a static readonly field so we don't allocate
     /// <c>new string[values.Count]</c> every frame).
     /// </summary>
-    private static void GuiChoice(
+    private static void GUI_Choice(
         string label,
         string current,
         IReadOnlyList<string> values,
@@ -146,12 +141,13 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindowConfig, OomfiApp>
     }
 
     /// <summary>
-    /// Render a combo over <see cref="HistorySurface.Actions"/>. Uses the
+    /// Render a combo over <see cref="HistorySurface.ACTIONS"/>. Uses the
     /// hoisted label array so the toolbar stays allocation-free per frame.
     /// </summary>
-    private static void GuiActionChoice(string label, string current, Action<string> onChanged)
+    private static void GUI_ActionChoice(string label, string current, Action<string> onChanged)
     {
-        IReadOnlyList<(string Name, string Label)> actions = HistorySurface.Actions;
+        IReadOnlyList<(string Name, string Label)> actions = HistorySurface.ACTIONS;
+
         int index = 0;
         for (int i = 0; i < actions.Count; i++)
         {
