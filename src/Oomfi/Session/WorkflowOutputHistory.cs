@@ -32,6 +32,10 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
     private readonly Dictionary<string, OutputEntry>         _entriesById      = new();
     private readonly List<string>                            _globalOutputIds  = [];
     private          string?                                 _selectedGlobalOutputId;
+    // Mutation counter for surface-layer cache keys (see
+    // IOutputHistorySurface.Version). Incremented whenever the global
+    // output list changes shape. Selection-only flips don't bump this.
+    private          int                                     _version;
     private readonly int                                     _maxOutputs;
     private readonly Action<int>?                            _releaseTexture;
     private          int                                     _ordinal;
@@ -48,6 +52,8 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
 
     public IReadOnlyList<Oomfi.Platform.OutputEntry> Entries =>
         GetHistoryEntries().Select(ToSurfaceEntry).ToList();
+
+    public int Version => _version;
 
     public Oomfi.Platform.OutputEntry? Selected
     {
@@ -94,7 +100,7 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
     {
         WorkflowOutputState? state = GetWorkflowState(workflowId);
         if (state is null) return null;
-        if (state.LivePreview is not null) return $"preview:{state.LivePreview.ID}";
+        if (state.livePreview is not null) return $"preview:{state.livePreview.ID}";
         OutputEntry? selected = SelectedOutput(workflowId);
         if (selected is null) return null;
         return $"output:{selected.ID}";
@@ -240,13 +246,13 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
         if (!_states.Remove(workflowId, out WorkflowOutputState? state)) return;
         _log.TraceEvent("history.workflow.cleared", workflowId);
 
-        OutputEntry? livePreview = state.LivePreview;
+        OutputEntry? livePreview = state.livePreview;
         if (livePreview is not null)
         {
             _entriesById.Remove(livePreview.ID);
             Release(livePreview.TextureId);
         }
-        foreach (OutputEntry entry in state.Outputs) DropOutputEntry(entry);
+        foreach (OutputEntry entry in state.outputs) DropOutputEntry(entry);
 
         foreach (KeyValuePair<string, string> kv in _promptToWorkflow.ToList())
         {
@@ -273,11 +279,11 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
     public void ClearLivePreview(string? workflowId)
     {
         WorkflowOutputState? state = GetWorkflowState(workflowId);
-        if (state is null || state.LivePreview is null) return;
+        if (state is null || state.livePreview is null) return;
         string workflowKey = state.WorkflowId;
-        _entriesById.Remove(state.LivePreview.ID);
-        Release(state.LivePreview.TextureId);
-        state.LivePreview = null;
+        _entriesById.Remove(state.livePreview.ID);
+        Release(state.livePreview.TextureId);
+        state.livePreview = null;
         _log.TraceEvent("history.live_preview.cleared", workflowKey);
         TraceDisplayChange(workflowKey, "clear_live_preview");
     }
@@ -292,10 +298,10 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
         byte[]? imageBytes = null)
     {
         WorkflowOutputState state = EnsureWorkflow(workflowId);
-        if (state.LivePreview is not null && state.LivePreview.TextureId != textureId)
+        if (state.livePreview is not null && state.livePreview.TextureId != textureId)
         {
-            _entriesById.Remove(state.LivePreview.ID);
-            Release(state.LivePreview.TextureId);
+            _entriesById.Remove(state.livePreview.ID);
+            Release(state.livePreview.TextureId);
         }
         OutputEntry entry = new()
         {
@@ -309,7 +315,7 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
             Filename   = "preview.jpg",
             ImageBytes = imageBytes
         };
-        state.LivePreview      = entry;
+        state.livePreview      = entry;
         _entriesById[entry.ID] = entry;
         PromptRun? run                         = RunForPrompt(entry.PromptId);
         if (run is not null) run.LastPreviewAt = entry.CreatedAt;
@@ -342,9 +348,10 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
             Filename   = filename,
             ImageBytes = imageBytes
         };
-        state.Outputs.Add(entry);
+        state.outputs.Add(entry);
         _entriesById[entry.ID] = entry;
         _globalOutputIds.Add(entry.ID);
+        _version++;
         if (!string.IsNullOrEmpty(resolvedPromptId))
         {
             if (!_runsByPrompt.TryGetValue(resolvedPromptId, out PromptRun? run))
@@ -358,24 +365,24 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
                 };
                 _runsByPrompt[resolvedPromptId] = run;
             }
-            run.OutputIds.Add(entry.ID);
+            run.outputIds.Add(entry.ID);
             run.LastOutputAt = entry.CreatedAt;
         }
-        if (state.Outputs.Count > _maxOutputs)
+        if (state.outputs.Count > _maxOutputs)
         {
-            OutputEntry evicted = state.Outputs[0];
-            state.Outputs.RemoveAt(0);
+            OutputEntry evicted = state.outputs[0];
+            state.outputs.RemoveAt(0);
             if (state.SelectedOutputId == evicted.ID) state.SelectedOutputId = null;
             DropOutputEntry(evicted);
         }
         state.SelectedOutputId  = entry.ID;
         _selectedGlobalOutputId = entry.ID;
-        if (state.LivePreview is not null)
+        if (state.livePreview is not null)
         {
-            _entriesById.Remove(state.LivePreview.ID);
-            Release(state.LivePreview.TextureId);
+            _entriesById.Remove(state.livePreview.ID);
+            Release(state.livePreview.TextureId);
         }
-        state.LivePreview = null;
+        state.livePreview = null;
         _log.TraceEvent("history.entry.added", $"wf={workflowId} id={entry.ID}");
         TraceSelectionChange(workflowId, "add_output");
         TraceDisplayChange(workflowId, "add_output");
@@ -388,11 +395,11 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
         if (state is null) return null;
         if (!string.IsNullOrEmpty(state.SelectedOutputId))
         {
-            foreach (OutputEntry entry in state.Outputs)
+            foreach (OutputEntry entry in state.outputs)
                 if (entry.ID == state.SelectedOutputId)
                     return entry;
         }
-        return state.Outputs.Count > 0 ? state.Outputs[^1] : null;
+        return state.outputs.Count > 0 ? state.outputs[^1] : null;
     }
 
     public void SelectOutput(string? workflowId, string? outputId)
@@ -409,7 +416,7 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
             TraceDisplayChange(workflowKey, "select_output");
             return;
         }
-        if (state.Outputs.Any(e => e.ID == outputId))
+        if (state.outputs.Any(e => e.ID == outputId))
         {
             if (prev == outputId) return;
             state.SelectedOutputId  = outputId;
@@ -423,7 +430,7 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
     {
         WorkflowOutputState? state = GetWorkflowState(workflowId);
         if (state is null) return [];
-        return [..state.Outputs];
+        return [..state.outputs];
     }
 
     public List<OutputEntry> GetHistoryEntries(string? workflowId = null)
@@ -461,13 +468,13 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
         WorkflowOutputState? state = GetWorkflowState(entry.WorkflowId);
         if (state is not null)
         {
-            state.Outputs = state.Outputs.Where(candidate => candidate.ID != entry.ID).ToList();
+            state.outputs = state.outputs.Where(candidate => candidate.ID != entry.ID).ToList();
             if (state.SelectedOutputId == entry.ID)
-                state.SelectedOutputId = state.Outputs.Count > 0 ? state.Outputs[^1].ID : null;
+                state.SelectedOutputId = state.outputs.Count > 0 ? state.outputs[^1].ID : null;
         }
         PromptRun? run = RunForPrompt(entry.PromptId);
         if (run is not null)
-            run.OutputIds = run.OutputIds.Where(id => id != entry.ID).ToList();
+            run.outputIds = run.outputIds.Where(id => id != entry.ID).ToList();
         _log.TraceEvent("history.entry.removed", entry.ID);
         DropOutputEntry(entry);
         SyncGlobalSelection();
@@ -542,7 +549,7 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
     {
         WorkflowOutputState? state = GetWorkflowState(workflowId);
         if (state is null) return null;
-        if (state.LivePreview is not null) return state.LivePreview;
+        if (state.livePreview is not null) return state.livePreview;
         return SelectedOutput(workflowId);
     }
 
@@ -557,6 +564,7 @@ public sealed class WorkflowOutputHistory : IWorkflowOutputHistory, IOutputHisto
         _entriesById.Remove(entry.ID);
         _globalOutputIds.Remove(entry.ID);
         Release(entry.TextureId);
+        _version++;
     }
 
     private void SyncGlobalSelection()

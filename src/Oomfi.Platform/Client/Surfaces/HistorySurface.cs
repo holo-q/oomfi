@@ -4,12 +4,27 @@ namespace Oomfi.Platform;
 /// The exact collaborators the history surface functions need. Replaces the
 /// "app as backpack" anti-pattern: inject only what this surface actually
 /// uses instead of threading the entire app shell through every call.
+///
+/// <para>The context also owns a per-surface filtered-entries cache. The
+/// History window draws every frame and used to run
+/// <c>Entries.Where(e => e.WorkflowId == id).ToList()</c> per frame in
+/// workflow scope. We cache on <c>(version, workflowId)</c>: the
+/// <see cref="IOutputHistorySurface.Version"/> advances on any mutation,
+/// so changing the workflow filter or adding/removing outputs rebuilds
+/// the snapshot exactly once.</para>
 /// </summary>
 public sealed class HistorySurfaceContext
 {
     public IOutputHistorySurface OutputHistory    { get; }
     public IWorkflowWorkspace    Workspace        { get; }
     public Func<string?>         ActiveWorkflowId { get; }
+
+    // Cached filtered snapshot. Keyed by (version, workflowId); either side
+    // drifting invalidates. Reused reference across frames so consumers
+    // don't re-allocate.
+    private readonly List<OutputEntry> _filtered        = [];
+    private          int               _filteredVersion = -1;
+    private          string?           _filteredWorkflowId;
 
     public HistorySurfaceContext(
         IOutputHistorySurface outputHistory,
@@ -19,6 +34,28 @@ public sealed class HistorySurfaceContext
         OutputHistory    = outputHistory ?? throw new ArgumentNullException(nameof(outputHistory));
         Workspace        = workspace ?? throw new ArgumentNullException(nameof(workspace));
         ActiveWorkflowId = activeWorkflowId ?? throw new ArgumentNullException(nameof(activeWorkflowId));
+    }
+
+    /// <summary>
+    /// Return the cached filter for <paramref name="workflowId"/>, rebuilding
+    /// only if the history version moved or the workflow key changed.
+    /// </summary>
+    internal IReadOnlyList<OutputEntry> FilteredByWorkflow(string workflowId)
+    {
+        int version = OutputHistory.Version;
+        if (version == _filteredVersion && workflowId == _filteredWorkflowId)
+            return _filtered;
+
+        _filtered.Clear();
+        IReadOnlyList<OutputEntry> source = OutputHistory.Entries;
+        for (int i = 0; i < source.Count; i++)
+        {
+            OutputEntry entry = source[i];
+            if (entry.WorkflowId == workflowId) _filtered.Add(entry);
+        }
+        _filteredVersion    = version;
+        _filteredWorkflowId = workflowId;
+        return _filtered;
     }
 }
 
@@ -57,7 +94,7 @@ public static class HistorySurface
         string? workflowId = scope == "workflow" ? ctx.ActiveWorkflowId() : null;
         return string.IsNullOrEmpty(workflowId)
             ? ctx.OutputHistory.Entries
-            : ctx.OutputHistory.Entries.Where(entry => entry.WorkflowId == workflowId).ToList();
+            : ctx.FilteredByWorkflow(workflowId);
     }
 
     public static void GuiToolbar(

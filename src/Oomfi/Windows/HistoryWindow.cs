@@ -16,6 +16,29 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindowConfig, OomfiApp>
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.history");
 
+    // Pre-extracted label arrays for ig.Combo. Source lists are static
+    // readonly on HistorySurface, so these materialize once at class init
+    // instead of once per frame per combo (was 3x string[] + 2x string[]
+    // allocations per GuiToolbar call).
+    private static readonly string[] _scopeLabels        = ToArray(HistorySurface.Scopes);
+    private static readonly string[] _presentationLabels = ToArray(HistorySurface.Presentations);
+    private static readonly string[] _actionLabels       = ExtractActionLabels();
+
+    private static string[] ToArray(IReadOnlyList<string> source)
+    {
+        string[] result = new string[source.Count];
+        for (int i = 0; i < source.Count; i++) result[i] = source[i];
+        return result;
+    }
+
+    private static string[] ExtractActionLabels()
+    {
+        IReadOnlyList<(string Name, string Label)> actions = HistorySurface.Actions;
+        string[] result = new string[actions.Count];
+        for (int i = 0; i < actions.Count; i++) result[i] = actions[i].Label;
+        return result;
+    }
+
     private readonly HistorySurfaceContext _ctx;
 
     public override string  Title => "History";
@@ -87,19 +110,25 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindowConfig, OomfiApp>
 
     private void GuiToolbar()
     {
-        GuiChoice("Scope", Scope, HistorySurface.Scopes, SetScope);
+        GuiChoice("Scope", Scope, HistorySurface.Scopes, _scopeLabels, SetScope);
         ig.SameLine();
-        GuiChoice("Presentation", Presentation, HistorySurface.Presentations, SetPresentation);
+        GuiChoice("Presentation", Presentation, HistorySurface.Presentations, _presentationLabels, SetPresentation);
         ig.SameLine();
         GuiActionChoice("Primary click", PrimaryAction, SetPrimaryAction);
         ig.SameLine();
         GuiActionChoice("Shift+click", ShiftAction, SetShiftAction);
     }
 
+    /// <summary>
+    /// Render a combo for a string choice. Pass the pre-materialized label
+    /// array (hoisted to a static readonly field so we don't allocate
+    /// <c>new string[values.Count]</c> every frame).
+    /// </summary>
     private static void GuiChoice(
         string label,
         string current,
         IReadOnlyList<string> values,
+        string[] items,
         Action<string> onChanged)
     {
         int index = 0;
@@ -112,24 +141,28 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindowConfig, OomfiApp>
             }
         }
 
-        string[] items                                  = new string[values.Count];
-        for (int i = 0; i < values.Count; i++) items[i] = values[i];
         if (ig.Combo(label, ref index, items, items.Length))
             onChanged(values[index]);
     }
 
+    /// <summary>
+    /// Render a combo over <see cref="HistorySurface.Actions"/>. Uses the
+    /// hoisted label array so the toolbar stays allocation-free per frame.
+    /// </summary>
     private static void GuiActionChoice(string label, string current, Action<string> onChanged)
     {
-        int      index  = 0;
-        string[] labels = new string[HistorySurface.Actions.Count];
-        for (int i = 0; i < HistorySurface.Actions.Count; i++)
+        IReadOnlyList<(string Name, string Label)> actions = HistorySurface.Actions;
+        int index = 0;
+        for (int i = 0; i < actions.Count; i++)
         {
-            (string Name, string Label) action = HistorySurface.Actions[i];
-            labels[i] = action.Label;
-            if (action.Name == current) index = i;
+            if (actions[i].Name == current)
+            {
+                index = i;
+                break;
+            }
         }
 
-        if (ig.Combo(label, ref index, labels, labels.Length))
-            onChanged(HistorySurface.Actions[index].Name);
+        if (ig.Combo(label, ref index, _actionLabels, _actionLabels.Length))
+            onChanged(actions[index].Name);
     }
 }

@@ -14,6 +14,13 @@ public interface IOutputHistorySurface
 {
     IReadOnlyList<OutputEntry> Entries  { get; }
     OutputEntry?               Selected { get; }
+
+    /// <summary>
+    /// Monotonic mutation counter. Increments on any add/remove/clear so
+    /// per-frame consumers can cache derived views (filtered lists,
+    /// projections) and reuse them across frames until a write lands.
+    /// </summary>
+    int Version { get; }
     string? WorkflowForPrompt(string? promptId);
     string? ActiveNodeForPrompt(string? promptId);
     void Select(OutputEntry entry);
