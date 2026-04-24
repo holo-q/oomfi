@@ -1,5 +1,3 @@
-using Vibekit.Core.Chrome;
-using Vibekit.Platform.Layout;
 using Vibekit.Tracing;
 
 // Port of oomfi/app_event_handlers.py — AppKit lifecycle hooks and devhost
@@ -33,43 +31,45 @@ public partial class OomfiApp
     }
 
     /// <summary>
+    /// Apply oomfi-specific prefs schema migrations. AppKit calls this once
+    /// after opening the LocalStore and before any consumer reads, so the
+    /// upgraded sections are visible throughout <see cref="OnSetup"/>.
+    /// </summary>
+    protected override void OnPrefsMigrate(LocalStore store)
+    {
+        MigrateLayoutPrefs(
+            store.Prefs.Get<LayoutPresetsPrefs>(),
+            store.Prefs.Get<ActiveLayoutPrefs>());
+    }
+
+    /// <summary>
     /// Port of Python ``on_setup``. AppKit hook — runs once after window +
-    /// GL context exist. Wires up windows, keybinds, menus, palette, theme,
-    /// chrome rails, layout, server binding, dev services, and bootstrap.
+    /// GL context exist, and after the base has constructed the LocalStore,
+    /// notifier, and dev actors. Wires up windows, keybinds, menus, palette,
+    /// theme, chrome rails, layout, server binding, and bootstrap.
     /// </summary>
     protected override void OnSetup()
     {
         _log.TraceEvent("app.lifecycle.setup.begin", "");
 
-        // Preferences — typed sections live in vibekit's LocalStore and are
-        // reached by type through ``Prefs.Get<Foo>()``. No aggregate object
-        // is declared on the oomfi side; each section is self-sufficient.
-        store = new LocalStore(AppId, FreshLaunch);
-        // Run any schema migrations before consumers start reading.
-        MigrateLayoutPrefs(
-            store.Prefs.Get<LayoutPresetsPrefs>(),
-            store.Prefs.Get<ActiveLayoutPrefs>());
+        // CLI --server override lands after AppKit's prefs migrations have
+        // run (see OnPrefsMigrate) and before any consumer reads the typed
+        // ServerConfig section below.
         if (_serverAddress is not null)
-            store.Prefs.Get<ServerConfig>().Address = _serverAddress;
-
-        notifier     = new Notifier();
-        hotReloader  = dev;
-        devBridge    = dev?.DevtoolsBridge;
-        screenshot   = dev?.Screenshot;
-        devUiEnabled = hotReloader is not null || devBridge is not null;
+            Prefs.Get<ServerConfig>().Address = _serverAddress;
 
         _keybindStore = new OmfiKeybindStore(Prefs);
         _windowset    = new AppWindowSet(w => OpenWindow(w));
 
         // ── ComfyUI subsystems ─────────────────────────────────────────
         _nodeRegistry = new NodeRegistry();
-        _nodeRenderer     = BuildNodeRenderDelegate();
+        _nodeRenderer = BuildNodeRenderDelegate();
 
-        // Register reload handlers (Python: on_module_reload loop).
-        // C# has no module system equivalent; the keys are Python dotted
-        // paths preserved so a future hot-reload bridge can dispatch the
-        // same events.
-        // TODO wouldn't this be automatic? all this manual hot reload handling we had to do on the python side should come for free with CLR's dedicated support? not sure
+        // Register oomfi-specific post-reload work. AppKit owns the
+        // dispatcher; the handlers themselves stay here since they poke
+        // at ComfyUI-specific actors (render delegate, editor gizmos).
+        // Keys are Python dotted paths preserved from the original port so
+        // a future oomfi-side reload bridge can publish the same events.
         OnModuleReload("oomfi.widgets.nodes.comfy_node_render_delegate", OnNodeRenderReload);
         foreach (string modulePath in new[]
                  {
@@ -147,12 +147,10 @@ public partial class OomfiApp
         _layoutBlueprints = BuiltinLayoutBlueprints;
 
         CreateWindows();
-        ConnectWindows(window);
-        ConnectMenus(false, false);
-        menuManager?.AddProvider((Vibekit.Platform.Menus.IMenuContributor)this);
+        ConnectMenus();
         BindMenuTabs(menuManager);
         ConnectPalette([]);
-        ConnectTheme(_theme.Apply, _theme.Signature);
+        _theme.Apply();
         ConnectChromeRails([_themeChrome, _executionChrome]);
         ConnectLayout(
             new OomfiLayoutStore(Prefs),
@@ -188,36 +186,13 @@ public partial class OomfiApp
     }
 
     /// <summary>
-    /// <summary>
-    /// Pre-dockspace hook. Layout ApplyDeferred calls DockBuilder* which
-    /// must finish before DockSpace() finds the pre-built dock tree.
-    /// Drop-modifier capture and shortcut pre-claims also live here.
+    /// Pre-dockspace hook. Base runs layout ApplyDeferred; oomfi stacks
+    /// drop-target modifier capture on top for per-frame DnD routing.
     /// </summary>
     protected override void OnFrameBegin()
     {
+        base.OnFrameBegin();
         _dnd?.CaptureModifiers();
-        layoutManager?.ApplyDeferred(DockspaceId);
-    }
-
-    /// <summary>
-    /// Main menu bar — renders between the dockspace and windows so
-    /// the bar sits above the dock area. Uses BeginMainMenuBar for a
-    /// viewport-level bar. Chrome rail providers contribute right-side
-    /// indicators (execution status, theme mode, etc.) via the shared
-    /// ChromeRailItem model.
-    /// </summary>
-    protected override void OnMainMenu()
-    {
-        menuManager?.GuiMainBar(() =>
-        {
-            ChromeRailStrip strip = Rails.CollectChromeRailStrip(chromeRailProviders, ChromeRailSurface.Menu);
-            if (strip.Left.Count > 0 || strip.Center.Count > 0 || strip.Right.Count > 0)
-            {
-                MenubarZones zones = Menubar.Begin();
-                Menubar.Items(zones, strip);
-            }
-        });
-        menuKeybinds.Gui();
     }
 
     /// <summary>
@@ -236,25 +211,6 @@ public partial class OomfiApp
             _nodeImages?.Drain();
             _textures?.Drain();
         }
-    }
-
-    /// <summary>
-    /// Post-frame overlay: status bar (bottom-pinned with chrome rail
-    /// items), toasts, quick palette — everything that paints on top.
-    /// </summary>
-    protected override void OnFrameEnd()
-    {
-        if (StatusBar.Begin())
-        {
-            ChromeRailStrip strip = Rails.CollectChromeRailStrip(chromeRailProviders, ChromeRailSurface.Status);
-            if (strip.Center.Count > 0)
-                StatusBar.ItemsCenter(strip.Center);
-            if (strip.Right.Count > 0)
-                StatusBar.ItemsRight(strip.Right);
-        }
-        StatusBar.End();
-        quickPalette?.Gui();
-        notifier?.Gui();
     }
 
     /// <summary>
@@ -278,30 +234,6 @@ public partial class OomfiApp
     /// <summary>File-drop entry point. Port of Python ``on_file_drop``.</summary>
     public void OnFileDrop(IReadOnlyList<string> paths) => _dnd?.Route(paths);
 
-    private void OnHotReload(ReloadResult result)
-    {
-        _log.TraceEvent("app.hot_reload",
-            $"module={result.ModulePath} classes={string.Join(",", result.ClassesAffected)}");
-        DispatchModuleReload(result);
-    }
-
-    protected override void OnHotReload(Type[]? updatedTypes)
-    {
-        base.OnHotReload(updatedTypes);
-        ReloadResult result = new()
-        {
-            ModulePath = updatedTypes is null
-                ? "*"
-                : string.Join(",", updatedTypes.Select(t => t.FullName ?? t.Name))
-        };
-        if (updatedTypes is not null)
-        {
-            foreach (Type type in updatedTypes)
-                result.ClassesAffected.Add(type.Name);
-        }
-        OnHotReload(result);
-    }
-
     /// <summary>Port of Python ``on_exit``.</summary>
     public void OnExit()
     {
@@ -313,46 +245,5 @@ public partial class OomfiApp
         store?.Prefs.SaveAll();
         _log.TraceEvent("app.lifecycle.exit.done",
             $"session_changed={sessionChanged}");
-    }
-
-    private void ConnectWindows(IReadOnlyList<BaseWindow> windows) => _log.TraceEvent("app.windows.connected", $"count={windows.Count}");
-
-    private void ConnectMenus(bool scan = true, bool quit = true)
-    {
-        menuManager = new Vibekit.Platform.Menus.MenuManager(menuKeybinds);
-        menuManager.RegisterWindows(window);
-        if (scan) menuManager.AddProvider((Vibekit.Platform.Menus.IMenuContributor)this);
-        _log.TraceEvent("app.menus.connected", $"scan={scan} quit={quit}");
-    }
-
-    private void ConnectPalette(IReadOnlyList<IPaletteProvider> providers)
-    {
-        quickPalette = new QuickPalette();
-        foreach (IPaletteProvider provider in providers)
-            quickPalette.Register(provider);
-        _log.TraceEvent("app.palette.connected", $"providers={providers.Count}");
-    }
-
-    private void ConnectTheme(Action apply, Func<string> signatureFn)
-    {
-        apply();
-        _log.TraceEvent("app.theme.connected", $"signature={signatureFn()}");
-    }
-
-    private void ConnectChromeRails(IReadOnlyList<ChromeRailProvider> providers)
-    {
-        chromeRailProviders.Clear();
-        foreach (ChromeRailProvider provider in providers)
-            chromeRailProviders.Add(provider);
-        _log.TraceEvent("app.chrome_rails.connected", $"providers={providers.Count}");
-    }
-
-    private void ConnectLayout(
-        ILayoutStore store,
-        Dictionary<string, LayoutBlueprint> factoryPresets)
-    {
-        layoutManager = new LayoutManager(this, store, factoryPresets);
-        layoutManager.LoadActive();
-        _log.TraceEvent("app.layout.connected", $"presets={factoryPresets.Count}");
     }
 }

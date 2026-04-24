@@ -89,10 +89,8 @@ public partial class OomfiApp : AppKit, IComfyRenderHost {
     private INodeFontSource? _nodeFontSource;
 
     // ComfyUI subsystems — bound in OnSetup.
-    private NodeRegistry            _nodeRegistry;
+    private NodeRegistry      _nodeRegistry;
     private ComfyNodeRenderer _nodeRenderer;
-
-    private readonly Dictionary<string, List<Action<ReloadResult>>> _reloadHandlers = [];
 
     // Live workspace authority + media custody actors (see partial files).
     // TODO most of these should become partial classes; this is an inherited pattern from python
@@ -347,24 +345,6 @@ public partial class OomfiApp : AppKit, IComfyRenderHost {
             $"reason={reason} module={modulePath ?? ""} editor_tabs={tabs}");
     }
 
-    /// <summary>
-    /// Register post-reload work for one module path. Python:
-    /// ``on_module_reload``.
-    /// </summary>
-    public void OnModuleReload(string modulePath, Action<ReloadResult> handler) {
-        if (!_reloadHandlers.TryGetValue(modulePath, out List<Action<ReloadResult>>? list)) {
-            list                        = [];
-            _reloadHandlers[modulePath] = list;
-        }
-        list.Add(handler);
-    }
-
-    private void DispatchModuleReload(ReloadResult result) {
-        if (_reloadHandlers.TryGetValue(result.ModulePath, out List<Action<ReloadResult>>? handlers)) {
-            foreach (Action<ReloadResult> h in handlers) h(result);
-        }
-    }
-
     private void OnNodeRenderReload(ReloadResult result) =>
         RebindNodeRenderDelegate("hot_reload", result.ModulePath);
 
@@ -428,21 +408,13 @@ public partial class OomfiApp : AppKit, IComfyRenderHost {
         RewireEditorWindow("hot_reload", result.ModulePath);
 
     /// <summary>
-    /// Re-scan keybind actions with current overrides. Python:
-    /// ``OmfiApp.reload_keybinds``.
+    /// Re-scan keybind actions with current overrides. Stacks an app-level
+    /// traced <c>escape</c> → <see cref="Quit"/> on top of the AppKit base
+    /// (F5 hot-reload + menu-keybind re-scan). Python: ``OmfiApp.reload_keybinds``.
     /// </summary>
-    public void ReloadKeybinds() {
-        keybinds.ClearAll();
-
-        // Core AppKit currently dispatches bare key names from Silk.NET.
-        // Register the app-level non-modifier verbs directly and let the
-        // richer menu keybind manager own decorator/menu shortcuts.
-        keybinds.Register("default", "f5", () => ApplyGuiHotreload());
+    public override void ReloadKeybinds() {
+        base.ReloadKeybinds();
         keybinds.Register("default", "escape", Quit);
-
-        menuKeybinds.Clear();
-        menuKeybinds.AddProvider((Vibekit.Platform.Keybinds.IKeybindProvider)this);
-        _log.TraceEvent("keybinds.reload", "core=f5,escape menu=shortcuts");
     }
 
     // ════════════════════════════════════════════════════════════════════
@@ -711,15 +683,6 @@ public partial class OomfiApp : AppKit, IComfyRenderHost {
             _log.TraceEvent("app.screenshot.error", ex.Message);
             return [];
         }
-    }
-
-    /// <summary>
-    /// Apply pending hot-reload changes. Triggered by keybind or menu.
-    /// Returns True if any modules were reloaded.
-    /// </summary>
-    public bool ApplyGuiHotreload() {
-        IReadOnlyList<ReloadResult> results = dev?.ApplyReload() ?? [];
-        return results.Count > 0;
     }
 
     // ════════════════════════════════════════════════════════════════════
