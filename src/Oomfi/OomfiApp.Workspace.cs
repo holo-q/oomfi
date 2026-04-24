@@ -18,6 +18,14 @@ public partial class OomfiApp {
         _workspace ?? throw new InvalidOperationException("OomfiApp.Workspace accessed before OnSetup.");
 
     /// <summary>
+    /// Narrow collaborator surface mirroring Python ``OmfiApp.output_history`` —
+    /// HistoryWindow / BenchWindow read this directly instead of reflecting into
+    /// ``_outputHistory``. Exposed here alongside ``Workspace`` / ``Workflow``
+    /// because output history is a workspace-scope actor in the refactor.
+    /// </summary>
+    public WorkflowOutputHistory OutputHistory => _outputHistory;
+
+    /// <summary>
     /// Port of Python ``OmfiApp.workflow`` property. Active workflow;
     /// kept on the app as a stable shell-facing property.
     /// </summary>

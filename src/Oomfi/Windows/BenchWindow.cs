@@ -1,4 +1,3 @@
-using System.Reflection;
 using Vibekit.Canvas;
 
 namespace Oomfi;
@@ -23,7 +22,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
 
     public BenchWindow(OomfiApp app) : base(app)
     {
-        _outputHistory = ResolveOutputHistory(app);
+        _outputHistory = app.OutputHistory;
     }
 
     public override void GUI_Inside()
@@ -124,18 +123,6 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
         }
 
         ig.Separator();
-    }
-
-    private static WorkflowOutputHistory ResolveOutputHistory(OomfiApp app)
-    {
-        // Scoped bridge matches HistoryWindow until OomfiApp exposes a narrow
-        // OutputHistory property equivalent to Python bench_window.py.
-        FieldInfo? field = typeof(OomfiApp).GetField("_outputHistory",
-            BindingFlags.Instance |
-            BindingFlags.NonPublic);
-        if (field?.GetValue(app) is WorkflowOutputHistory history)
-            return history;
-        throw new InvalidOperationException("BenchWindow constructed before OomfiApp output history exists.");
     }
 
     private readonly struct OutputMediaEntry : IMediaEntry

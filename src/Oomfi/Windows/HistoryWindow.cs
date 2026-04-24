@@ -1,4 +1,3 @@
-using System.Reflection;
 using Vibekit.Platform.Layout;
 
 namespace Oomfi;
@@ -25,7 +24,7 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindowConfig, OomfiApp>
     public HistoryWindow(OomfiApp app) : base(app)
     {
         _ctx = new HistorySurfaceContext(
-            ResolveOutputHistory(app),
+            app.OutputHistory,
             app.Workspace,
             () => app.Workspace.ActiveId);
     }
@@ -57,19 +56,6 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindowConfig, OomfiApp>
     private string Presentation  => state.Presentation;
     private string PrimaryAction => state.PrimaryAction;
     private string ShiftAction   => state.ShiftAction;
-
-    private static WorkflowOutputHistory ResolveOutputHistory(OomfiApp app)
-    {
-        // TODO[integration]: replace this scoped bridge with
-        // OomfiApp.OutputHistory once the composition root exposes the same
-        // narrow collaborator property that Python history_window.py reads.
-        FieldInfo? field = typeof(OomfiApp).GetField("_outputHistory",
-            BindingFlags.Instance |
-            BindingFlags.NonPublic);
-        if (field?.GetValue(app) is WorkflowOutputHistory history)
-            return history;
-        throw new InvalidOperationException("HistoryWindow constructed before OomfiApp output history exists.");
-    }
 
     private void SetScope(string value)
     {
