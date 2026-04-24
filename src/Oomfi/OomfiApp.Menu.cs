@@ -195,7 +195,7 @@ public partial class OomfiApp
     public bool HasActiveTab() => _workspace?.ActiveId is not null;
     public bool IsConnected() => _net?.IsConnected ?? false;
     public bool IsDisconnected() => !IsConnected();
-    public bool DevUiEnabled() => devUiEnabled && hotReloader is not null;
+    public bool DevUiEnabled() => devUiEnabled;
     public bool CtrlShiftHeld() => ig.GetIO().KeyCtrl && ig.GetIO().KeyShift;
 
     // ── Bar widget ───────────────────────────────────────────────────────

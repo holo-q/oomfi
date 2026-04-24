@@ -157,7 +157,7 @@ public partial class OomfiApp
         //  - `menuManager` exists already; register the tab-strip bar widget
         //  - `chromeRailProviders` and `LayoutBlueprints` feed the post-setup scan
         CreateWindows();
-        menuManager!.RegisterBarWidget(GuiMenuTabs);
+        menu!.RegisterBarWidget(GuiMenuTabs);
         _theme.Apply();
         chromeRailProviders.Add(_themeChrome);
         chromeRailProviders.Add(_executionChrome);
