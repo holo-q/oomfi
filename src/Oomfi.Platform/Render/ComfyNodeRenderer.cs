@@ -21,8 +21,8 @@ public sealed class ComfyNodeRenderer : INodeRenderer
     private const float NODE_IMAGE_PREVIEW_MAX_W = 160.0f;
     private const float NODE_IMAGE_PREVIEW_MAX_H = 110.0f;
 
-    private static readonly Color4                      missingNodeBodyWash = new(0.55f, 0.12f, 0.10f, 0.13f);
-    private static readonly (string Text, Color4 Color) missingNodeBadge    = ("!", new Color4(0.90f, 0.34f, 0.28f, 1.0f));
+    private static readonly Color4                      MISSING_NODE_BODY_WASH = new(0.55f, 0.12f, 0.10f, 0.13f);
+    private static readonly (string Text, Color4 Color) MISSING_NODE_BADGE    = ("!", new Color4(0.90f, 0.34f, 0.28f, 1.0f));
 
     private readonly HashSet<string>                                                   _missingNodeIds      = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (string Title, string Detail)>                 _hoveredBodyBalloons = new(StringComparer.Ordinal);
@@ -240,13 +240,13 @@ public sealed class ComfyNodeRenderer : INodeRenderer
     public Color4? GetNodeBodyTint(GraphNode node, NodeTypeDef? typeDef)
     {
         _ = node;
-        return IsMissing(typeDef) ? missingNodeBodyWash : null;
+        return IsMissing(typeDef) ? MISSING_NODE_BODY_WASH : null;
     }
 
     public (string Text, Color4 Color)? GetNodeHeaderBadge(GraphNode node, NodeTypeDef? typeDef)
     {
         _ = node;
-        return IsMissing(typeDef) ? missingNodeBadge : null;
+        return IsMissing(typeDef) ? MISSING_NODE_BADGE : null;
     }
 
     public bool CanConnect(string srcType, string dstType)
