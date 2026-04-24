@@ -6,7 +6,7 @@ namespace Oomfi.Platform;
 /// Reference to an image on the ComfyUI server (output, temp, input).
 /// Port of <c>client/image_ref.py:ImageRef</c>.
 /// </summary>
-public sealed record ImageRef(string Filename, string Subfolder = "", string Type = "output")
+public readonly record struct ImageRef(string Filename, string Subfolder = "", string Type = "output")
 {
     /// <summary>
     /// Extract ImageRef list from a raw <c>images</c> array in ComfyUI output.
