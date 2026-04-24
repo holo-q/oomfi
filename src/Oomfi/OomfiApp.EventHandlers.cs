@@ -143,17 +143,19 @@ public partial class OomfiApp
         _workspace.BindStartupLoad(_fileOps.AutoLoadStartupFile);
         _executionChrome = new OmfiExecutionChromeProvider(_net.ExecutionView);
 
-        _theme            = new OmfiTheme(Prefs, () => null);
-        _themeChrome      = new OmfiThemeChromeProvider(_theme);
-        _layoutBlueprints = BuiltinLayoutBlueprints;
+        _theme       = new OmfiTheme(Prefs, () => null);
+        _themeChrome = new OmfiThemeChromeProvider(_theme);
 
+        // Base auto-wires windows, menu providers, palette providers, and
+        // layout after OnSetup returns; we only contribute data here.
+        //  - `CreateWindows` adds BaseWindow instances to `window`
+        //  - `menuManager` exists already; register the tab-strip bar widget
+        //  - `chromeRailProviders` and `LayoutBlueprints` feed the post-setup scan
         CreateWindows();
-        ConnectMenus();
-        BindMenuTabs(menuManager);
-        ConnectPalette([]);
+        menuManager!.RegisterBarWidget(GuiMenuTabs);
         _theme.Apply();
-        ConnectChromeRails([_themeChrome, _executionChrome]);
-        ConnectLayout(BuiltinLayoutBlueprints.ToDictionary(kv => kv.Key, kv => kv.Value));
+        chromeRailProviders.Add(_themeChrome);
+        chromeRailProviders.Add(_executionChrome);
 
         ReloadKeybinds();
 

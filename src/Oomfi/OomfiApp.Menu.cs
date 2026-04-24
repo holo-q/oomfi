@@ -17,24 +17,6 @@ namespace Oomfi;
 
 public partial class OomfiApp
 {
-    // Class-level default — tracks whether the tab strip bar widget has
-    // been registered with MenuManager yet.
-    private bool _menuTabsBound;
-
-    /// <summary>
-    /// Register the workflow tab strip as a bar-level widget.
-    /// MenuManager owns the actual menu tree once it scans the decorated
-    /// methods below. The workflow tab strip is the only live bar widget
-    /// that is not meaningfully a menu entry, so it registers once as
-    /// bar-level content instead of forking a second menu renderer.
-    /// </summary>
-    public void BindMenuTabs(MenuManager? menuman)
-    {
-        if (menuman is null || _menuTabsBound) return;
-        menuman.RegisterBarWidget(GuiMenuTabs);
-        _menuTabsBound = true;
-    }
-
     /// <summary>
     /// Emit one bounded cue per menu-triggered user action. Menu actions
     /// are high-value waypoints in MCP logs because they anchor user intent

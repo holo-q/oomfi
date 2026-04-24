@@ -116,9 +116,13 @@ public partial class OomfiApp :
 
     private OmfiThemeChromeProvider? _themeChrome;
 
-    // Layout blueprints (BUILTIN_LAYOUT_BLUEPRINTS populated in OnSetup).
-    private IReadOnlyDictionary<string, LayoutBlueprint> _layoutBlueprints =
-        new Dictionary<string, LayoutBlueprint>();
+    /// <summary>
+    /// Tell AppKit which layout presets to seed the <see cref="LayoutManager"/>
+    /// with. The built-in table is static; the override lets AppKit's setup
+    /// cycle pick it up without an explicit wiring call from OnSetup.
+    /// </summary>
+    protected override IReadOnlyDictionary<string, LayoutBlueprint> LayoutBlueprints =>
+        BuiltinLayoutBlueprints;
 
     /// <summary>
     /// Port of Python ``OmfiApp.__init__``. Python does heavy wiring at
