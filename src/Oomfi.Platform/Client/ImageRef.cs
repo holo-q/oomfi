@@ -20,10 +20,10 @@ public sealed record ImageRef(string Filename, string Subfolder = "", string Typ
         List<ImageRef> result = new();
         foreach (IReadOnlyDictionary<string, object?> img in rawImages)
         {
-            if (!img.TryGetValue("filename", out var fname) || fname is not string filename)
+            if (!img.TryGetValue("filename", out object? fname) || fname is not string filename)
                 continue;
-            var subfolder = img.TryGetValue("subfolder", out var sf) && sf is string s ? s : "";
-            var type      = img.TryGetValue("type", out var t) && t is string ts ? ts : "output";
+            string subfolder = img.TryGetValue("subfolder", out object? sf) && sf is string s ? s : "";
+            string    type      = img.TryGetValue("type", out object? t) && t is string ts ? ts : "output";
             result.Add(new ImageRef(filename, subfolder, type));
         }
         return result;
@@ -35,7 +35,7 @@ public sealed record ImageRef(string Filename, string Subfolder = "", string Typ
         foreach (JsonNode? node in rawImages)
         {
             if (node is not JsonObject img) continue;
-            var filename = ComfyJson.String(img, "filename");
+            string filename = ComfyJson.String(img, "filename");
             if (filename.Length == 0) continue;
             result.Add(new ImageRef(
                 filename,

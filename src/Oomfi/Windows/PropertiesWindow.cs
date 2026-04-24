@@ -64,7 +64,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
                 return;
             }
 
-            var        nodeId = selectedNodes[0];
+            string        nodeId = selectedNodes[0];
             GraphNode? node   = workflow.GetNode(nodeId);
             if (node is null)
             {
@@ -74,7 +74,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
             }
 
             NodeTypeDef? typeDef = workflow.GetNodeType(node.typeId);
-            var label = typeDef is null || string.IsNullOrEmpty(typeDef.Label)
+            string label = typeDef is null || string.IsNullOrEmpty(typeDef.Label)
                 ? node.typeId
                 : typeDef.Label;
 
@@ -82,7 +82,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
             ImGui.TextDisabled($"ID: {nodeId}  Type: {node.typeId}");
             if (typeDef is not null && !string.IsNullOrWhiteSpace(typeDef.Description))
             {
-                var description = typeDef.Description
+                string description = typeDef.Description
                     .Replace("[missing-node] ", "", StringComparison.Ordinal)
                     .Trim();
                 if (description.Length > 0)
@@ -96,9 +96,9 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
                 return;
             }
 
-            var          rendered = 0;
+            int          rendered = 0;
             List<PinDef> inputs   = typeDef.Inputs;
-            for (var i = 0; i < inputs.Count; i++)
+            for (int i = 0; i < inputs.Count; i++)
             {
                 PinDef pin = inputs[i];
                 if (!ComfyParamSurfaceHelpers.IsEditable(pin)) continue;

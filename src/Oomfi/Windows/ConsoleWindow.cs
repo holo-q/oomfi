@@ -51,8 +51,8 @@ public sealed class ConsoleWindow : BaseWindow<OomfiApp>
     public void OnNodeComplete(string promptId, string nodeId, IReadOnlyList<object> images)
     {
         // TODO[integration]: ImageRef type from Oomfi.Client (W12)
-        var n      = images.Count;
-        var suffix = n != 0 ? $" ({n} image{(n != 1 ? "s" : "")})" : "";
+        int n      = images.Count;
+        string suffix = n != 0 ? $" ({n} image{(n != 1 ? "s" : "")})" : "";
         Log($"  Node complete: {nodeId}{suffix}", colSuccess);
     }
 
@@ -90,11 +90,11 @@ public sealed class ConsoleWindow : BaseWindow<OomfiApp>
 
         ImGui.BeginChild("log_area", new Vec2(0, 0));
 
-        var filt = _filterText.ToLowerInvariant();
+        string filt = _filterText.ToLowerInvariant();
         foreach (LogEntry e in _entries)
         {
             if (filt.Length > 0 && !e.Text.ToLowerInvariant().Contains(filt)) continue;
-            var t = DateTimeOffset.FromUnixTimeMilliseconds((long)(e.Timestamp * 1000)).ToLocalTime().ToString("HH:mm:ss");
+            string t = DateTimeOffset.FromUnixTimeMilliseconds((long)(e.Timestamp * 1000)).ToLocalTime().ToString("HH:mm:ss");
             ImGui.TextColored(e.Color, $"[{t}] {e.Text}");
         }
 

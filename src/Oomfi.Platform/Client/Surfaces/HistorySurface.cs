@@ -54,7 +54,7 @@ public static class HistorySurface
 
     public static IReadOnlyList<OutputEntry> QueryEntries(HistorySurfaceContext ctx, string scope)
     {
-        var workflowId = scope == "workflow" ? ctx.ActiveWorkflowId() : null;
+        string? workflowId = scope == "workflow" ? ctx.ActiveWorkflowId() : null;
         return string.IsNullOrEmpty(workflowId)
             ? ctx.OutputHistory.Entries
             : ctx.OutputHistory.Entries.Where(entry => entry.WorkflowId == workflowId).ToList();
@@ -74,26 +74,26 @@ public static class HistorySurface
         Action<string> onPresentation,
         string surfaceId)
     {
-        if (!lastScopeBySurface.TryGetValue(surfaceId, out var prevScope) || prevScope != currentScope)
+        if (!lastScopeBySurface.TryGetValue(surfaceId, out string? prevScope) || prevScope != currentScope)
         {
             log.TraceTransition("history.toolbar.scope", prevScope ?? "<none>", currentScope);
             lastScopeBySurface[surfaceId] = currentScope;
         }
 
-        var scopeIdx = IndexOf(Scopes, currentScope);
+        int scopeIdx = IndexOf(Scopes, currentScope);
         ImGui.SetNextItemWidth(120.0f);
         if (ImGui.Combo("Scope", ref scopeIdx, ["Global", "Workflow"], Scopes.Count))
             onScope(Scopes[Math.Clamp(scopeIdx, 0, Scopes.Count - 1)]);
 
         ImGui.SameLine();
-        if (!lastPresentationBySurface.TryGetValue(surfaceId, out var prevPresentation)
+        if (!lastPresentationBySurface.TryGetValue(surfaceId, out string? prevPresentation)
             || prevPresentation != currentPresentation)
         {
             log.TraceTransition("history.toolbar.presentation", prevPresentation ?? "<none>", currentPresentation);
             lastPresentationBySurface[surfaceId] = currentPresentation;
         }
 
-        var presentationIdx = IndexOf(Presentations, currentPresentation);
+        int presentationIdx = IndexOf(Presentations, currentPresentation);
         ImGui.SetNextItemWidth(130.0f);
         if (ImGui.Combo("Presentation", ref presentationIdx, ["Table", "Strip"], Presentations.Count))
             onPresentation(Presentations[Math.Clamp(presentationIdx, 0, Presentations.Count - 1)]);
@@ -132,16 +132,16 @@ public static class HistorySurface
         string shiftAction)
     {
         OutputEntry? selected   = GetSelectedHistoryEntry(ctx, scope, entries);
-        var          selectedId = selected?.ID;
+        string?      selectedId = selected?.ID;
 
         ImGui.BeginChild($"{surfaceId}_strip", new Vec2(0, 0));
-        for (var i = 0; i < entries.Count; i++)
+        for (int i = 0; i < entries.Count; i++)
         {
             OutputEntry entry = entries[i];
             if (entry.TextureId == 0 || entry.Height <= 0) continue;
             if (i > 0) ImGui.SameLine();
-            var thumbW     = STRIP_THUMB_H * (entry.Width / Math.Max(1.0f, entry.Height));
-            var isSelected = selectedId == entry.ID;
+            float thumbW     = STRIP_THUMB_H * (entry.Width / Math.Max(1.0f, entry.Height));
+            bool isSelected = selectedId == entry.ID;
             if (isSelected) ImGui.PushStyleColor(ImGuiCol.Button, new Vec4(1.0f, 1.0f, 1.0f, 0.18f));
             if (ImGui.ImageButton(
                     $"##{surfaceId}_strip_{entry.ID}",
@@ -180,25 +180,25 @@ public static class HistorySurface
         ImGui.TableHeadersRow();
 
         OutputEntry? selected   = GetSelectedHistoryEntry(ctx, scope, entries);
-        var          selectedId = selected?.ID;
+        string?      selectedId = selected?.ID;
 
-        for (var i = 0; i < entries.Count; i++)
+        for (int i = 0; i < entries.Count; i++)
         {
             OutputEntry entry         = entries[i];
-            var         entryId       = entry.ID;
-            var         workflowId    = entry.WorkflowId;
-            var         promptId      = entry.PromptId;
-            var         workflowLabel = WorkspaceLabel(ctx, workflowId);
-            var promptLabel = string.IsNullOrEmpty(promptId)
+            string      entryId       = entry.ID;
+            string      workflowId    = entry.WorkflowId;
+            string?     promptId      = entry.PromptId;
+            string         workflowLabel = WorkspaceLabel(ctx, workflowId);
+            string promptLabel = string.IsNullOrEmpty(promptId)
                 ? "-"
                 : promptId[..Math.Min(10, promptId.Length)];
-            var whenLabel = FormatAge(entry.CreatedAt);
+            string whenLabel = FormatAge(entry.CreatedAt);
 
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
             if (entry.TextureId != 0 && entry.Height > 0)
             {
-                var thumbW = TABLE_THUMB_H * (entry.Width / Math.Max(1.0f, entry.Height));
+                float thumbW = TABLE_THUMB_H * (entry.Width / Math.Max(1.0f, entry.Height));
                 if (ImGui.ImageButton(
                         $"##{surfaceId}_thumb_{entryId}",
                         new IntPtr(entry.TextureId),
@@ -212,7 +212,7 @@ public static class HistorySurface
             GuiEntryContext(ctx, surfaceId, entry);
 
             ImGui.TableNextColumn();
-            var rowLabel                                 = entry.Filename;
+            string rowLabel                                 = entry.Filename;
             if (string.IsNullOrEmpty(rowLabel)) rowLabel = $"{entry.Width}x{entry.Height}";
             if (ImGui.Selectable(rowLabel, selectedId == entryId, ImGuiSelectableFlags.SpanAllColumns))
                 DispatchEntryAction(ctx, entry, primaryAction, shiftAction, surfaceId, "primary_click");
@@ -293,8 +293,8 @@ public static class HistorySurface
         string surfaceId,
         string source)
     {
-        var shifted = ImGui.GetIO().KeyShift;
-        var action  = shifted ? shiftAction : primaryAction;
+        bool shifted = ImGui.GetIO().KeyShift;
+        string action  = shifted ? shiftAction : primaryAction;
         TraceEntryAction(surfaceId, source, action, entry, shifted);
         if (action == "select_output")
             ctx.Workspace.SelectOutputEntry(entry, true);
@@ -313,7 +313,7 @@ public static class HistorySurface
         OutputEntry entry,
         bool? shifted = null)
     {
-        var detail =
+        string detail =
             $"surface_id={surfaceId} source={source} action={action} "
             + $"entry_id={entry.ID} workflow_id={entry.WorkflowId} "
             + $"prompt_id={entry.PromptId} node_id={entry.NodeId}";
@@ -334,19 +334,19 @@ public static class HistorySurface
 
     private static string FormatEntryTooltip(HistorySurfaceContext ctx, OutputEntry entry)
     {
-        var workflowLabel = WorkspaceLabel(ctx, entry.WorkflowId);
-        var promptId      = entry.PromptId;
-        var promptLabel = string.IsNullOrEmpty(promptId)
+        string  workflowLabel = WorkspaceLabel(ctx, entry.WorkflowId);
+        string? promptId      = entry.PromptId;
+        string promptLabel = string.IsNullOrEmpty(promptId)
             ? "-"
             : promptId[..Math.Min(12, promptId.Length)];
-        var filename                                 = entry.Filename;
+        string filename                                 = entry.Filename;
         if (string.IsNullOrEmpty(filename)) filename = "output";
         return $"{filename}\n{workflowLabel}\nPrompt {promptLabel}";
     }
 
     private static string FormatAge(double createdAt)
     {
-        var delta = Math.Max(0.0, DateTimeOffset.UtcNow.ToUnixTimeSeconds() - createdAt);
+        double delta = Math.Max(0.0, DateTimeOffset.UtcNow.ToUnixTimeSeconds() - createdAt);
         if (delta < 60.0) return $"{(int)delta}s";
         if (delta < 3600.0) return $"{(int)(delta / 60.0)}m";
         if (delta < 86400.0) return $"{(int)(delta / 3600.0)}h";
@@ -364,7 +364,7 @@ public static class HistorySurface
 
     private static int IndexOf(IReadOnlyList<string> values, string value)
     {
-        for (var i = 0; i < values.Count; i++)
+        for (int i = 0; i < values.Count; i++)
             if (values[i] == value)
                 return i;
         return 0;

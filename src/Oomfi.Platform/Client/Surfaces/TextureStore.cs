@@ -38,18 +38,18 @@ public sealed class TextureStore
 
     public void Drain()
     {
-        var pendingOutputCount = _pendingImages.Count;
+        int pendingOutputCount = _pendingImages.Count;
         using (log.TraceSpan("oomfi.textures"))
         {
             using (log.TraceSpan("oomfi.textures.preview"))
             {
                 if (_pendingPreview.HasValue)
                 {
-                    (var promptId, var data)               = _pendingPreview.Value;
+                    (string? promptId, byte[] data)               = _pendingPreview.Value;
                     _pendingPreview                        = null;
-                    (var textureId, var width, var height) = TextureLoading.ConvertJpegToTexture(data);
-                    var workflowId   = WorkflowForPrompt(promptId) ?? _activeWorkflowId();
-                    var activeNodeId = ActiveNodeForPrompt(promptId);
+                    (int textureId, int width, int height) = TextureLoading.ConvertJpegToTexture(data);
+                    string? workflowId   = WorkflowForPrompt(promptId) ?? _activeWorkflowId();
+                    string? activeNodeId = ActiveNodeForPrompt(promptId);
                     if (workflowId is not null)
                     {
                         SetLivePreview(
@@ -72,10 +72,10 @@ public sealed class TextureStore
             {
                 while (_pendingImages.Count > 0)
                 {
-                    (var promptId, var nodeId, var data, var filename) = _pendingImages[0];
+                    (string? promptId, string? nodeId, byte[] data, string filename) = _pendingImages[0];
                     _pendingImages.RemoveAt(0);
-                    (var textureId, var width, var height) = TextureLoading.ConvertJpegToTexture(data);
-                    var workflowId = WorkflowForPrompt(promptId) ?? _activeWorkflowId();
+                    (int textureId, int width, int height) = TextureLoading.ConvertJpegToTexture(data);
+                    string? workflowId = WorkflowForPrompt(promptId) ?? _activeWorkflowId();
                     if (workflowId is not null)
                     {
                         AddOutput(

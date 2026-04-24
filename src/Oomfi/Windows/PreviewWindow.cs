@@ -26,7 +26,7 @@ namespace Oomfi;
 /// </summary>
 public sealed class PreviewWindow : BaseWindow<OomfiApp>
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.preview");
+    private static readonly TraceLogger _log = TraceLogger.Get("oomfi.preview");
 
     private string? _lastDisplaySignature;
 
@@ -41,7 +41,7 @@ public sealed class PreviewWindow : BaseWindow<OomfiApp>
         Vector2     avail     = ImGui.GetContentRegionAvail();
         const float GALLERY_H = 80.0f;
 
-        var imgH = MathF.Max(avail.Y - GALLERY_H - 4, 100.0f);
+        float imgH = MathF.Max(avail.Y - GALLERY_H - 4, 100.0f);
         ImGui.BeginChild("preview_main", new Vec2(0, imgH));
         GuiMainImage();
         ImGui.EndChild();

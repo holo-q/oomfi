@@ -15,7 +15,7 @@ public sealed record ComfyHistoryResponse(
         JsonObject                       obj     = ComfyJson.AsObject(node);
         Dictionary<string, HistoryEntry> entries = new(StringComparer.Ordinal);
         JsonObject                       extra   = new();
-        foreach ((var promptId, JsonNode? value) in obj)
+        foreach ((string promptId, JsonNode? value) in obj)
         {
             if (value is JsonObject entryObj && entryObj.ContainsKey("status"))
                 entries[promptId] = HistoryEntry.FromJson(promptId, entryObj);

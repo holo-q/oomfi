@@ -21,7 +21,7 @@ public static class NodeToolsGui
     /// <summary>Render the stable host label for node-tools surfaces.</summary>
     public static void GuiTitle(bool subdued = true)
     {
-        var label = $"{NodeToolsPanelIcon}  {NodeToolsPanelLabel}";
+        string label = $"{NodeToolsPanelIcon}  {NodeToolsPanelLabel}";
         if (subdued) ImGui.TextDisabled(label);
         else ImGui.Text(label);
     }
@@ -29,7 +29,7 @@ public static class NodeToolsGui
     /// <summary>Render the node-tools controls row inside an inline or strip host.</summary>
     public static void GuiPanel(object? widget, bool paletteVisible, Action<bool> onPaletteToggle)
     {
-        var pal = paletteVisible;
+        bool pal = paletteVisible;
         if (ImGui.Checkbox("Palette", ref pal)) onPaletteToggle(pal);
 
         ImGui.SameLine();
@@ -52,8 +52,8 @@ public static class NodeToolsGui
         bool showProgress = true,
         bool showNodeTools = true)
     {
-        var hasNodeTools = showNodeTools;
-        var hasRunner    = server is not null && view is not null;
+        bool hasNodeTools = showNodeTools;
+        bool hasRunner    = server is not null && view is not null;
         if (!hasNodeTools && !hasRunner) return;
 
         if (hasNodeTools) GuiPanel(widget, paletteVisible, onPaletteToggle);

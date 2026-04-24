@@ -74,7 +74,7 @@ public static class ComboHelpers
         foreach (NodeInputDef child in branch.Inputs)
             allNames.Add(child.Name);
 
-        foreach (var name in allNames)
+        foreach (string name in allNames)
             if (!activeNames.Contains(name))
                 inputs.Remove(name);
     }

@@ -58,21 +58,24 @@ public static class WorkflowNaming
 {
     private static readonly Regex _defaultBirthName = new(@"^(?:Workflow|New Workflow|Untitled Workflow)(?: \d+)?$", RegexOptions.Compiled);
 
-    private static readonly ImmutableArray<WorkflowNameRule> _rules = ImmutableArray.Create(
+    private static readonly ImmutableArray<WorkflowNameRule> _rules = [
         new WorkflowNameRule(
             "Voice",
             "voice/audio",
-            ImmutableArray.Create(
+            [
                 "voice", "audio", "speech", "tts",
-                "speaker", "narrat", "podcast", "eleven"),
-            ImmutableArray.Create("AUDIO", "VOICE", "SOUND")),
+                "speaker", "narrat", "podcast", "eleven"
+            ],
+            ["AUDIO", "VOICE", "SOUND"]),
         new WorkflowNameRule(
             "Image",
             "image",
-            ImmutableArray.Create(
+            [
                 "image", "photo", "picture", "render",
-                "previewimage", "saveimage", "loadimage"),
-            ImmutableArray.Create("IMAGE")));
+                "previewimage", "saveimage", "loadimage"
+            ],
+            ["IMAGE"])
+    ];
 
     public static bool IsDefaultBirthName(string? name) =>
         _defaultBirthName.IsMatch((name ?? string.Empty).Trim());
@@ -87,7 +90,7 @@ public static class WorkflowNaming
         string? savePath,
         string birthName = "")
     {
-        var normalizedBirth = (birthName ?? string.Empty).Trim();
+        string normalizedBirth = (birthName ?? string.Empty).Trim();
         if (savePath is null &&
             !string.IsNullOrEmpty(normalizedBirth) &&
             name == normalizedBirth &&
@@ -96,7 +99,7 @@ public static class WorkflowNaming
             return WorkflowNameOrigin.Default;
         }
 
-        var text = (raw?.ToString() ?? string.Empty).Trim();
+        string text = (raw?.ToString() ?? string.Empty).Trim();
         if (text == WorkflowNameOrigins.DefaultValue) return WorkflowNameOrigin.Default;
         if (text == WorkflowNameOrigins.AutoValue) return WorkflowNameOrigin.Auto;
         if (text == WorkflowNameOrigins.ExplicitValue) return WorkflowNameOrigin.Explicit;
@@ -109,7 +112,7 @@ public static class WorkflowNaming
     /// <summary>Resolve the canonical birth name if the raw value is blank.</summary>
     public static string InferBirthName(object? raw, string name)
     {
-        var text = (raw?.ToString() ?? string.Empty).Trim();
+        string text = (raw?.ToString() ?? string.Empty).Trim();
         if (!string.IsNullOrEmpty(text)) return text;
         return IsDefaultBirthName(name) ? name : string.Empty;
     }
@@ -131,10 +134,10 @@ public static class WorkflowNaming
         WorkflowNameSignal? signal = ResolveWorkflowNameSignal(workflow);
         if (signal is null)
         {
-            var fallback = !string.IsNullOrWhiteSpace(birthName) ? birthName.Trim() : currentName.Trim();
+            string fallback = !string.IsNullOrWhiteSpace(birthName) ? birthName.Trim() : currentName.Trim();
             return (fallback, null);
         }
-        var name = AllocateFamilyName(signal.Family, currentName, siblingNames);
+        string name = AllocateFamilyName(signal.Family, currentName, siblingNames);
         return (name, signal);
     }
 
@@ -156,8 +159,8 @@ public static class WorkflowNaming
 
         Dictionary<string, NodeFacts> facts = nodes.Keys.ToDictionary(id => id, id => ComputeNodeFacts(workflow, id));
 
-        List<string> roots = new();
-        foreach ((var id, GraphNode node) in nodes)
+        List<string> roots = [];
+        foreach ((string id, GraphNode node) in nodes)
         {
             NodeTypeDef? tdef = workflow.GetNodeType(node.typeId);
             if (tdef is not null && tdef.IsOutputNode)
@@ -172,12 +175,12 @@ public static class WorkflowNaming
         WorkflowNameSignal?                  best  = null;
         Dictionary<string, int>              seen  = new();
         Queue<(string NodeId, int Distance)> queue = new();
-        foreach (var r in roots) queue.Enqueue((r, 0));
+        foreach (string r in roots) queue.Enqueue((r, 0));
 
         while (queue.Count > 0)
         {
-            (var nodeId, var distance) = queue.Dequeue();
-            if (seen.TryGetValue(nodeId, out var prev) && prev <= distance) continue;
+            (string nodeId, int distance) = queue.Dequeue();
+            if (seen.TryGetValue(nodeId, out int prev) && prev <= distance) continue;
             seen[nodeId] = distance;
             WorkflowNameSignal? match           = MatchNode(facts[nodeId], distance);
             if (SignalBetter(match, best)) best = match;
@@ -185,7 +188,7 @@ public static class WorkflowNaming
             {
                 List<string> sortedParents = new(parents);
                 sortedParents.Sort(SortCompare);
-                foreach (var src in sortedParents) queue.Enqueue((src, distance + 1));
+                foreach (string src in sortedParents) queue.Enqueue((src, distance + 1));
             }
         }
 
@@ -196,7 +199,7 @@ public static class WorkflowNaming
     {
         GraphNode       node      = workflow.GetNode(nodeId) ?? throw new InvalidOperationException($"node {nodeId} not found");
         NodeTypeDef?    tdef      = workflow.GetNodeType(node.typeId);
-        List<string>    textParts = new() { node.typeId };
+        List<string>    textParts = [node.typeId];
         HashSet<string> pinTypes  = new(StringComparer.Ordinal);
         if (tdef is not null)
         {
@@ -206,7 +209,7 @@ public static class WorkflowNaming
             foreach (PinDef pin in tdef.Inputs.Concat(tdef.Outputs))
                 pinTypes.Add((pin.TypeName ?? string.Empty).ToUpperInvariant());
         }
-        var joined = string.Join(" ", textParts.Where(s => !string.IsNullOrEmpty(s)));
+        string joined = string.Join(" ", textParts.Where(s => !string.IsNullOrEmpty(s)));
         return new NodeFacts(
             nodeId,
             node.typeId,
@@ -253,34 +256,34 @@ public static class WorkflowNaming
 
     private static string AllocateFamilyName(string family, string currentName, IReadOnlyList<string> siblingNames)
     {
-        var          currentIdx = FamilyNameIndex(currentName, family);
-        HashSet<int> used       = new();
-        foreach (var name in siblingNames)
+        int?          currentIdx = FamilyNameIndex(currentName, family);
+        HashSet<int> used       = [];
+        foreach (string name in siblingNames)
         {
-            var idx = FamilyNameIndex(name, family);
+            int? idx = FamilyNameIndex(name, family);
             if (idx is { } i) used.Add(i);
         }
         if (currentIdx is { } cur && !used.Contains(cur))
             return currentName;
 
-        var slot = 1;
+        int slot = 1;
         while (used.Contains(slot)) slot++;
         return $"{family} {slot}";
     }
 
     private static int? FamilyNameIndex(string name, string family)
     {
-        var prefix = $"{family} ";
+        string prefix = $"{family} ";
         if (!name.StartsWith(prefix, StringComparison.Ordinal)) return null;
-        var suffix = name.Substring(prefix.Length).Trim();
-        if (!int.TryParse(suffix, out var val)) return null;
+        string suffix = name.Substring(prefix.Length).Trim();
+        if (!int.TryParse(suffix, out int val)) return null;
         return val;
     }
 
     private static string NormalizeText(string text)
     {
         StringBuilder sb = new(text.Length);
-        foreach (var ch in text)
+        foreach (char ch in text)
             if (char.IsLetterOrDigit(ch))
                 sb.Append(char.ToLowerInvariant(ch));
         return sb.ToString();
@@ -288,7 +291,7 @@ public static class WorkflowNaming
 
     internal static (int, string) SortKey(string nodeId)
     {
-        if (int.TryParse(nodeId, out var n))
+        if (int.TryParse(nodeId, out int n))
             return (0, n.ToString("D16"));
         return (1, nodeId);
     }

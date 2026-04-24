@@ -17,12 +17,12 @@ public sealed class PromptResponse
     public static PromptResponse FromRaw(IReadOnlyDictionary<string, object?> data) =>
         new()
         {
-            PromptId = data.TryGetValue("prompt_id", out var p) && p is string ps ? ps : "",
-            Number   = data.TryGetValue("number", out var n) && n is int ni ? ni : 0,
-            NodeErrors = data.TryGetValue("node_errors", out var ne)
+            PromptId = data.TryGetValue("prompt_id", out object? p) && p is string ps ? ps : "",
+            Number   = data.TryGetValue("number", out object? n) && n is int ni ? ni : 0,
+            NodeErrors = data.TryGetValue("node_errors", out object? ne)
                          && ne is IReadOnlyDictionary<string, object?> ned
                 ? new Dictionary<string, object?>(ned)
                 : new Dictionary<string, object?>(),
-            Error = data.TryGetValue("error", out var e) ? e as string : null
+            Error = data.TryGetValue("error", out object? e) ? e as string : null
         };
 }

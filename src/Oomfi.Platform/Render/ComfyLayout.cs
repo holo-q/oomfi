@@ -42,11 +42,11 @@ public static class ComfyLayout
     /// </summary>
     public static Vec4? GetCategoryColor(string category)
     {
-        var cat = category.ToLowerInvariant();
+        string cat = category.ToLowerInvariant();
         while (cat.Length > 0)
         {
             if (CategoryColors.TryGetValue(cat, out Vec4 c)) return c;
-            var slash = cat.LastIndexOf('/');
+            int slash = cat.LastIndexOf('/');
             cat = slash >= 0 ? cat[..slash] : "";
         }
         return null;

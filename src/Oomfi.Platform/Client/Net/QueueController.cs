@@ -24,7 +24,7 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class QueueController
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("comfy.queue_controller");
+    private static readonly TraceLogger _log = TraceLogger.Get("comfy.queue_controller");
 
     /// <summary>
     /// Upper bound matching ComfyUI's Comfy.QueueButton.BatchCountLimit default.
@@ -71,7 +71,7 @@ public sealed class QueueController
         set
         {
             if (_runMode == value) return;
-            _trace.TraceEvent("runner.mode.change", value.ToString());
+            _log.TraceEvent("runner.mode.change", value.ToString());
             _runMode = value;
         }
     }
@@ -81,9 +81,9 @@ public sealed class QueueController
         get => _batchCount;
         set
         {
-            var clamped = Math.Max(1, Math.Min(BatchCountLimit, value));
+            int clamped = Math.Max(1, Math.Min(BatchCountLimit, value));
             if (clamped == _batchCount) return;
-            _trace.TraceEvent("runner.batch.change", $"count={clamped}");
+            _log.TraceEvent("runner.batch.change", $"count={clamped}");
             _batchCount = clamped;
         }
     }
@@ -130,11 +130,11 @@ public sealed class QueueController
     {
         if (!_client.IsConnected)
         {
-            _trace.TraceEvent("server.queue.snapshot.aborted", "reason=disconnected");
+            _log.TraceEvent("server.queue.snapshot.aborted", "reason=disconnected");
             onLoaded(new QueueStatus());
             return;
         }
-        _trace.TraceEvent("server.queue.snapshot.requested", _client.Address);
+        _log.TraceEvent("server.queue.snapshot.requested", _client.Address);
 
         ComfyClient client = _client;
         AsyncThread.Run(async () =>
@@ -142,12 +142,12 @@ public sealed class QueueController
             QueueStatus raw = await client.GetQueueAsync();
             if (!client.IsConnected)
             {
-                _trace.TraceEvent("server.queue.snapshot.aborted", $"reason=disconnected address={client.Address}");
+                _log.TraceEvent("server.queue.snapshot.aborted", $"reason=disconnected address={client.Address}");
                 onLoaded(new QueueStatus());
                 return;
             }
             QueueStatus status = raw;
-            _trace.TraceEvent("server.queue.snapshot.loaded",
+            _log.TraceEvent("server.queue.snapshot.loaded",
                 $"running={status.Running.Count} pending={status.Pending.Count}");
             onLoaded(status);
         });
@@ -162,24 +162,24 @@ public sealed class QueueController
     /// </summary>
     public void QueuePrompt(int? count = null, bool front = false)
     {
-        var                                      queueId  = Guid.NewGuid().ToString("N")[..12];
+        string                                      queueId  = Guid.NewGuid().ToString("N")[..12];
         (WorkflowGraph Graph, string? ActiveId)? provided = _workflowProvider();
         if (provided is null)
         {
-            _trace.TraceEvent("workflow.queue.rejected", $"req={queueId} reason=no_workflow");
+            _log.TraceEvent("workflow.queue.rejected", $"req={queueId} reason=no_workflow");
             _notifier?.Push("No workflow loaded", 3.0);
             return;
         }
 
-        (WorkflowGraph workflow, var workflowId) = provided.Value;
+        (WorkflowGraph workflow, string? workflowId) = provided.Value;
 
         List<string> missing = workflow.GetMissingNodeTypes().OrderBy(s => s).ToList();
         if (missing.Count > 0)
         {
-            var sample = string.Join(", ", missing.Take(3));
-            _trace.TraceEvent("workflow.queue.rejected",
+            string sample = string.Join(", ", missing.Take(3));
+            _log.TraceEvent("workflow.queue.rejected",
                 $"req={queueId} reason=missing_node_types missing_count={missing.Count} sample={sample}");
-            var more = missing.Count <= 3 ? "" : $" +{missing.Count - 3} more";
+            string more = missing.Count <= 3 ? "" : $" +{missing.Count - 3} more";
             _notifier?.Push($"Cannot queue workflow: missing node types ({sample}{more})", 6.0);
             return;
         }
@@ -187,14 +187,14 @@ public sealed class QueueController
         Dictionary<string, object?> prompt = workflow.ToApiFormat();
         if (prompt.Count == 0)
         {
-            _trace.TraceEvent("workflow.queue.rejected",
+            _log.TraceEvent("workflow.queue.rejected",
                 $"req={queueId} reason=empty_workflow workflow_id={workflowId}");
             _notifier?.Push("Empty workflow", 3.0);
             return;
         }
 
-        var batch = Math.Max(1, count ?? _batchCount);
-        _trace.TraceEvent("workflow.queue.requested",
+        int batch = Math.Max(1, count ?? _batchCount);
+        _log.TraceEvent("workflow.queue.requested",
             $"req={queueId} workflow_id={workflowId} node_count={prompt.Count} batch={batch} front={front}");
 
         ComfyClient            client         = _client;
@@ -205,14 +205,14 @@ public sealed class QueueController
 
         AsyncThread.Run(async () =>
         {
-            using IDisposable span     = _trace.TraceSpan($"workflow.queue req={queueId}");
-            var               accepted = 0;
-            for (var i = 0; i < batch; i++)
+            using IDisposable span     = _log.TraceSpan($"workflow.queue req={queueId}");
+            int               accepted = 0;
+            for (int i = 0; i < batch; i++)
             {
                 ComfyQueueResponse? result = await client.QueuePromptAsync(prompt, front: front);
                 if (result is { Accepted: true })
                 {
-                    var pid = result.PromptId;
+                    string pid = result.PromptId;
                     accepted++;
                     if (workflowId is not null)
                     {
@@ -220,23 +220,23 @@ public sealed class QueueController
                             workspaceLabel(workflowId),
                             result.Number);
                     }
-                    _trace.TraceEvent("workflow.queue.accepted", $"req={queueId} prompt_id={pid}");
+                    _log.TraceEvent("workflow.queue.accepted", $"req={queueId} prompt_id={pid}");
                 }
                 else if (result is { NodeErrorCount: > 0 })
                 {
-                    _trace.TraceErr("workflow.queue.validation_error", $"req={queueId} errors={result.NodeErrorCount}");
+                    _log.TraceErr("workflow.queue.validation_error", $"req={queueId} errors={result.NodeErrorCount}");
                     notifier?.Push($"Validation errors: {result.NodeErrorCount} nodes", 5.0);
                     break;
                 }
                 else
                 {
-                    _trace.TraceErr("workflow.queue.failed", $"req={queueId}");
+                    _log.TraceErr("workflow.queue.failed", $"req={queueId}");
                     notifier?.Push("Failed to queue prompt", 5.0);
                     break;
                 }
             }
             onRefresh();
-            _trace.TraceEvent("workflow.queue.completed",
+            _log.TraceEvent("workflow.queue.completed",
                 $"req={queueId} batch={batch} accepted={accepted}");
             if (accepted > 1) notifier?.Push($"Queued {accepted} prompts", 2.0);
         });
@@ -244,7 +244,7 @@ public sealed class QueueController
 
     public void Interrupt()
     {
-        _trace.TraceEvent("queue.interrupt.requested",
+        _log.TraceEvent("queue.interrupt.requested",
             $"executing={_listener.isExecuting} remaining={_listener.queueRemaining}");
         ComfyClient client    = _client;
         INotifier?  notifier  = _notifier;
@@ -253,14 +253,14 @@ public sealed class QueueController
         {
             await client.InterruptAsync();
             onRefresh();
-            _trace.TraceEvent("queue.interrupt.completed");
+            _log.TraceEvent("queue.interrupt.completed");
             notifier?.Push("Interrupted", 2.0);
         });
     }
 
     public void ClearQueue()
     {
-        _trace.TraceEvent("queue.clear.requested", $"remaining={_listener.queueRemaining}");
+        _log.TraceEvent("queue.clear.requested", $"remaining={_listener.queueRemaining}");
         ComfyClient client    = _client;
         INotifier?  notifier  = _notifier;
         Action      onRefresh = _onRefresh;
@@ -268,7 +268,7 @@ public sealed class QueueController
         {
             await client.ClearQueueAsync();
             onRefresh();
-            _trace.TraceEvent("queue.clear.completed");
+            _log.TraceEvent("queue.clear.completed");
             notifier?.Push("Queue cleared", 2.0);
         });
     }
@@ -276,7 +276,7 @@ public sealed class QueueController
     public void DeleteQueueItems(IReadOnlyList<string> promptIds)
     {
         if (promptIds.Count == 0) return;
-        _trace.TraceEvent("queue.items.remove.requested", $"count={promptIds.Count}");
+        _log.TraceEvent("queue.items.remove.requested", $"count={promptIds.Count}");
         ComfyClient client    = _client;
         INotifier?  notifier  = _notifier;
         Action      onRefresh = _onRefresh;
@@ -284,7 +284,7 @@ public sealed class QueueController
         {
             await client.DeleteQueueItemsAsync(promptIds);
             onRefresh();
-            _trace.TraceEvent("queue.items.remove.completed", $"count={promptIds.Count}");
+            _log.TraceEvent("queue.items.remove.completed", $"count={promptIds.Count}");
             notifier?.Push($"Removed {promptIds.Count} queued item(s)", 2.0);
         });
     }

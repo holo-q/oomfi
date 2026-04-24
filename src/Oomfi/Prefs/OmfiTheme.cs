@@ -34,7 +34,7 @@ public sealed class OmfiTheme
     {
         OmfiThemePrefs    prefs    = ThemePrefs();
         ThemePrefsAdapter adapter  = new(prefs);
-        var               renderer = _getRenderer();
+        object?           renderer = _getRenderer();
         log.TraceEvent("theme.runtime.apply", HoloqTheme.GetThemeSignature(adapter));
         HoloqTheme.ApplyHoloqTheme(adapter);
         HoloqTheme.ApplyHoloqImplotTheme(adapter);
@@ -51,7 +51,7 @@ public sealed class OmfiTheme
 
     public void ToggleModeQuick()
     {
-        var            current = GetEffectiveMode();
+        int            current = GetEffectiveMode();
         OmfiThemePrefs prefs   = ThemePrefs();
         prefs.FollowSystemTheme = false;
         prefs.Mode              = current == LightMode ? DarkMode : LightMode;
@@ -70,13 +70,13 @@ public sealed class OmfiTheme
     public string GetModeTooltip()
     {
         OmfiThemePrefs prefs   = ThemePrefs();
-        var            current = GetEffectiveMode() == LightMode ? "light" : "dark";
+        string            current = GetEffectiveMode() == LightMode ? "light" : "dark";
         if (prefs.FollowSystemTheme)
         {
             return $"Following the automatic day/night heuristic and currently {current}. " +
                    "Click to pin the opposite mode. Full controls live in Edit > Preferences > Appearance.";
         }
-        var opposite = current == "light" ? "dark" : "light";
+        string opposite = current == "light" ? "dark" : "light";
         return $"Click to switch to {opposite} mode. " +
                "Full controls live in Edit > Preferences > Appearance.";
     }
@@ -133,8 +133,8 @@ public sealed class OmfiThemeChromeProvider : ChromeRailProvider
     {
         // TODO[integration]: ImGui.CalcTextSize returns Vec2; use current
         // style's frame padding once Vibekit.Core exposes Im.Style helper.
-        var padded = ImGui.CalcTextSize(_theme.GetModeIcon()).X +
-                     ImGui.GetStyle().FramePadding.X * 2f;
+        float padded = ImGui.CalcTextSize(_theme.GetModeIcon()).X +
+                       ImGui.GetStyle().FramePadding.X * 2f;
         return Math.Max(ImGui.GetFrameHeight(), padded);
     }
 

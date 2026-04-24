@@ -26,7 +26,7 @@ namespace Oomfi;
 /// </summary>
 public static class GuiRunnerPanel
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.runner.panel");
+    private static readonly TraceLogger _log = TraceLogger.Get("oomfi.runner.panel");
 
     // Stacked inline bars, matching the 3px bars in ComfyUI's QueueInlineProgress.
     private const float InlineBarHeight = 3.0f;
@@ -82,14 +82,14 @@ public static class GuiRunnerPanel
     private static void GuiRunSplitButton(AppNet server, ServerExecutionView view, bool compact)
     {
         RunMode mode = view.RunMode;
-        (var icon, var label) = RunButtonFace(mode);
-        var canQueue     = view.Connected && server.WorkspaceHasWorkflow();
-        var primaryLabel = compact ? icon : $"{icon}  {label}";
+        (string icon, string label) = RunButtonFace(mode);
+        bool canQueue     = view.Connected && server.WorkspaceHasWorkflow();
+        string primaryLabel = compact ? icon : $"{icon}  {label}";
 
         ImGui.BeginDisabled(!canQueue && mode != RunMode.InstantRunning);
         if (ImGui.Button(primaryLabel))
         {
-            _trace.TraceEvent(
+            _log.TraceEvent(
                 "runner.run.clicked",
                 $"mode={mode} connected={view.Connected} can_queue={canQueue} batch_count={view.BatchCount}");
             FirePrimaryAction(server, mode);
@@ -99,10 +99,10 @@ public static class GuiRunnerPanel
             ImGui.SetTooltip(QueueDisabledReason(server, view));
 
         ImGui.SameLine(0.0f, 0.0f);
-        var popupId = "##runner_mode_popup";
+        string popupId = "##runner_mode_popup";
         if (ImGui.Button($"{IconCaretDown}##runner_mode", new Vec2(DropdownChevronWidth, 0.0f)))
         {
-            _trace.TraceEvent("runner.mode.popup.opened", $"mode={view.RunMode}");
+            _log.TraceEvent("runner.mode.popup.opened", $"mode={view.RunMode}");
             ImGui.OpenPopup(popupId);
         }
 
@@ -130,9 +130,9 @@ public static class GuiRunnerPanel
         string icon,
         string label)
     {
-        var selected = normalized == mode;
+        bool selected = normalized == mode;
         if (!ImGui.MenuItem($"{icon}  {label}", "", selected)) return;
-        _trace.TraceEvent("runner.mode.selected", $"mode={mode}");
+        _log.TraceEvent("runner.mode.selected", $"mode={mode}");
         server.RunMode = mode;
     }
 
@@ -167,14 +167,14 @@ public static class GuiRunnerPanel
 
     private static void GuiBatchSpinner(AppNet server, ServerExecutionView view)
     {
-        var batch = view.BatchCount;
+        int batch = view.BatchCount;
 
         ImGui.PushID("##runner_batch");
         ImGui.BeginDisabled(batch <= 1);
         if (ImGui.SmallButton("-"))
         {
-            var nextBatch = Math.Max(1, batch / 2);
-            _trace.TraceEvent(
+            int nextBatch = Math.Max(1, batch / 2);
+            _log.TraceEvent(
                 "runner.batch.clicked",
                 $"direction=decrement from_count={batch} to_count={nextBatch}");
             server.BatchCount = nextBatch;
@@ -183,10 +183,10 @@ public static class GuiRunnerPanel
 
         ImGui.SameLine(0.0f, 2.0f);
         ImGui.SetNextItemWidth(BatchInputWidth);
-        var newValue = batch;
+        int newValue = batch;
         if (ImGui.InputInt("##value", ref newValue, 0, 0))
         {
-            _trace.TraceEvent(
+            _log.TraceEvent(
                 "runner.batch.changed",
                 $"from_count={batch} to_count={newValue}");
             server.BatchCount = newValue;
@@ -196,8 +196,8 @@ public static class GuiRunnerPanel
         ImGui.BeginDisabled(batch >= QueueController.BatchCountLimit);
         if (ImGui.SmallButton("+"))
         {
-            var nextBatch = Math.Min(QueueController.BatchCountLimit, Math.Max(2, batch * 2));
-            _trace.TraceEvent(
+            int nextBatch = Math.Min(QueueController.BatchCountLimit, Math.Max(2, batch * 2));
+            _log.TraceEvent(
                 "runner.batch.clicked",
                 $"direction=increment from_count={batch} to_count={nextBatch}");
             server.BatchCount = nextBatch;
@@ -208,12 +208,12 @@ public static class GuiRunnerPanel
 
     private static void GuiInterruptButton(AppNet server, ServerExecutionView view, bool compact)
     {
-        var enabled = view.Executing || view.ActiveCount > 0;
+        bool enabled = view.Executing || view.ActiveCount > 0;
         ImGui.BeginDisabled(!enabled);
-        var label = compact ? IconXmark : $"{IconXmark}  Cancel";
+        string label = compact ? IconXmark : $"{IconXmark}  Cancel";
         if (ImGui.Button(label))
         {
-            _trace.TraceEvent(
+            _log.TraceEvent(
                 "runner.interrupt.clicked",
                 $"executing={view.Executing} active_count={view.ActiveCount}");
             server.Interrupt();
@@ -223,19 +223,19 @@ public static class GuiRunnerPanel
 
     private static void GuiActiveChip(ServerExecutionView view, bool compact)
     {
-        var count = view.ActiveCount;
+        int count = view.ActiveCount;
         if (count <= 0) return;
 
         Vector4 text        = ImGui.GetStyle().Colors[(int)ImGuiCol.Text];
-        var     alphaFactor = count > 0 ? ChipTextActiveAlpha : ChipTextAlpha;
-        var     label       = compact ? count.ToString() : $"{count} active";
+        float     alphaFactor = count > 0 ? ChipTextActiveAlpha : ChipTextAlpha;
+        string     label       = compact ? count.ToString() : $"{count} active";
         ImGui.TextColored(new Vec4(text.X, text.Y, text.Z, text.W * alphaFactor), label);
     }
 
     private static void GuiProgressBars(ServerExecutionView view)
     {
-        var total   = TotalProgress(view);
-        var current = view.Executing ? (float)view.Progress : 0.0f;
+        float total   = TotalProgress(view);
+        float current = view.Executing ? (float)view.Progress : 0.0f;
 
         ImGui.ProgressBar(total, new Vec2(-1.0f, InlineBarHeight), "");
         ImGui.ProgressBar(current, new Vec2(-1.0f, InlineBarHeight), "");
@@ -244,8 +244,8 @@ public static class GuiRunnerPanel
     private static float TotalProgress(ServerExecutionView view)
     {
         if (!view.Executing) return 0.0f;
-        var visited = Math.Max(1, view.ExecutedCount + view.CachedCount + (view.NodeId is not null ? 1 : 0));
-        var done    = view.ExecutedCount + view.CachedCount + view.Progress;
+        int visited = Math.Max(1, view.ExecutedCount + view.CachedCount + (view.NodeId is not null ? 1 : 0));
+        double done    = view.ExecutedCount + view.CachedCount + view.Progress;
         return Math.Max(0.0f, Math.Min(1.0f, (float)(done / visited)));
     }
 

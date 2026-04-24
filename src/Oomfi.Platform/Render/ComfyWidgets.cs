@@ -13,7 +13,7 @@ namespace Oomfi.Platform;
 /// </summary>
 public static class ComfyWidgets
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.widgets.comfy");
+    private static readonly TraceLogger _log = TraceLogger.Get("oomfi.widgets.comfy");
 
     // ── Prompt weighting ────────────────────────────────────────────────
 
@@ -33,23 +33,23 @@ public static class ComfyWidgets
         int selectionEnd,
         float delta)
     {
-        var start = Math.Min(selectionStart, selectionEnd);
-        var end   = Math.Max(selectionStart, selectionEnd);
+        int start = Math.Min(selectionStart, selectionEnd);
+        int end   = Math.Max(selectionStart, selectionEnd);
         if (start == end || start < 0 || end > text.Length) return null;
-        var    selected = text[start..end];
+        string    selected = text[start..end];
         Match  m        = promptWeightRe.Match(selected);
         string replacement;
         if (m.Success && m.Length == selected.Length)
         {
-            var inner  = m.Groups[1].Value;
-            var weight = float.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture) + delta;
+            string inner  = m.Groups[1].Value;
+            float weight = float.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture) + delta;
             replacement = $"({inner}:{FormatPromptWeight(weight)})";
         }
         else
         {
             replacement = $"({selected}:{FormatPromptWeight(1.0f + delta)})";
         }
-        var newText = text[..start] + replacement + text[end..];
+        string newText = text[..start] + replacement + text[end..];
         return (newText, start, start + replacement.Length);
     }
 
@@ -67,7 +67,7 @@ public static class ComfyWidgets
         if (!editor.HasSelection) return false;
         if (!ImGui.IsKeyDown(ImGuiKey.ModCtrl)) return false;
 
-        var delta = 0.0f;
+        float delta = 0.0f;
         if (ImGui.IsKeyPressed(ImGuiKey.UpArrow, false))
             delta = PromptWeightStep;
         else if (ImGui.IsKeyPressed(ImGuiKey.DownArrow, false))
@@ -81,15 +81,15 @@ public static class ComfyWidgets
             delta);
         if (transformed is null) return false;
 
-        (var newText, var newStart, var newEnd) = transformed.Value;
-        var changed = editor.ApplyTextState(
+        (string newText, int newStart, int newEnd) = transformed.Value;
+        bool changed = editor.ApplyTextState(
             newText,
             newEnd,
             newStart,
             true);
         if (changed)
         {
-            _trace.TraceEvent(
+            _log.TraceEvent(
                 "prompt.weight.transform",
                 $"start={newStart} end={newEnd} delta={delta:0.00} result_chars={newEnd - newStart}");
         }
@@ -108,7 +108,7 @@ public static class ComfyWidgets
         ComfyValue.Bool b   => b.Value ? 1.0f : 0.0f,
         ComfyValue.Number n => (float)n.Value,
         ComfyValue.Text s => float.TryParse(s.Value, System.Globalization.NumberStyles.Float,
-            System.Globalization.CultureInfo.InvariantCulture, out var r)
+            System.Globalization.CultureInfo.InvariantCulture, out float r)
             ? r
             : 0.0f,
         null or ComfyValue.Null => 0.0f,
@@ -123,7 +123,7 @@ public static class ComfyWidgets
     {
         ComfyValue.Bool b       => b.Value ? 1 : 0,
         ComfyValue.Number n     => (int)n.Value,
-        ComfyValue.Text s       => int.TryParse(s.Value, out var r) ? r : 0,
+        ComfyValue.Text s       => int.TryParse(s.Value, out int r) ? r : 0,
         null or ComfyValue.Null => 0,
         var _                   => 0
     };
@@ -135,7 +135,7 @@ public static class ComfyWidgets
     public static IReadOnlyList<DynamicComboOption> GetDynamicComboOptions(PinDef pin)
     {
         if (pin.Metadata is null ||
-            !pin.Metadata.TryGetValue("dynamic_combo_options", out var raw) ||
+            !pin.Metadata.TryGetValue("dynamic_combo_options", out object? raw) ||
             raw is null)
             return [];
 

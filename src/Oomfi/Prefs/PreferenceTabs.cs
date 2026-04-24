@@ -43,7 +43,7 @@ public static class PreferenceTabs
             host.Prefs.Get<StartupPrefs>()),
         new KeybindsTab(
             host.KeybindStore,
-            host.Keybinds,
+            host.keybinds,
             host.ReloadKeybinds)
     ];
 

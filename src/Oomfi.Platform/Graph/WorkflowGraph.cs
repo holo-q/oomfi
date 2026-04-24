@@ -33,7 +33,7 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
 {
-    private static readonly TraceLogger _trace       = TraceLogger.Get("oomfi.workflow_graph");
+    private static readonly TraceLogger _log       = TraceLogger.Get("oomfi.workflow_graph");
     private static readonly TraceLogger _bridgeTrace = TraceLogger.Get("oomfi.comfy.bridge");
 
     private readonly NodeRegistry                                       _registry;
@@ -83,9 +83,9 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
     public string DetNodeTitle(string nodeId, string? typeId = null, NodeTypeDef? tdef = null)
     {
         graphNodes.TryGetValue(nodeId, out GraphNode? node);
-        var resolvedTypeId = typeId ?? node?.typeId ?? string.Empty;
-        var storedTitle    = node?.title ?? string.Empty;
-        var defaultTitle = tdef is not null && !string.IsNullOrEmpty(tdef.Label)
+        string resolvedTypeId = typeId ?? node?.typeId ?? string.Empty;
+        string storedTitle    = node?.title ?? string.Empty;
+        string defaultTitle = tdef is not null && !string.IsNullOrEmpty(tdef.Label)
             ? tdef.Label
             : DefaultNodeTitle(resolvedTypeId);
         if (string.IsNullOrEmpty(storedTitle) ||
@@ -116,7 +116,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
     public override List<NodeTypeDef> GetAllTypes()
     {
         List<NodeTypeDef> result = new();
-        foreach (var name in _registry.Defs.Keys)
+        foreach (string name in _registry.Defs.Keys)
         {
             NodeTypeDef? tdef = GetNodeType(name);
             if (tdef is not null) result.Add(tdef);
@@ -158,7 +158,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
         NodeTypeDef? tdef = GetNodeType(typeId);
         if (tdef is null) return null;
 
-        var resolvedTitle = title;
+        string? resolvedTitle = title;
         if (string.IsNullOrEmpty(resolvedTitle))
         {
             if (graphNodes.TryGetValue(nodeId, out GraphNode? node))
@@ -210,14 +210,14 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
         List<string> ordered = new();
         while (ready.Count > 0)
         {
-            var nid = ready[0];
+            string nid = ready[0];
             ready.RemoveAt(0);
             ordered.Add(nid);
             if (outgoing.TryGetValue(nid, out List<string>? outs))
             {
                 List<string> outsSorted = new(outs);
                 outsSorted.Sort(Cmp);
-                foreach (var dst in outsSorted)
+                foreach (string dst in outsSorted)
                 {
                     indegree[dst] -= 1;
                     if (indegree[dst] == 0)
@@ -245,11 +245,11 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
         ComfyNodeDef? cdef = _registry.Get(typeId);
         if (cdef is null)
         {
-            _trace.TraceWarn("workflow.add_node.unknown_type", typeId);
+            _log.TraceWarn("workflow.add_node.unknown_type", typeId);
             return null;
         }
 
-        var nid = nextId.ToString();
+        string nid = nextId.ToString();
         nextId += 1;
 
         // Build default inputs from the node def
@@ -262,7 +262,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
         }
         ComboHelpers.NormalizeInputs(comfyParameters, cdef.Inputs);
 
-        var         title    = !string.IsNullOrEmpty(cdef.DisplayName) ? cdef.DisplayName : typeId;
+        string         title    = !string.IsNullOrEmpty(cdef.DisplayName) ? cdef.DisplayName : typeId;
         NodeTypeDef tdef     = TypeConversion.ConvertComfyToTypeDef(cdef);
         Vec2        bodySize = NodeSizing.CalcNodeBodySize(tdef, title);
         _nodeParams[nid] = comfyParameters;
@@ -293,14 +293,14 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
     public ComfyPromptDocument ToPromptDocument()
     {
         Dictionary<string, ComfyPromptNode> nodes = new(StringComparer.Ordinal);
-        foreach ((var nid, GraphNode node) in graphNodes)
+        foreach ((string nid, GraphNode node) in graphNodes)
         {
             Dictionary<string, ComfyValue> inputs = GetComfyParams(nid);
             foreach (GraphEdge edge in edges.Values)
             {
                 if (edge.dstNode == nid)
                 {
-                    var srcIdx = OutputPinIndex(edge.srcNode, edge.srcPin);
+                    int? srcIdx = OutputPinIndex(edge.srcNode, edge.srcPin);
                     if (srcIdx is { } idx)
                         inputs[edge.dstPin] = new ComfyValue.Link(edge.srcNode, idx);
                 }
@@ -318,7 +318,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
                 if (flagsDict.Count > 0)
                 {
                     flags = new JsonObject();
-                    foreach ((var key, var value) in flagsDict)
+                    foreach ((string key, bool value) in flagsDict)
                         flags[key] = value;
                 }
             }
@@ -346,7 +346,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
         JsonObject data    = ToApiJson();
         JsonObject posData = new();
         JsonObject szData  = new();
-        foreach ((var nid, GraphNode node) in graphNodes)
+        foreach ((string nid, GraphNode node) in graphNodes)
         {
             posData[nid] = new JsonArray(node.position.X, node.position.Y);
             // GraphNode.Size is Vec2? (pixels); serialize as [w, h] pair.
@@ -395,26 +395,26 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
         IReadOnlyDictionary<string, NodeTypeDef>? fallbackTypes = null)
     {
         Dictionary<string, ComfyPromptNode> nodes = new(StringComparer.Ordinal);
-        foreach ((var nid, IReadOnlyDictionary<string, object?> ndata) in prompt)
+        foreach ((string nid, IReadOnlyDictionary<string, object?> ndata) in prompt)
         {
             Dictionary<string, ComfyValue> inputs = new(StringComparer.Ordinal);
-            if (ndata.TryGetValue("inputs", out var inp) && inp is IReadOnlyDictionary<string, object?> rawInputs)
-                foreach ((var key, var val) in rawInputs)
+            if (ndata.TryGetValue("inputs", out object? inp) && inp is IReadOnlyDictionary<string, object?> rawInputs)
+                foreach ((string key, object? val) in rawInputs)
                     inputs[key] = ToComfyValue(val);
 
             string? title = null;
-            if (ndata.TryGetValue("_meta", out var metaVal) &&
+            if (ndata.TryGetValue("_meta", out object? metaVal) &&
                 metaVal is IReadOnlyDictionary<string, object?> meta &&
-                meta.TryGetValue("title", out var t))
+                meta.TryGetValue("title", out object? t))
             {
                 title = t?.ToString();
             }
 
             JsonObject? flags = null;
-            if (ndata.TryGetValue("flags", out var rawFlags))
+            if (ndata.TryGetValue("flags", out object? rawFlags))
                 flags = JsonHelpers.LegacyObjectToJsonNode(rawFlags) as JsonObject;
 
-            var typeId = ndata.TryGetValue("class_type", out var ct) ? ct?.ToString() ?? "" : "";
+            string typeId = ndata.TryGetValue("class_type", out object? ct) ? ct?.ToString() ?? "" : "";
             nodes[nid] = new ComfyPromptNode(typeId, inputs, title, flags);
         }
 
@@ -432,15 +432,15 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
         _nodeParams.Clear();
         nextId = 1;
 
-        foreach ((var nid, ComfyPromptNode ndata) in prompt)
+        foreach ((string nid, ComfyPromptNode ndata) in prompt)
         {
             Dictionary<string, ComfyValue> parameters = new(StringComparer.Ordinal);
-            foreach ((var key, ComfyValue val) in ndata.Inputs)
+            foreach ((string key, ComfyValue val) in ndata.Inputs)
             {
                 if (val is ComfyValue.Link link)
                 {
-                    var srcPin = OutputPinName(link.SourceNodeId, link.OutputIndex);
-                    var eid    = $"e_{nid}_{key}";
+                    string srcPin = OutputPinName(link.SourceNodeId, link.OutputIndex);
+                    string eid    = $"e_{nid}_{key}";
                     edges[eid] = new GraphEdge(eid, link.SourceNodeId, srcPin, nid, key);
                 }
                 else
@@ -455,7 +455,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
                 ? new Size2(s.W, s.H)
                 : null;
 
-            var title = ndata.Title ?? "";
+            string title = ndata.Title ?? "";
 
             NodeFlags flags = ndata.Flags is not null
                 ? NodeFlags.Coerce(JsonHelpers.JsonNodeToLegacyObject(ndata.Flags))
@@ -470,14 +470,14 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
                 sz,
                 title,
                 flags);
-            if (int.TryParse(nid, out var intId) && intId >= nextId)
+            if (int.TryParse(nid, out int intId) && intId >= nextId)
                 nextId = intId + 1;
         }
 
         if (positions is null) AutoLayout();
 
         if (fallbackTypes is not null)
-            foreach ((var k, NodeTypeDef v) in fallbackTypes)
+            foreach ((string k, NodeTypeDef v) in fallbackTypes)
                 _fallbackTypes[k] = v;
 
         version += 1;
@@ -499,7 +499,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
     {
         if (!graphNodes.TryGetValue(nodeId, out GraphNode? node))
             return $"output_{index}";
-        var ct = node.typeId;
+        string ct = node.typeId;
 
         ComfyNodeDef? cdef = _registry.Get(ct);
         if (cdef is not null && index < cdef.OutputName.Count)
@@ -518,17 +518,17 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
     {
         if (!graphNodes.TryGetValue(nodeId, out GraphNode? node))
             return null;
-        var ct = node.typeId;
+        string ct = node.typeId;
 
         // Registry path
         ComfyNodeDef? cdef = _registry.Get(ct);
         if (cdef is not null)
         {
-            for (var i = 0; i < cdef.OutputName.Count; i++)
+            for (int i = 0; i < cdef.OutputName.Count; i++)
                 if (cdef.OutputName[i] == pinName)
                     return i;
             // Fallback: try output type names
-            for (var i = 0; i < cdef.Output.Count; i++)
+            for (int i = 0; i < cdef.Output.Count; i++)
                 if (cdef.Output[i] == pinName)
                     return i;
             return null;
@@ -538,7 +538,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
         if (_fallbackTypes.TryGetValue(ct, out NodeTypeDef? fb))
         {
             List<PinDef> outPins = fb.Outputs.Where(p => p.Direction == PinDirection.Output).ToList();
-            for (var i = 0; i < outPins.Count; i++)
+            for (int i = 0; i < outPins.Count; i++)
                 if (outPins[i].Name == pinName)
                     return i;
         }
@@ -566,11 +566,11 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
         if (val is NodeValue.Array nodeArray)
             return nodeArray.Items.Count == 2 && nodeArray.Items[0] is NodeValue.Text && nodeArray.Items[1] is NodeValue.Number { Integral: true };
         if (val is not IReadOnlyList<object?> list || list.Count != 2) return false;
-        var a     = list[0];
-        var b     = list[1];
-        var isStr = a is string;
-        var isInt = b is int or long or short or byte ||
-                    (b is JsonElement je && je.ValueKind == JsonValueKind.Number);
+        object? a     = list[0];
+        object? b     = list[1];
+        bool     isStr = a is string;
+        bool isInt = b is int or long or short or byte ||
+                     (b is JsonElement je && je.ValueKind == JsonValueKind.Number);
         return isStr && isInt;
     }
 
@@ -604,7 +604,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
         parameters = new Dictionary<string, ComfyValue>(StringComparer.Ordinal);
         if (graphNodes.TryGetValue(nodeId, out GraphNode? node))
         {
-            foreach ((var key, NodeValue value) in node.@params)
+            foreach ((string key, NodeValue value) in node.@params)
                 parameters[key] = ToComfyValue(value);
         }
         _nodeParams[nodeId] = parameters;
@@ -617,7 +617,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
     private static Dictionary<string, NodeValue> ToGraphParams(IReadOnlyDictionary<string, ComfyValue> parameters)
     {
         Dictionary<string, NodeValue> result = new(StringComparer.Ordinal);
-        foreach ((var key, ComfyValue value) in parameters)
+        foreach ((string key, ComfyValue value) in parameters)
             result[key] = ToGraphParam(value);
         return result;
     }
@@ -674,14 +674,14 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
         }
 
         List<ComfyValue> result = new(items.Count);
-        for (var i = 0; i < items.Count; i++)
+        for (int i = 0; i < items.Count; i++)
             result.Add(ToComfyValue(items[i]));
         return new ComfyValue.Array(result);
     }
 
     internal static (int, string) NodeIdSortKey(string nodeId)
     {
-        if (int.TryParse(nodeId, out var n))
+        if (int.TryParse(nodeId, out int n))
             return (0, n.ToString("D16"));
         return (1, nodeId);
     }

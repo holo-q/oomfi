@@ -54,10 +54,10 @@ public static unsafe class Theme
 
     private static string ThemeApplyState(OmfiThemePrefs themePrefs, object? renderer)
     {
-        var mode         = themePrefs.Mode == 0 ? "dark" : "light";
-        var rendererName = renderer?.GetType().Name ?? "<none>";
-        var accent       = string.Join(",", themePrefs.Accent.Select(v => v.ToString("F3")));
-        var accentBg     = string.Join(",", themePrefs.AccentBg.Select(v => v.ToString("F3")));
+        string mode         = themePrefs.Mode == 0 ? "dark" : "light";
+        string rendererName = renderer?.GetType().Name ?? "<none>";
+        string accent       = string.Join(",", themePrefs.Accent.Select(v => v.ToString("F3")));
+        string accentBg     = string.Join(",", themePrefs.AccentBg.Select(v => v.ToString("F3")));
         return $"mode={mode} follow={(themePrefs.FollowSystemTheme ? 1 : 0)} " +
                $"brightness={themePrefs.Brightness:F2} accent=({accent}) " +
                $"accent_bg=({accentBg}) renderer={rendererName}";
@@ -83,7 +83,7 @@ public static unsafe class Theme
     /// </summary>
     public static void ApplyTheme(OmfiThemePrefs themePrefs, object? renderer = null)
     {
-        var state = ThemeApplyState(themePrefs, renderer);
+        string state = ThemeApplyState(themePrefs, renderer);
         if (state != _lastThemeApplyState)
         {
             _trace.TraceTransition("theme.apply",
@@ -109,10 +109,10 @@ public static unsafe class Theme
     public static (INodeFont? Font, INodeFont? FontBold, INodeFontSource? NodeFontSource)
         InstallOomfiFonts(object impl)
     {
-        var assets  = Path.Combine(AppContext.BaseDirectory, "gui", "assets");
-        var regular = Path.Combine(assets, "NotoSans.ttf");
-        var bold    = Path.Combine(assets, "NotoSans_Condensed-ExtraBold.ttf");
-        var icons   = Path.Combine(assets, "Font_Awesome_6_Free-Solid-900.otf");
+        string assets  = Path.Combine(AppContext.BaseDirectory, "gui", "assets");
+        string regular = Path.Combine(assets, "NotoSans.ttf");
+        string bold    = Path.Combine(assets, "NotoSans_Condensed-ExtraBold.ttf");
+        string icons   = Path.Combine(assets, "Font_Awesome_6_Free-Solid-900.otf");
 
         if (File.Exists(regular))
         {
@@ -133,7 +133,7 @@ public static unsafe class Theme
         ImGuiIOPtr io = ImGui.GetIO();
         io.Fonts.Clear();
         ImFontPtr font   = io.Fonts.AddFontDefault();
-        var       handle = font.NativePtr is null ? IntPtr.Zero : (IntPtr)font.NativePtr;
+        IntPtr       handle = font.NativePtr is null ? IntPtr.Zero : (IntPtr)font.NativePtr;
         Fonts.RebuildFontAtlas(impl);
         NodeFont defaultFont = new("imgui-default", 16f, handle);
         return (defaultFont, defaultFont, new NodeFontSource(defaultFont));

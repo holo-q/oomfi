@@ -68,11 +68,11 @@ public static class QueuePeek
     {
         if (!state.Visible) return 1;
         QueueStatus? status = state.Snapshot;
-        var          rows   = 0;
+        int          rows   = 0;
 
         if (state.Executing)
         {
-            var runningRows = status is not null && status.Running.Count > 0
+            int runningRows = status is not null && status.Running.Count > 0
                 ? status.Running.Count
                 : 1;
             rows += 1 + runningRows;
@@ -81,7 +81,7 @@ public static class QueuePeek
         if (state.QueuedCount > 0)
         {
             if (rows > 0) rows += 1;
-            var pendingRows = status is not null && status.Pending.Count > 0
+            int pendingRows = status is not null && status.Pending.Count > 0
                 ? Math.Min(status.Pending.Count, maxPending)
                 : 1;
             rows += 1 + pendingRows;
@@ -113,7 +113,7 @@ public static class QueuePeek
             List<QueueItem>? running = status?.Running;
             if (running is not null && running.Count > 0)
             {
-                for (var i = 0; i < running.Count; i++)
+                for (int i = 0; i < running.Count; i++)
                 {
                     GuiQueueItem(
                         running[i],
@@ -141,8 +141,8 @@ public static class QueuePeek
             if (pending is not null && pending.Count > 0)
             {
                 ImGui.TextDisabled("Pending");
-                var limit = Math.Min(pending.Count, maxPending);
-                for (var i = 0; i < limit; i++)
+                int limit = Math.Min(pending.Count, maxPending);
+                for (int i = 0; i < limit; i++)
                 {
                     GuiQueueItem(
                         pending[i],
@@ -179,7 +179,7 @@ public static class QueuePeek
         if (status.Running.Count > 0)
         {
             ImGui.TextDisabled("Running");
-            for (var i = 0; i < status.Running.Count; i++)
+            for (int i = 0; i < status.Running.Count; i++)
             {
                 GuiQueueItem(
                     status.Running[i],
@@ -195,8 +195,8 @@ public static class QueuePeek
         {
             if (status.Running.Count > 0) ImGui.Spacing();
             ImGui.TextDisabled("Pending");
-            var limit = Math.Min(status.Pending.Count, maxPending);
-            for (var i = 0; i < limit; i++)
+            int limit = Math.Min(status.Pending.Count, maxPending);
+            for (int i = 0; i < limit; i++)
             {
                 GuiQueueItem(
                     status.Pending[i],
@@ -220,8 +220,8 @@ public static class QueuePeek
         Action<string>? onReveal)
     {
         IRunLabel? run               = runForPrompt(promptId);
-        var        workflowLabelText = "";
-        var        statusText        = "running";
+        string        workflowLabelText = "";
+        string        statusText        = "running";
         if (run is not null)
         {
             workflowLabelText = !string.IsNullOrEmpty(run.WorkflowLabel)
@@ -255,8 +255,8 @@ public static class QueuePeek
 
     private static void GuiLiveQueuedCount(int count, bool executing)
     {
-        var noun   = count == 1 ? "item" : "items";
-        var prefix = executing ? "more " : "";
+        string noun   = count == 1 ? "item" : "items";
+        string prefix = executing ? "more " : "";
         ImGui.TextDisabled($"{count} {prefix}{noun} queued");
     }
 
@@ -272,8 +272,8 @@ public static class QueuePeek
         try
         {
             IRunLabel? run               = runForPrompt(item.PromptId);
-            var        workflowLabelText = "";
-            var        statusText        = running ? "running" : "queued";
+            string        workflowLabelText = "";
+            string        statusText        = running ? "running" : "queued";
             if (run is not null)
             {
                 workflowLabelText = !string.IsNullOrEmpty(run.WorkflowLabel)

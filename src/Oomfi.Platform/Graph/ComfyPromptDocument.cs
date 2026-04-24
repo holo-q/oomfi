@@ -23,12 +23,12 @@ public sealed record ComfyPromptDocument(
         JsonObject                          promptRoot = root["prompt"] as JsonObject ?? root;
         Dictionary<string, ComfyPromptNode> nodes      = new(StringComparer.Ordinal);
 
-        foreach ((var nodeId, JsonNode? rawNode) in promptRoot)
+        foreach ((string nodeId, JsonNode? rawNode) in promptRoot)
         {
             if (nodeId == "extra_data" || rawNode is not JsonObject nodeObj)
                 continue;
             if (nodeObj["class_type"] is not JsonValue classTypeValue ||
-                !classTypeValue.TryGetValue<string>(out var classType))
+                !classTypeValue.TryGetValue<string>(out string? classType))
             {
                 continue;
             }
@@ -36,14 +36,14 @@ public sealed record ComfyPromptDocument(
             Dictionary<string, ComfyValue> inputs = new(StringComparer.Ordinal);
             if (nodeObj["inputs"] is JsonObject rawInputs)
             {
-                foreach ((var key, JsonNode? rawInput) in rawInputs)
+                foreach ((string key, JsonNode? rawInput) in rawInputs)
                     inputs[key] = ComfyValue.FromJson(rawInput);
             }
 
             string? title = null;
             if (nodeObj["_meta"] is JsonObject meta &&
                 meta["title"] is JsonValue titleValue &&
-                titleValue.TryGetValue<string>(out var metaTitle))
+                titleValue.TryGetValue<string>(out string? metaTitle))
             {
                 title = metaTitle;
             }
@@ -66,10 +66,10 @@ public sealed record ComfyPromptDocument(
     public JsonObject ToJson()
     {
         JsonObject root = new();
-        foreach ((var nodeId, ComfyPromptNode node) in Nodes)
+        foreach ((string nodeId, ComfyPromptNode node) in Nodes)
         {
             JsonObject inputs = new();
-            foreach ((var key, ComfyValue value) in node.Inputs)
+            foreach ((string key, ComfyValue value) in node.Inputs)
                 inputs[key] = value.ToJson();
 
             JsonObject nodeObj = new()

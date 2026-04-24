@@ -66,12 +66,12 @@ public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
     public override GizmoSize? Measure(GizmoContext ctx)
     {
         AppNet? server       = _server;
-        var     hasRunner    = server is not null;
-        var     hasNodeTools = ShowNodeToolsSection();
+        bool     hasRunner    = server is not null;
+        bool     hasNodeTools = ShowNodeToolsSection();
         if (!hasRunner && !hasNodeTools) return null;
 
-        var width    = MathF.Max(1.0f, ctx.FrameSize.X - ctx.Pad * 2) / MathF.Max(ctx.ScaleX, 1e-6f);
-        var heightPx = ROW_HEIGHT_PX;
+        float width    = MathF.Max(1.0f, ctx.FrameSize.X - ctx.Pad * 2) / MathF.Max(ctx.ScaleX, 1e-6f);
+        float heightPx = ROW_HEIGHT_PX;
         if (hasRunner && _showProgress && server is not null &&
             GuiRunnerPanel.ProgressVisible(server.ExecutionView()))
             heightPx += BAR_STRIP_PX;
@@ -80,7 +80,7 @@ public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
 
     public override bool GuiConfig()
     {
-        var changed                                                           = false;
+        bool changed                                                           = false;
         if (ImGui.Checkbox("Compact layout", ref _compact)) changed           = true;
         if (ImGui.Checkbox("Show progress rails", ref _showProgress)) changed = true;
         return changed;
@@ -95,19 +95,19 @@ public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
 
     public override void SetConfig(IReadOnlyDictionary<string, object> data)
     {
-        if (data.TryGetValue("compact", out var c) && c is bool cb) _compact            = cb;
-        if (data.TryGetValue("show_progress", out var p) && p is bool pb) _showProgress = pb;
+        if (data.TryGetValue("compact", out object? c) && c is bool cb) _compact            = cb;
+        if (data.TryGetValue("show_progress", out object? p) && p is bool pb) _showProgress = pb;
     }
 
     public override void Draw(GizmoContext ctx)
     {
         AppNet?      server        = _server;
         NodesWindow? editor        = _editor;
-        var          showNodeTools = ShowNodeToolsSection();
+        bool          showNodeTools = ShowNodeToolsSection();
         if (server is null && !showNodeTools) return;
 
-        var                  widthPx = MathF.Max(64.0f, (ctx.Right - ctx.Left) * ctx.ScaleX);
-        var                  compact = _compact || widthPx < COMPACT_WIDTH_PX;
+        float                  widthPx = MathF.Max(64.0f, (ctx.Right - ctx.Left) * ctx.ScaleX);
+        bool                  compact = _compact || widthPx < COMPACT_WIDTH_PX;
         ServerExecutionView? view    = server?.ExecutionView();
 
         using FloatingHostScope opened = FloatingGizmoWindow.OpenFloatingHostWindow(

@@ -26,7 +26,7 @@ public partial class OomfiApp
     public bool OnPersistState()
     {
         if (_workspace is null) return false;
-        var changed = _workspace.Session.Capture();
+        bool changed = _workspace.Session.Capture();
         if (changed && _store is not null)
             _store.Flush(Prefs.Get<WorkflowSessionPrefs>());
         return changed;
@@ -39,7 +39,7 @@ public partial class OomfiApp
     /// </summary>
     protected override void OnSetup()
     {
-        _trace.TraceEvent("app.lifecycle.setup.begin", "");
+        _log.TraceEvent("app.lifecycle.setup.begin", "");
 
         // Preferences — typed sections live in vibekit's LocalStore and are
         // reached by type through ``Prefs.Get<Foo>()``. No aggregate object
@@ -53,9 +53,9 @@ public partial class OomfiApp
             _store.Prefs.Get<ServerConfig>().Address = _serverAddress;
 
         _notifier       = new Notifier();
-        _hotReloader    = Dev;
-        _devBridge = Dev?.DevtoolsBridge;
-        _screenshot     = Dev?.Screenshot;
+        _hotReloader    = dev;
+        _devBridge = dev?.DevtoolsBridge;
+        _screenshot     = dev?.Screenshot;
         _devUiEnabled   = _hotReloader is not null || _devBridge is not null;
 
         _keybindStore = new OmfiKeybindStore(Prefs);
@@ -70,7 +70,7 @@ public partial class OomfiApp
         // paths preserved so a future hot-reload bridge can dispatch the
         // same events.
         OnModuleReload("oomfi.widgets.nodes.comfy_node_render_delegate", OnNodeRenderReload);
-        foreach (var modulePath in new[]
+        foreach (string modulePath in new[]
                  {
                      "oomfi.windows.nodes.node_editor_window",
                      "oomfi.windows.nodes.runner_gizmo",
@@ -148,7 +148,7 @@ public partial class OomfiApp
         CreateWindows();
         ConnectWindows(window);
         ConnectMenus(false, false);
-        _menuManager?.AddContributor(this);
+        _menuManager?.AddProvider(this);
         BindMenuTabs(_menuManager);
         ConnectPalette([]);
         ConnectTheme(_theme.Apply, _theme.Signature);
@@ -164,11 +164,11 @@ public partial class OomfiApp
 
         if (_lifeSeconds is { } life)
         {
-            _trace.TraceEvent("app.life_timer.armed", $"seconds={life}");
+            _log.TraceEvent("app.life_timer.armed", $"seconds={life}");
             _ = Task.Run(async () =>
             {
                 await Task.Delay(TimeSpan.FromSeconds(life));
-                _trace.TraceEvent("app.life_timer.expired", $"seconds={life}");
+                _log.TraceEvent("app.life_timer.expired", $"seconds={life}");
                 Quit();
             });
         }
@@ -180,7 +180,7 @@ public partial class OomfiApp
             _net.Connect();
         }
 
-        _trace.TraceEvent(
+        _log.TraceEvent(
             "app.lifecycle.setup.ready",
             $"tabs={_workspace.Tabs.Count} active={_workspace.ActiveId} " +
             $"connected={_net.IsConnected}");
@@ -225,9 +225,9 @@ public partial class OomfiApp
     /// </summary>
     protected override void OnGui()
     {
-        using (_trace.TraceSpan("oomfi.frame"))
+        using (_log.TraceSpan("oomfi.frame"))
         {
-            using (_trace.TraceSpan("oomfi.frame.dialogs"))
+            using (_log.TraceSpan("oomfi.frame.dialogs"))
             {
                 _fileOps?.Drain();
                 _nodeImages?.DrainDialogs();
@@ -279,7 +279,7 @@ public partial class OomfiApp
 
     private void OnHotReload(ReloadResult result)
     {
-        _trace.TraceEvent("app.hot_reload",
+        _log.TraceEvent("app.hot_reload",
             $"module={result.ModulePath} classes={string.Join(",", result.ClassesAffected)}");
         DispatchModuleReload(result);
     }
@@ -304,24 +304,24 @@ public partial class OomfiApp
     /// <summary>Port of Python ``on_exit``.</summary>
     public void OnExit()
     {
-        _trace.TraceEvent("app.lifecycle.exit.begin", "");
-        var sessionChanged = _workspace?.Session.Capture() ?? false;
+        _log.TraceEvent("app.lifecycle.exit.begin", "");
+        bool sessionChanged = _workspace?.Session.Capture() ?? false;
         ClearWorkflowFileState();
         _nodeImages?.ClearState();
         _textures?.ClearState();
         _store?.Prefs.SaveAll();
-        _trace.TraceEvent("app.lifecycle.exit.done",
+        _log.TraceEvent("app.lifecycle.exit.done",
             $"session_changed={sessionChanged}");
     }
 
-    private void ConnectWindows(IReadOnlyList<BaseWindow> windows) => _trace.TraceEvent("app.windows.connected", $"count={windows.Count}");
+    private void ConnectWindows(IReadOnlyList<BaseWindow> windows) => _log.TraceEvent("app.windows.connected", $"count={windows.Count}");
 
     private void ConnectMenus(bool scan = true, bool quit = true)
     {
         _menuManager = new Vibekit.Platform.Menus.MenuManager(_menuKeybinds);
         _menuManager.RegisterWindows(window);
-        if (scan) _menuManager.AddContributor(this);
-        _trace.TraceEvent("app.menus.connected", $"scan={scan} quit={quit}");
+        if (scan) _menuManager.AddProvider(this);
+        _log.TraceEvent("app.menus.connected", $"scan={scan} quit={quit}");
     }
 
     private void ConnectPalette(IReadOnlyList<IPaletteProvider> providers)
@@ -329,13 +329,13 @@ public partial class OomfiApp
         _quickPalette = new QuickPalette();
         foreach (IPaletteProvider provider in providers)
             _quickPalette.Register(provider);
-        _trace.TraceEvent("app.palette.connected", $"providers={providers.Count}");
+        _log.TraceEvent("app.palette.connected", $"providers={providers.Count}");
     }
 
     private void ConnectTheme(Action apply, Func<string> signatureFn)
     {
         apply();
-        _trace.TraceEvent("app.theme.connected", $"signature={signatureFn()}");
+        _log.TraceEvent("app.theme.connected", $"signature={signatureFn()}");
     }
 
     private void ConnectChromeRails(IReadOnlyList<ChromeRailProvider> providers)
@@ -343,7 +343,7 @@ public partial class OomfiApp
         _chromeRailProviders.Clear();
         foreach (ChromeRailProvider provider in providers)
             _chromeRailProviders.Add(provider);
-        _trace.TraceEvent("app.chrome_rails.connected", $"providers={providers.Count}");
+        _log.TraceEvent("app.chrome_rails.connected", $"providers={providers.Count}");
     }
 
     private void ConnectLayout(
@@ -352,6 +352,6 @@ public partial class OomfiApp
     {
         _layoutManager = new LayoutManager(this, store, factoryPresets);
         _layoutManager.LoadActive();
-        _trace.TraceEvent("app.layout.connected", $"presets={factoryPresets.Count}");
+        _log.TraceEvent("app.layout.connected", $"presets={factoryPresets.Count}");
     }
 }

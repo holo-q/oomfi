@@ -188,7 +188,7 @@ public sealed class AppNet : IComfyMediaServer
                 $"node_types={_registry.Defs.Count} reconnected={reconnected}");
         }
 
-        var activeId = _workspace.ActiveId;
+        string? activeId = _workspace.ActiveId;
         if (activeId is not null) _workspace.Activate(activeId);
         _workspace.RefreshManagedNames("registry_loaded");
 
@@ -248,7 +248,7 @@ public sealed class AppNet : IComfyMediaServer
 
     private void OnNodeStart(ListenerEventArgs e)
     {
-        var nodeId = e.nodeId ?? "";
+        string nodeId = e.nodeId ?? "";
         _windowset.SetExecutingNodes([nodeId]);
         _outputHistory.MarkPromptStarted(e.promptId, nodeId);
     }
@@ -261,14 +261,14 @@ public sealed class AppNet : IComfyMediaServer
 
     private void OnExecutionComplete(ListenerEventArgs e)
     {
-        var promptId = e.promptId ?? "";
+        string promptId = e.promptId ?? "";
         ClearExecutionVisuals(promptId);
         _outputHistory.MarkPromptFinished(promptId, "success");
     }
 
     private void OnExecutionError(ListenerEventArgs e)
     {
-        var promptId = e.promptId ?? "";
+        string promptId = e.promptId ?? "";
         ClearExecutionVisuals(promptId);
         _outputHistory.MarkPromptFinished(promptId,
             "error",
@@ -277,7 +277,7 @@ public sealed class AppNet : IComfyMediaServer
 
     private void OnExecutionInterrupted(ListenerEventArgs e)
     {
-        var promptId = e.promptId ?? "";
+        string promptId = e.promptId ?? "";
         ClearExecutionVisuals(promptId);
         _outputHistory.MarkPromptFinished(promptId, "interrupted");
     }
@@ -290,8 +290,8 @@ public sealed class AppNet : IComfyMediaServer
 
     private void OnNodeComplete(ListenerEventArgs e)
     {
-        var promptId = e.promptId ?? "";
-        var nodeId   = e.nodeId ?? "";
+        string promptId = e.promptId ?? "";
+        string nodeId   = e.nodeId ?? "";
         if (e.images is null) return;
         foreach (ImageRef imgRef in e.images)
             _ = Task.Run(() => FetchResultImageAsync(promptId, nodeId, imgRef));
@@ -299,7 +299,7 @@ public sealed class AppNet : IComfyMediaServer
 
     private async Task FetchResultImageAsync(string promptId, string nodeId, ImageRef imgRef)
     {
-        var data = await Client.GetImageAsync(
+        byte[]? data = await Client.GetImageAsync(
             imgRef.Filename,
             imgRef.Subfolder,
             imgRef.Type);
@@ -317,7 +317,7 @@ public sealed class AppNet : IComfyMediaServer
     {
         imagePath = (imagePath ?? "").Trim().Replace('\\', '/');
         if (!imagePath.Contains('/')) return ("", imagePath);
-        var idx = imagePath.LastIndexOf('/');
+        int idx = imagePath.LastIndexOf('/');
         return (imagePath[..idx], imagePath[(idx + 1)..]);
     }
 
@@ -333,7 +333,7 @@ public sealed class AppNet : IComfyMediaServer
                 $"path={imagePath} folder={folderType} connected={IsConnected}");
             return Task.FromResult<string?>(null);
         }
-        (var subfolder, var filename) = SplitServerImagePath(imagePath);
+        (string subfolder, string filename) = SplitServerImagePath(imagePath);
         if (filename.Length == 0)
         {
             log.TraceEvent("workflow.media.preview.aborted",
@@ -345,7 +345,7 @@ public sealed class AppNet : IComfyMediaServer
 
         _ = Task.Run(async () =>
         {
-            var data = await Client.GetImageAsync(filename, subfolder, folderType, ct);
+            byte[]? data = await Client.GetImageAsync(filename, subfolder, folderType, ct);
             if (data is not null && data.Length > 0)
             {
                 log.TraceEvent("workflow.media.preview.loaded",
@@ -388,7 +388,7 @@ public sealed class AppNet : IComfyMediaServer
                 _notifier?.Push($"Image read failed: {Path.GetFileName(sourcePath)}", 4.0);
                 return;
             }
-            var                       uploadName = Path.GetFileName(sourcePath);
+            string                       uploadName = Path.GetFileName(sourcePath);
             ComfyUploadImageResponse? response   = await Client.UploadImageAsync(uploadName, data, ct: ct);
             if (response is null)
             {
@@ -397,9 +397,9 @@ public sealed class AppNet : IComfyMediaServer
                 _notifier?.Push($"Image upload failed: {uploadName}", 4.0);
                 return;
             }
-            var imagePath                       = response.Name.Length > 0 ? response.Name : uploadName;
-            var subfolder                       = response.Subfolder;
-            var folderType                      = response.Type.Length > 0 ? response.Type : "input";
+            string imagePath                       = response.Name.Length > 0 ? response.Name : uploadName;
+            string subfolder                       = response.Subfolder;
+            string folderType                      = response.Type.Length > 0 ? response.Type : "input";
             if (subfolder.Length > 0) imagePath = $"{subfolder}/{imagePath}";
             log.TraceEvent("workflow.media.uploaded",
                 $"workflow={workflowId} node={nodeId} pin={pinName} path={imagePath} folder={folderType}");

@@ -18,7 +18,7 @@ namespace Oomfi;
 /// </summary>
 public sealed class DrawerWindow : BaseWindow<OomfiApp>
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.drawer");
+    private static readonly TraceLogger _log = TraceLogger.Get("oomfi.drawer");
 
     private readonly ParamSurface       _params;
     private          string?            _lastWorkflowTrace;
@@ -49,21 +49,21 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
 
             GuiSettingsPopup();
 
-            var shown = 0;
+            int shown = 0;
             ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vec2(8.0f, 0.0f));
             try
             {
                 List<string> ordered = workflow.ExecutionOrderNodeIds();
-                for (var i = 0; i < ordered.Count; i++)
+                for (int i = 0; i < ordered.Count; i++)
                 {
-                    var        nodeId = ordered[i];
+                    string        nodeId = ordered[i];
                     GraphNode? node   = workflow.GetNode(nodeId);
                     if (node is null) continue;
                     NodeTypeDef? typeDef = workflow.GetNodeType(node.typeId);
                     if (typeDef is null) continue;
 
                     List<PinDef> inputs = new();
-                    for (var j = 0; j < typeDef.Inputs.Count; j++)
+                    for (int j = 0; j < typeDef.Inputs.Count; j++)
                     {
                         PinDef pin = typeDef.Inputs[j];
                         if (ComfyParamSurfaceHelpers.IsEditable(pin)) inputs.Add(pin);
@@ -71,7 +71,7 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
                     if (inputs.Count == 0) continue;
 
                     shown++;
-                    var title = string.IsNullOrEmpty(typeDef.Label) ? node.typeId : typeDef.Label;
+                    string title = string.IsNullOrEmpty(typeDef.Label) ? node.typeId : typeDef.Label;
                     GuiNodeCard(workflow, nodeId, node.typeId, title, inputs, node.@params);
                 }
             }
@@ -96,20 +96,20 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
     public override void RestoreLayoutState(ILayoutState? state)
     {
         _layout = state as DrawerWindowConfig ?? new DrawerWindowConfig();
-        _trace.TraceEvent("drawer.window.layout.restored",
+        _log.TraceEvent("drawer.window.layout.restored",
             $"show_meta={_layout.ShowNodeMeta}");
     }
 
     private void TraceWorkflowTarget(WorkflowGraph? workflow)
     {
-        var workflowId = App.ActiveWorkflowId;
+        string? workflowId = App.ActiveWorkflowId;
         if (_lastWorkflowTrace == workflowId) return;
-        var nodeCount = workflow?.GetNodes().Count ?? 0;
-        _trace.TraceTransition(
+        int nodeCount = workflow?.GetNodes().Count ?? 0;
+        _log.TraceTransition(
             "drawer.workflow",
             _lastWorkflowTrace ?? "<none>",
             workflowId ?? "<none>");
-        _trace.TraceEvent(
+        _log.TraceEvent(
             "drawer.workflow.target",
             $"workflow_id={workflowId ?? "<none>"} label={App.Workspace.GetLabel(workflowId)} node_count={nodeCount}");
         _lastWorkflowTrace = workflowId;
@@ -122,10 +122,10 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
         if (!ImGui.BeginPopup("##drawer_settings")) return;
         try
         {
-            var showMeta = _layout.ShowNodeMeta;
+            bool showMeta = _layout.ShowNodeMeta;
             if (ImGui.Checkbox("Show ID / Type line", ref showMeta))
             {
-                _trace.TraceTransition(
+                _log.TraceTransition(
                     "drawer.show_meta",
                     _layout.ShowNodeMeta ? "on" : "off",
                     showMeta ? "on" : "off");
@@ -156,8 +156,8 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
                              IReadOnlyList<PinDef> inputs,
                              IReadOnlyDictionary<string, NodeValue> parameters)
     {
-        var labelWidth = 96.0f;
-        for (var i = 0; i < inputs.Count; i++)
+        float labelWidth = 96.0f;
+        for (int i = 0; i < inputs.Count; i++)
             labelWidth = MathF.Max(labelWidth, ImGui.CalcTextSize(inputs[i].Name).X + 18.0f);
 
         ImGui.PushStyleVar(ImGuiStyleVar.ChildRounding, 0.0f);
@@ -173,7 +173,7 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
                 ImGui.TextUnformatted(title);
                 if (_layout.ShowNodeMeta)
                 {
-                    var meta                      = $"ID: {nodeId}";
+                    string meta                      = $"ID: {nodeId}";
                     if (title != nodeTypeId) meta = $"{meta}  Type: {nodeTypeId}";
                     ImGui.TextDisabled(meta);
                     ImGui.Separator();
@@ -185,7 +185,7 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
                     {
                         ImGui.TableSetupColumn("label", ImGuiTableColumnFlags.WidthFixed, labelWidth);
                         ImGui.TableSetupColumn("ctrl", ImGuiTableColumnFlags.WidthStretch);
-                        for (var i = 0; i < inputs.Count; i++)
+                        for (int i = 0; i < inputs.Count; i++)
                         {
                             PinDef pin = inputs[i];
                             ImGui.TableNextRow();
@@ -226,7 +226,7 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
             return new DrawerWindowConfig();
         if (value.GetValueKind() == JsonValueKind.True) return new DrawerWindowConfig(true);
         if (value.GetValueKind() == JsonValueKind.False) return new DrawerWindowConfig(false);
-        return new DrawerWindowConfig(bool.TryParse(value.ToString(), out var parsed) && parsed);
+        return new DrawerWindowConfig(bool.TryParse(value.ToString(), out bool parsed) && parsed);
     }
 }
 

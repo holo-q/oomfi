@@ -38,10 +38,10 @@ public class ComfyParamSurface
     public void EndFrame()
     {
         List<string> stale = new();
-        foreach (var key in _multilineEditors.Keys)
+        foreach (string key in _multilineEditors.Keys)
             if (!_seenEditorKeys.Contains(key))
                 stale.Add(key);
-        for (var i = 0; i < stale.Count; i++)
+        for (int i = 0; i < stale.Count; i++)
             _multilineEditors.Remove(stale[i]);
     }
 
@@ -121,15 +121,15 @@ public class ComfyParamSurface
 
     private string MultilineEditorKey(ParamEditContext ctx, string key)
     {
-        var workflowScope = WorkflowScopeFn() ?? $"host:{ctx.Host.GetHashCode():x}";
+        string workflowScope = WorkflowScopeFn() ?? $"host:{ctx.Host.GetHashCode():x}";
         return $"{SurfaceId}:{workflowScope}:{ctx.NodeId}:{key}";
     }
 
     private string SyncMultilineEditor(ParamEditContext ctx, string key, string value)
     {
-        var editorKey = MultilineEditorKey(ctx, key);
+        string editorKey = MultilineEditorKey(ctx, key);
         _seenEditorKeys.Add(editorKey);
-        if (!_multilineEditors.TryGetValue(editorKey, out var text))
+        if (!_multilineEditors.TryGetValue(editorKey, out string? text))
         {
             _multilineEditors[editorKey] = value;
             return value;
@@ -144,16 +144,16 @@ public class ComfyParamSurface
         IReadOnlyList<string> options)
     {
         if (options.Count == 0) return;
-        var current = ComfyParamSurfaceHelpers.DisplayString(value);
-        var preview = current.Length == 0 ? options[0] : current;
+        string current = ComfyParamSurfaceHelpers.DisplayString(value);
+        string preview = current.Length == 0 ? options[0] : current;
         ImGui.SetNextItemWidth(-1.0f);
         if (!ImGui.BeginCombo("##val", preview)) return;
         try
         {
-            for (var i = 0; i < options.Count; i++)
+            for (int i = 0; i < options.Count; i++)
             {
-                var option   = options[i];
-                var selected = option == preview;
+                string option   = options[i];
+                bool selected = option == preview;
                 if (ImGui.Selectable(option, selected))
                     CommitParam(ctx, key, new ComfyValue.Text(option));
                 if (selected) ImGui.SetItemDefaultFocus();
@@ -171,7 +171,7 @@ public class ComfyParamSurface
         ComfyValue? value,
         PinDef pin)
     {
-        var text = ComfyParamSurfaceHelpers.DisplayString(value);
+        string? text = ComfyParamSurfaceHelpers.DisplayString(value);
         if (pin.Multiline)
         {
             text = SyncMultilineEditor(ctx, key, text);
@@ -198,9 +198,9 @@ public class ComfyParamSurface
         ComfyValue? value,
         PinDef pin)
     {
-        var f  = ComfyWidgets.CoerceFloat(value);
-        var lo = pin.MinValue ?? 0.0f;
-        var hi = pin.MaxValue ?? 1.0f;
+        float f  = ComfyWidgets.CoerceFloat(value);
+        float lo = pin.MinValue ?? 0.0f;
+        float hi = pin.MaxValue ?? 1.0f;
         ImGui.SetNextItemWidth(-1.0f);
         if (ImGui.SliderFloat("##val", ref f, lo, hi))
             CommitParam(ctx, key, new ComfyValue.Number(f, false));
@@ -212,19 +212,19 @@ public class ComfyParamSurface
         ComfyValue? value,
         PinDef pin)
     {
-        var i = CoerceLong(value);
+        long i = CoerceLong(value);
         if (OverflowsInt32Widget(key, i, pin))
         {
-            var text = i.ToString();
+            string? text = i.ToString();
             ImGui.SetNextItemWidth(key.Contains("seed", StringComparison.OrdinalIgnoreCase) ? -60.0f : -1.0f);
             if (ImGui.InputText("##val", ref text, 256) &&
-                long.TryParse(text, out var parsed))
+                long.TryParse(text, out long parsed))
                 CommitParam(ctx, key, new ComfyValue.Number(parsed, true));
 
             if (key.Contains("seed", StringComparison.OrdinalIgnoreCase))
             {
-                var seedLo                  = (long)(pin.MinValue ?? 0.0f);
-                var seedHi                  = (long)(pin.MaxValue ?? Math.Max(seedLo, Int32Max));
+                long seedLo                  = (long)(pin.MinValue ?? 0.0f);
+                long seedHi                  = (long)(pin.MaxValue ?? Math.Max(seedLo, Int32Max));
                 if (seedHi < seedLo) seedHi = Math.Max(seedLo, Int32Max);
                 ImGui.SameLine();
                 if (ImGui.Button("Rand##seed"))
@@ -233,9 +233,9 @@ public class ComfyParamSurface
             return;
         }
 
-        var intValue = (int)i;
-        var lo       = (int)(pin.MinValue ?? 0.0f);
-        var hi       = (int)(pin.MaxValue ?? 100.0f);
+        int intValue = (int)i;
+        int lo       = (int)(pin.MinValue ?? 0.0f);
+        int hi       = (int)(pin.MaxValue ?? 100.0f);
         ImGui.SetNextItemWidth(-1.0f);
         if (ImGui.SliderInt("##val", ref intValue, lo, hi))
             CommitParam(ctx, key, new ComfyValue.Number(intValue, true));
@@ -246,7 +246,7 @@ public class ComfyParamSurface
         string key,
         ComfyValue? value)
     {
-        var b = value is ComfyValue.Bool { Value: true };
+        bool b = value is ComfyValue.Bool { Value: true };
         if (ImGui.Checkbox("##val", ref b))
             CommitParam(ctx, key, new ComfyValue.Bool(b));
     }
@@ -262,7 +262,7 @@ public class ComfyParamSurface
     private static bool HasDynamicComboOptions(PinDef pin)
     {
         return pin.Metadata is not null &&
-               pin.Metadata.TryGetValue("dynamic_combo_options", out var raw) &&
+               pin.Metadata.TryGetValue("dynamic_combo_options", out object? raw) &&
                raw is not null;
     }
 
@@ -272,7 +272,7 @@ public class ComfyParamSurface
         {
             ComfyValue.Bool b       => b.Value ? 1 : 0,
             ComfyValue.Number n     => (long)n.Value,
-            ComfyValue.Text s       => long.TryParse(s.Value, out var parsed) ? parsed : 0,
+            ComfyValue.Text s       => long.TryParse(s.Value, out long parsed) ? parsed : 0,
             null or ComfyValue.Null => 0,
             var _                   => 0
         };
@@ -321,10 +321,10 @@ public static class ComfyParamSurfaceHelpers
     {
         if (pin.Options is not null)
         {
-            var limit = Math.Min(8, pin.Options.Count);
-            for (var i = 0; i < limit; i++)
+            int limit = Math.Min(8, pin.Options.Count);
+            for (int i = 0; i < limit; i++)
             {
-                var item = pin.Options[i].ToLowerInvariant();
+                string item = pin.Options[i].ToLowerInvariant();
                 if (item.Contains(".ckpt", StringComparison.Ordinal) ||
                     item.Contains(".pt", StringComparison.Ordinal) ||
                     item.Contains(".pth", StringComparison.Ordinal) ||
@@ -335,19 +335,19 @@ public static class ComfyParamSurfaceHelpers
             }
         }
 
-        var pinName  = pin.Name.ToLowerInvariant();
-        var typeName = pin.TypeName.ToLowerInvariant();
+        string pinName  = pin.Name.ToLowerInvariant();
+        string typeName = pin.TypeName.ToLowerInvariant();
         string[] nameTokens =
         [
             "model", "ckpt", "checkpoint", "lora", "vae", "control",
             "clip", "embedding", "upscale"
         ];
-        for (var i = 0; i < nameTokens.Length; i++)
+        for (int i = 0; i < nameTokens.Length; i++)
             if (pinName.Contains(nameTokens[i], StringComparison.Ordinal))
                 return true;
 
         string[] typeTokens = ["model", "vae", "clip", "control"];
-        for (var i = 0; i < typeTokens.Length; i++)
+        for (int i = 0; i < typeTokens.Length; i++)
             if (typeName.Contains(typeTokens[i], StringComparison.Ordinal))
                 return true;
 
@@ -360,7 +360,7 @@ public static class ComfyParamSurfaceHelpers
         IReadOnlyDictionary<string, NodeValue> parameters)
     {
         Dictionary<string, ComfyValue?> typed = new(StringComparer.Ordinal);
-        foreach ((var key, NodeValue value) in parameters)
+        foreach ((string key, NodeValue value) in parameters)
             typed[key] = ToComfyValue(value);
         return new ParamEditContext(host, nodeId, typed);
     }
@@ -424,7 +424,7 @@ public static class ComfyParamSurfaceHelpers
     private static ComfyValue.Array ToComfyArray(IReadOnlyList<object?> list)
     {
         List<ComfyValue> items = new();
-        for (var i = 0; i < list.Count; i++)
+        for (int i = 0; i < list.Count; i++)
             items.Add(ToComfyValue(list[i]) ?? new ComfyValue.Null());
         return new ComfyValue.Array(items);
     }
@@ -432,7 +432,7 @@ public static class ComfyParamSurfaceHelpers
     private static ComfyValue.Object ToComfyObject(IReadOnlyDictionary<string, object?> dict)
     {
         Dictionary<string, ComfyValue> props = new(StringComparer.Ordinal);
-        foreach ((var key, var value) in dict)
+        foreach ((string key, object? value) in dict)
             props[key] = ToComfyValue(value) ?? new ComfyValue.Null();
         return new ComfyValue.Object(props);
     }

@@ -20,10 +20,10 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class ModelCatalog
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("comfy.model_catalog");
+    private static readonly TraceLogger _log = TraceLogger.Get("comfy.model_catalog");
 
     // ── Section policy ────────────────────────────────────────────────────
-    private static readonly ImmutableArray<ModelCatalogSection> _sections = ImmutableArray.Create(
+    private static readonly ImmutableArray<ModelCatalogSection> _sections = [
         new ModelCatalogSection("checkpoints", "Checkpoints"),
         new ModelCatalogSection("loras", "LoRAs"),
         new ModelCatalogSection("vae", "VAEs"),
@@ -33,7 +33,7 @@ public sealed class ModelCatalog
         new ModelCatalogSection("diffusion_models", "Diffusion"),
         new ModelCatalogSection("upscale_models", "Upscalers"),
         new ModelCatalogSection("embeddings", "Embeddings")
-    );
+    ];
 
     private readonly ComfyClient _client;
     private readonly INotifier?  _notifier;
@@ -63,7 +63,7 @@ public sealed class ModelCatalog
     private static bool HasModelExtension(object? value)
     {
         if (value is not string s) return false;
-        var lo = s.ToLowerInvariant();
+        string lo = s.ToLowerInvariant();
         return lo.Contains(".ckpt") || lo.Contains(".pt") || lo.Contains(".pth")
                || lo.Contains(".bin") || lo.Contains(".safetensors") || lo.Contains(".gguf");
     }
@@ -71,19 +71,19 @@ public sealed class ModelCatalog
     private static bool PinAcceptsModel(PinDef pin)
     {
         List<string>? options  = pin.Options;
-        var           pinName  = pin.Name.ToLowerInvariant();
-        var           typeName = pin.TypeName.ToLowerInvariant();
+        string           pinName  = pin.Name.ToLowerInvariant();
+        string           typeName = pin.TypeName.ToLowerInvariant();
         if (options is not null && options.Take(8).Any(HasModelExtension)) return true;
 
-        var nameTokens = new[] { "model", "ckpt", "checkpoint", "lora", "vae", "control", "clip", "embedding", "upscale" };
+        string[] nameTokens = new[] { "model", "ckpt", "checkpoint", "lora", "vae", "control", "clip", "embedding", "upscale" };
         if (nameTokens.Any(t => pinName.Contains(t))) return true;
-        var typeTokens = new[] { "model", "vae", "clip", "control" };
+        string[] typeTokens = new[] { "model", "vae", "clip", "control" };
         return typeTokens.Any(t => typeName.Contains(t));
     }
 
     private static string? ModelPinFolderHint(PinDef pin)
     {
-        var lo = pin.Name.ToLowerInvariant();
+        string lo = pin.Name.ToLowerInvariant();
         if (lo.Contains("ckpt") || lo.Contains("checkpoint")) return "checkpoints";
         if (lo.Contains("lora")) return "loras";
         if (lo.Contains("vae")) return "vae";
@@ -104,17 +104,17 @@ public sealed class ModelCatalog
         Func<PinDef, bool> editable)
     {
         GraphNode? node = workflow.GetNodes().FirstOrDefault(n => n.id == nodeId);
-        if (node is null) return new List<ModelAssignmentTarget>();
+        if (node is null) return [];
         NodeTypeDef? tdef = workflow.GetNodeType(node.typeId);
-        if (tdef is null) return new List<ModelAssignmentTarget>();
-        var                         label   = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
-        List<ModelAssignmentTarget> targets = new();
+        if (tdef is null) return [];
+        string                         label   = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
+        List<ModelAssignmentTarget> targets = [];
         foreach (PinDef pin in tdef.Inputs)
         {
             if (!editable(pin)) continue;
-            var hint = GetPinFolderHint(pin);
+            string? hint = GetPinFolderHint(pin);
             if (hint is null) continue;
-            var val = (node.@params.TryGetValue(pin.Name, out NodeValue? pv) ? pv : pin.Default)?.ToString() ?? "";
+            string val = (node.@params.TryGetValue(pin.Name, out NodeValue? pv) ? pv : pin.Default)?.ToString() ?? "";
             targets.Add(new ModelAssignmentTarget(
                 node.id,
                 label,
@@ -135,11 +135,11 @@ public sealed class ModelCatalog
     {
         if (!_client.IsConnected)
         {
-            _trace.TraceEvent("model_catalog.fetch.aborted", "reason=disconnected");
+            _log.TraceEvent("model_catalog.fetch.aborted", "reason=disconnected");
             onLoaded(new Dictionary<string, List<string>>());
             return;
         }
-        _trace.TraceEvent("model_catalog.fetch.requested", _client.Address);
+        _log.TraceEvent("model_catalog.fetch.requested", _client.Address);
 
         ComfyClient client = _client;
         AsyncThread.Run(async () =>
@@ -153,8 +153,8 @@ public sealed class ModelCatalog
                 list.Sort(StringComparer.Ordinal);
                 models[section.Name] = list;
             }
-            var optionCount = models.Values.Sum(l => l.Count);
-            _trace.TraceEvent("model_catalog.fetch.loaded",
+            int optionCount = models.Values.Sum(l => l.Count);
+            _log.TraceEvent("model_catalog.fetch.loaded",
                 $"sections={models.Count} options={optionCount}");
             onLoaded(models);
         });

@@ -59,7 +59,7 @@ namespace Oomfi;
 /// </summary>
 public partial class OomfiApp : AppKit, IComfyRenderHost
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.app");
+    private static readonly TraceLogger _log = TraceLogger.Get("oomfi.app");
 
     // --- identity ----------------------------------------------------------
     // Mirrors Python class attributes: `title`, `app_id`, `description`,
@@ -110,6 +110,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
     private readonly Dictionary<string, List<Action<ReloadResult>>> _reloadHandlers = [];
 
     // Live workspace authority + media custody actors (see partial files).
+    // TODO most of these should become partial classes; this is inherited from python
     private WorkflowOutputHistory       _outputHistory;
     private AppWorkspace                _workspace;
     private TextureStore                _textures;
@@ -119,7 +120,17 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
     private AppNet                      _net;
     private ModelCatalog                _modelCatalog;
     private OmfiExecutionChromeProvider _executionChrome;
-    private AppWindowSet _windowset;
+    private AppWindowSet                _windowset;
+
+    public LocalStore       Store        => _store ?? throw new InvalidOperationException("OomfiApp.Store accessed before OnSetup.");
+    public AppWindowSet     WindowSet    => _windowset ?? throw new InvalidOperationException("OomfiApp.WindowSet accessed before OnSetup.");
+    public AppWorkspace     Workspace    => _workspace ?? throw new InvalidOperationException("OomfiApp.Workspace accessed before OnSetup.");
+    public AppNet           Net          => _net ?? throw new InvalidOperationException("OomfiApp.Net accessed before OnSetup.");
+    public AppDndHandlers   Dnd          => _dnd ?? throw new InvalidOperationException("OomfiApp.Dnd accessed before OnSetup.");
+    public NodeRegistry     Registry     => _registry ?? throw new InvalidOperationException("OomfiApp.Registry accessed before OnSetup.");
+    public OmfiTheme        Theme        => _theme ?? throw new InvalidOperationException("OomfiApp.Theme accessed before OnSetup.");
+    public OmfiKeybindStore KeybindStore => _keybindStore ?? throw new InvalidOperationException("OomfiApp.KeybindStore accessed before OnSetup.");
+    public Notifier         Notifier     => _notifier ?? throw new InvalidOperationException("OomfiApp.Notifier accessed before OnSetup.");
 
     // Keybind store — bridges defaults + user overrides for the prefs UI.
     private OmfiKeybindStore? _keybindStore;
@@ -149,7 +160,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
         // entry assembly directory by default; the Python value is used
         // for the file watcher which is dev-only.
         _srcRoot = AppContext.BaseDirectory;
-        Title = TITLE;
+        Title    = TITLE;
 
         ConfigureTracing();
     }
@@ -217,15 +228,6 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
         }
     }
 
-    public LocalStore       Store        => _store ?? throw new InvalidOperationException("OomfiApp.Store accessed before OnSetup.");
-    public AppWindowSet     WindowSet    => _windowset ?? throw new InvalidOperationException("OomfiApp.WindowSet accessed before OnSetup.");
-    public AppWorkspace     Workspace    => _workspace ?? throw new InvalidOperationException("OomfiApp.Workspace accessed before OnSetup.");
-    public AppNet           Net          => _net ?? throw new InvalidOperationException("OomfiApp.Net accessed before OnSetup.");
-    public AppDndHandlers   Dnd          => _dnd ?? throw new InvalidOperationException("OomfiApp.Dnd accessed before OnSetup.");
-    public NodeRegistry     Registry     => _registry ?? throw new InvalidOperationException("OomfiApp.Registry accessed before OnSetup.");
-    public OmfiTheme        Theme        => _theme ?? throw new InvalidOperationException("OomfiApp.Theme accessed before OnSetup.");
-    public OmfiKeybindStore KeybindStore => _keybindStore ?? throw new InvalidOperationException("OomfiApp.KeybindStore accessed before OnSetup.");
-    public Notifier         Notifier     => _notifier ?? throw new InvalidOperationException("OomfiApp.Notifier accessed before OnSetup.");
 
     /// <summary>
     /// Port of Python ``OmfiApp.workflow`` property. Active workflow;
@@ -334,7 +336,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
 
     public double? GetTargetFrameDuration()
     {
-        var fps = Math.Max(1, Prefs.Get<PerformancePrefs>().TargetFps);
+        int fps = Math.Max(1, Prefs.Get<PerformancePrefs>().TargetFps);
         return 1.0 / fps;
     }
 
@@ -374,8 +376,8 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
         if (_windowset?.editor is { } editor)
             editor.RebindDelegate(d);
         // Devtools register — skipped in C# port until a DevBridge lands.
-        var tabs = _windowset?.editor is { } ed && ed.Widgets is { } w ? w.Count : 0;
-        _trace.TraceEvent(
+        int tabs = _windowset?.editor is { } ed && ed.Widgets is { } w ? w.Count : 0;
+        _log.TraceEvent(
             "workflow.delegate.rebound",
             $"reason={reason} module={modulePath ?? ""} editor_tabs={tabs}");
     }
@@ -449,17 +451,17 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
         NodesWindow? editor = LiveEditorWindow();
         if (editor is null)
         {
-            _trace.TraceEvent("editor.window.rewire",
+            _log.TraceEvent("editor.window.rewire",
                 $"reason={reason} status=missing_editor");
             return;
         }
-        var replacedHandle = !ReferenceEquals(prior, editor);
+        bool replacedHandle = !ReferenceEquals(prior, editor);
         editor.OnGalleryDrop = OnGalleryDrop;
         editor.FontSource    = _nodeFontSource;
         if (_delegate is not null) editor.RebindDelegate(_delegate);
         Dictionary<string, bool> bound   = BindEditorGizmos(editor);
         CanvasChromeRouting      routing = editor.GetCanvasChromeRouting();
-        _trace.TraceEvent(
+        _log.TraceEvent(
             "editor.window.rewire",
             $"reason={reason} module={modulePath ?? ""} replaced={replacedHandle} " +
             $"top_toolbar={routing.TopToolbarMode} queue_placement={routing.QueuePlacement} " +
@@ -477,18 +479,17 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
     /// </summary>
     public void ReloadKeybinds()
     {
-        if (Keybinds is { } coreKeybinds)
-            coreKeybinds.ClearAll();
+        keybinds.ClearAll();
 
         // Core AppKit currently dispatches bare key names from Silk.NET.
         // Register the app-level non-modifier verbs directly and let the
         // richer menu keybind manager own decorator/menu shortcuts.
-        Keybinds.Register("default", "f5", () => ApplyGuiHotreload());
-        Keybinds.Register("default", "escape", Quit);
+        keybinds.Register("default", "f5", () => ApplyGuiHotreload());
+        keybinds.Register("default", "escape", Quit);
 
         _menuKeybinds.Clear();
         _menuKeybinds.AddProvider(this);
-        _trace.TraceEvent("keybinds.reload", "core=f5,escape menu=shortcuts");
+        _log.TraceEvent("keybinds.reload", "core=f5,escape menu=shortcuts");
     }
 
     // ════════════════════════════════════════════════════════════════════
@@ -576,7 +577,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
             if (wnd is { isPopup: true }) continue;
             wnd.open = true;
         }
-        _trace.TraceEvent("app.windows.created", $"count={window.Count}");
+        _log.TraceEvent("app.windows.created", $"count={window.Count}");
     }
 
     private void AddWindow(BaseWindow w) => OpenWindow(w);
@@ -605,12 +606,10 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
         List<GraphEdge> allEdges                                          = workflow.GetEdges();
         List<string>    selectedNodeIds                                   = widget.SelectedNodes;
         List<string>    nodeIds                                           = selectedNodeIds.Count > 0 ? selectedNodeIds : allNodes.Keys.ToList();
-        var             copyScope                                         = selectedNodeIds.Count > 0 ? "selection" : "workflow";
+        string          copyScope                                         = selectedNodeIds.Count > 0 ? "selection" : "workflow";
 
-        List<string> sections = new()
-        {
-            string.Join('\n', new[]
-            {
+        List<string> sections = [
+            string.Join('\n', new[] {
                 $"copy_scope: {copyScope}",
                 $"node_count: {nodeIds.Count}",
                 $"edge_count: {allEdges.Count}",
@@ -619,34 +618,33 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
                 $"selected_nodes: {string.Join(",", editorState.SelectedNodes)}",
                 $"selected_edges: {string.Join(",", editorState.SelectedEdges)}"
             })
-        };
+        ];
 
-        List<string> copiedNodeIds = new();
-        foreach (var nodeId in nodeIds)
+        List<string> copiedNodeIds = [];
+        foreach (string nodeId in nodeIds)
         {
             if (!allNodes.TryGetValue(nodeId, out GraphNode? node)) continue;
             copiedNodeIds.Add(nodeId);
 
             NodeTypeDef? tdef  = workflow.GetNodeType(node.typeId);
-            var          label = !string.IsNullOrEmpty(tdef?.Label) ? tdef.Label : node.typeId;
-            List<string> lines = new()
-            {
+            string       label = !string.IsNullOrEmpty(tdef?.Label) ? tdef.Label : node.typeId;
+            List<string> lines = [
                 $"=== {label} (#{nodeId}) ===",
                 $"type: {node.typeId}",
                 $"position: ({node.position.X:F0}, {node.position.Y:F0})"
-            };
+            ];
             if (node.size is { } size)
                 lines.Add($"size: ({size.X:F0}, {size.Y:F0})");
 
             if (node.@params.Count > 0)
             {
                 lines.Add("params:");
-                foreach ((var key, NodeValue value) in node.@params)
+                foreach ((string key, NodeValue value) in node.@params)
                     lines.Add($"  {key}: {ClipboardJsonDumps(value)}");
             }
 
-            List<string> incoming = new();
-            List<string> outgoing = new();
+            List<string> incoming = [];
+            List<string> outgoing = [];
             foreach (GraphEdge edge in allEdges)
             {
                 if (edge.dstNode == nodeId)
@@ -667,10 +665,10 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
 
             if (tdef is not null)
             {
-                List<string> inputSchema = new();
+                List<string> inputSchema = [];
                 foreach (PinDef pin in tdef.Inputs)
                 {
-                    var meta = pin.Metadata is { Count: > 0 }
+                    string meta = pin.Metadata is { Count: > 0 }
                         ? $"  {ClipboardJsonDumps(pin.Metadata)}"
                         : "";
                     inputSchema.Add($"  {pin.Name}: {pin.TypeName}{meta}");
@@ -681,7 +679,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
                     lines.AddRange(inputSchema);
                 }
 
-                List<string> outputSchema = new();
+                List<string> outputSchema = [];
                 foreach (PinDef pin in tdef.Outputs)
                     outputSchema.Add($"  {pin.Name}: {pin.TypeName}");
                 if (outputSchema.Count > 0)
@@ -694,7 +692,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
         }
 
         ImGui.SetClipboardText(string.Join("\n\n", sections));
-        _trace.TraceEvent(
+        _log.TraceEvent(
             "workflow.copy_report",
             $"scope={copyScope} node_count={copiedNodeIds.Count} edge_count={allEdges.Count} " +
             $"canvas_pan=({editorState.Pan.X:F1},{editorState.Pan.Y:F1}) canvas_zoom={editorState.Zoom:F3}");
@@ -726,12 +724,12 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
             case Enum e:
                 return e.ToString();
             case IDictionary<string, object?> d:
-                Dictionary<string, object?> m      = new(d.Count);
-                foreach ((var k, var v) in d) m[k] = ClipboardJsonable(v);
+                Dictionary<string, object?> m             = new(d.Count);
+                foreach ((string k, object? v) in d) m[k] = ClipboardJsonable(v);
                 return m;
             case System.Collections.IEnumerable seq:
-                List<object?> list = new();
-                foreach (var item in seq) list.Add(ClipboardJsonable(item));
+                List<object?> list = [];
+                foreach (object? item in seq) list.Add(ClipboardJsonable(item));
                 return list;
             default:
                 return value.ToString();
@@ -777,7 +775,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
         }
         catch (Exception ex)
         {
-            _trace.TraceEvent("app.screenshot.error", ex.Message);
+            _log.TraceEvent("app.screenshot.error", ex.Message);
             return [];
         }
     }
@@ -788,7 +786,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
     /// </summary>
     public bool ApplyGuiHotreload()
     {
-        IReadOnlyList<ReloadResult> results = Dev?.ApplyReload() ?? [];
+        IReadOnlyList<ReloadResult> results = dev?.ApplyReload() ?? [];
         return results.Count > 0;
     }
 
@@ -801,14 +799,14 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
     public void Quit()
     {
         TraceMenuAction("file.quit");
-        _trace.TraceEvent("app.quit", "requested");
+        _log.TraceEvent("app.quit", "requested");
         RequestQuit();
     }
 
     private void RequestQuit()
     {
         FieldInfo? field  = typeof(AppKit).GetField("_window", BindingFlags.Instance | BindingFlags.NonPublic);
-        var        window = field?.GetValue(this);
+        object?    window = field?.GetValue(this);
         window?.GetType().GetMethod("Close", Type.EmptyTypes)?.Invoke(window, []);
     }
 
@@ -824,14 +822,14 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
             _presets     = prefs.Get<LayoutPresetsPrefs>();
             _active      = prefs.Get<ActiveLayoutPrefs>();
             ActivePreset = _active.Value;
-            Presets      = new List<Vibekit.Platform.Layout.LayoutPreset>();
+            Presets      = [];
             foreach (LayoutPreset p in _presets.Items)
             {
                 Presets.Add(new Vibekit.Platform.Layout.LayoutPreset
                 {
                     Name        = p.Name,
                     IniData     = p.IniData,
-                    OpenWindows = new List<string>(p.OpenWindows),
+                    OpenWindows = [..p.OpenWindows],
                     WindowConfig = p.WindowConfig.ToDictionary(
                         kv => kv.Key,
                         kv => CloneJsonObject(kv.Value)),
@@ -851,7 +849,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
                 _presets.Items.Add(new LayoutPreset(
                     p.Name,
                     p.IniData,
-                    new List<string>(p.OpenWindows),
+                    [..p.OpenWindows],
                     p.WindowConfig.ToDictionary(
                         kv => kv.Key,
                         kv => CloneJsonObject(kv.Value)),

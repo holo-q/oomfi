@@ -7,7 +7,7 @@ public abstract record ComfyWsMessage(string Type)
 {
     public static ComfyWsMessage FromFrame(JsonObject frame)
     {
-        var        type = ComfyJson.String(frame, "type", "unknown");
+        string        type = ComfyJson.String(frame, "type", "unknown");
         JsonObject data = frame["data"] as JsonObject ?? new JsonObject();
         return FromData(type, data);
     }

@@ -15,7 +15,7 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.comfy.renderer");
+    private static readonly TraceLogger _log = TraceLogger.Get("oomfi.comfy.renderer");
 
     private const float MultilineH           = 80.0f;
     private const float NodeImagePreviewMaxW = 160.0f;
@@ -35,19 +35,19 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
     public void BindApp(IComfyRenderHost host)
     {
         _host = host;
-        _trace.TraceEvent("comfy.delegate.bound", $"host={host.GetType().Name}");
+        _log.TraceEvent("comfy.delegate.bound", $"host={host.GetType().Name}");
     }
 
     public void RefreshPromptShortcutCapture()
     {
         _host?.SyncPromptShortcutCapture();
-        _trace.TraceEvent("comfy.delegate.shortcut.refresh");
+        _log.TraceEvent("comfy.delegate.shortcut.refresh");
     }
 
     public void ReleasePromptShortcutCapture()
     {
         _host?.ReleasePromptShortcutCapture();
-        _trace.TraceEvent("comfy.delegate.shortcut.release");
+        _log.TraceEvent("comfy.delegate.shortcut.release");
     }
 
     private static string GetMultilineEditorKey(GraphNode node, PinDef pin) => $"{node.id}:{pin.Name}";
@@ -61,19 +61,19 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
     private bool IsMissing(NodeTypeDef? typeDef)
     {
         if (typeDef is null) return false;
-        var tid = typeDef.TypeId;
+        string tid = typeDef.TypeId;
         if (_missingTypeCache.TryGetValue(tid, out (NodeTypeDef TypeDef, bool IsMissing) cached) &&
             ReferenceEquals(cached.TypeDef, typeDef))
             return cached.IsMissing;
-        var result = (typeDef.Description ?? string.Empty).StartsWith("[missing-node]", StringComparison.Ordinal);
+        bool result = (typeDef.Description ?? string.Empty).StartsWith("[missing-node]", StringComparison.Ordinal);
         _missingTypeCache[tid] = (typeDef, result);
         return result;
     }
 
     private static string MissingNodeOverlayDetail(NodeTypeDef typeDef)
     {
-        var description = typeDef.Description ?? string.Empty;
-        var detail = description.StartsWith("[missing-node]", StringComparison.Ordinal)
+        string description = typeDef.Description ?? string.Empty;
+        string detail = description.StartsWith("[missing-node]", StringComparison.Ordinal)
             ? description["[missing-node]".Length..].Trim()
             : description.Trim();
         return detail.Length > 0
@@ -92,16 +92,16 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
     {
         if (width <= 0 || height <= 0)
             return new Vec2(NodeImagePreviewMaxW, NodeImagePreviewMaxH);
-        var scale = MathF.Min(NodeImagePreviewMaxW / width, NodeImagePreviewMaxH / height);
+        float scale = MathF.Min(NodeImagePreviewMaxW / width, NodeImagePreviewMaxH / height);
         return new Vec2(MathF.Max(1.0f, width * scale), MathF.Max(1.0f, height * scale));
     }
 
     private static PinDef? LoadImagePin(NodeTypeDef typeDef)
     {
-        for (var i = 0; i < typeDef.Inputs.Count; i++)
+        for (int i = 0; i < typeDef.Inputs.Count; i++)
             if (string.Equals(typeDef.Inputs[i].Name, "image", StringComparison.OrdinalIgnoreCase))
                 return typeDef.Inputs[i];
-        for (var i = 0; i < typeDef.Inputs.Count; i++)
+        for (int i = 0; i < typeDef.Inputs.Count; i++)
             if (typeDef.Inputs[i].TypeName == "STRING")
                 return typeDef.Inputs[i];
         return null;
@@ -112,10 +112,10 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         if (!ImGui.BeginDragDropTarget()) return false;
         try
         {
-            var dragId = AcceptIntPayload("GALLERY_PNG");
+            int? dragId = AcceptIntPayload("GALLERY_PNG");
             if (dragId is null || _host is null) return false;
             _host.AssignGalleryEntry(nid, pinName, dragId.Value);
-            _trace.TraceEvent("comfy.delegate.gallery_drop", $"node={nid} pin={pinName} drag_id={dragId.Value}");
+            _log.TraceEvent("comfy.delegate.gallery_drop", $"node={nid} pin={pinName} drag_id={dragId.Value}");
             return true;
         }
         finally
@@ -145,7 +145,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
 
         node.@params.TryGetValue(pin.Name, out NodeValue? rawPath);
         rawPath ??= NodeValue.FromLegacyObject(pin.Default);
-        var imagePath = (NodeValue.ToLegacyObject(rawPath)?.ToString() ?? string.Empty).Trim();
+        string imagePath = (NodeValue.ToLegacyObject(rawPath)?.ToString() ?? string.Empty).Trim();
 
         ImGui.Spacing();
         ImGui.Separator();
@@ -231,7 +231,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
 
     public Color4 GetPinColor(string typeName)
     {
-        var key = typeName.ToUpperInvariant();
+        string key = typeName.ToUpperInvariant();
         return NodeLayoutBuilder.DefaultTypeColors.TryGetValue(key, out Color4 color)
             ? color
             : new Color4(0.7f, 0.7f, 0.7f, 1.0f);
@@ -260,13 +260,13 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
     {
         _ = node;
         if (typeDef is null) return null;
-        var tid = typeDef.TypeId;
+        string tid = typeDef.TypeId;
         if (_dragPolicyCache.TryGetValue(tid, out (NodeTypeDef TypeDef, NodeDragPolicy? Policy) cached) &&
             ReferenceEquals(cached.TypeDef, typeDef))
             return cached.Policy;
 
         NodeDragPolicy? policy = null;
-        for (var i = 0; i < typeDef.Inputs.Count; i++)
+        for (int i = 0; i < typeDef.Inputs.Count; i++)
         {
             if (!PinClaimsTextLane(typeDef.Inputs[i])) continue;
             policy = NodeDragPolicy.BodyExceptInteractive;
@@ -280,23 +280,23 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
     {
         node.@params.TryGetValue(pin.Name, out NodeValue? val);
         ComfyValue comfyVal = WorkflowGraph.ToComfyValue(val ?? NodeValue.FromLegacyObject(pin.Default));
-        var mode = pin.TypeName == "STRING" && pin.Multiline
+        string mode = pin.TypeName == "STRING" && pin.Multiline
             ? "multiline"
             : pin.Options is not null
                 ? "options"
                 : pin.VirtualWidget
                     ? "virtual"
                     : pin.TypeName.ToLowerInvariant();
-        var wid = $"##{node.id}_{pin.Name}";
+        string wid = $"##{node.id}_{pin.Name}";
 
-        _trace.TraceEvent(
+        _log.TraceEvent(
             "nodes.editor.widget.control",
             $"type_id={node.typeId} pin={pin.Name} widget={mode}");
 
         if (pin.VirtualWidget)
         {
             ImGui.PushTextWrapPos(0.0f);
-            var text = ComfyParamSurfaceHelpers.DisplayString(comfyVal);
+            string text = ComfyParamSurfaceHelpers.DisplayString(comfyVal);
             if (text.Length > 0)
                 ImGui.TextWrapped(text);
             else
@@ -327,7 +327,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
                 return ReserveWidgetOverlay(node, pin, comfyVal, setParam, ImGuiMouseCursor.TextInput);
             case "STRING":
             {
-                var text = ComfyParamSurfaceHelpers.DisplayString(comfyVal);
+                string text = ComfyParamSurfaceHelpers.DisplayString(comfyVal);
                 if (pin.Multiline)
                 {
                     NodeEditorWidget? widget = GetActiveEditorWidget();
@@ -360,7 +360,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         ComfyValue comfyValue = WorkflowGraph.ToComfyValue(value ?? NodeValue.FromLegacyObject(pin.Default));
         if (pin.VirtualWidget)
         {
-            var text = ComfyParamSurfaceHelpers.DisplayString(comfyValue);
+            string text = ComfyParamSurfaceHelpers.DisplayString(comfyValue);
             return text.Length > 0 ? text : "(empty)";
         }
         if (HasDynamicComboOptions(pin))
@@ -370,12 +370,12 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         }
         if (pin.Options is not null)
         {
-            var isEmpty = value is null
-                          || value is NodeValue.Null
-                          || (value is NodeValue.Text t && t.Value.Length == 0);
+            bool isEmpty = value is null
+                           || value is NodeValue.Null
+                           || (value is NodeValue.Text t && t.Value.Length == 0);
             if (isEmpty && pin.Options.Count > 0)
                 value = new NodeValue.Text(pin.Options[0]);
-            var s = ComfyParamSurfaceHelpers.DisplayString(comfyValue);
+            string s = ComfyParamSurfaceHelpers.DisplayString(comfyValue);
             return s.Length == 0 ? null : s;
         }
         if (pin.TypeName == "BOOLEAN") return comfyValue is ComfyValue.Bool { Value: true } ? "true" : "false";
@@ -391,7 +391,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         }
         if (pin.TypeName == "STRING")
         {
-            var text = ComfyParamSurfaceHelpers.DisplayString(comfyValue);
+            string text = ComfyParamSurfaceHelpers.DisplayString(comfyValue);
             return text.Length == 0 ? null : text;
         }
         return null;
@@ -399,7 +399,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
 
     public int CountNodeOverlays(GraphNode node)
     {
-        var count = _missingNodeIds.Contains(node.id) ? 1 : 0;
+        int count = _missingNodeIds.Contains(node.id) ? 1 : 0;
         if (_hoveredBodyBalloons.ContainsKey(node.id)) count++;
         return count;
     }
@@ -413,9 +413,9 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
             return;
         }
 
-        var nid            = overlayHost.NodeId;
-        var hasMissing     = _missingNodeIds.Contains(nid);
-        var hasBodyBalloon = _hoveredBodyBalloons.ContainsKey(nid);
+        string? nid            = overlayHost.NodeId;
+        bool hasMissing     = _missingNodeIds.Contains(nid);
+        bool hasBodyBalloon = _hoveredBodyBalloons.ContainsKey(nid);
         if (!hasMissing && !hasBodyBalloon) return;
 
         NodeState? state = overlayHost.Scene.Node(nid);
@@ -449,7 +449,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
     private static bool HasDynamicComboOptions(PinDef pin)
     {
         return pin.Metadata is not null &&
-               pin.Metadata.TryGetValue("dynamic_combo_options", out var raw) &&
+               pin.Metadata.TryGetValue("dynamic_combo_options", out object? raw) &&
                raw is not null;
     }
 
@@ -483,8 +483,8 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
     {
         NodeEditorWidget? widget = GetActiveEditorWidget();
         if (widget is null) return false;
-        var zoom = GetActiveCanvasZoom();
-        (var pinColW, var labelW, var inlineGap, var rowGap) = ComfyDynamicComboRender.GetDynamicComboLaneMetrics(node.id, widget);
+        float zoom = GetActiveCanvasZoom();
+        (float pinColW, float labelW, float inlineGap, float rowGap) = ComfyDynamicComboRender.GetDynamicComboLaneMetrics(node.id, widget);
         ComfyDynamicComboRender.DynamicComboBranchLayout layout = ComfyDynamicComboRender.CalcDynamicComboBranchLayout(pin, value, rowGap, zoom);
         widget.Overlays.ReserveControl(
             GetWidgetOverlayKey(node, pin),
@@ -511,7 +511,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
     {
         PinDef? pin = ResolvePinFromOverlayKey(state.Key);
         if (pin is null) return;
-        var wid = $"##widget_overlay_{state.Key}";
+        string wid = $"##widget_overlay_{state.Key}";
         ImGui.PushItemWidth(-1.0f);
         try
         {
@@ -548,28 +548,28 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         {
             case "FLOAT":
             {
-                var f = ComfyWidgets.CoerceFloat(value);
+                float f = ComfyWidgets.CoerceFloat(value);
                 if (ImGui.DragFloat(wid, ref f, 0.05f, pin.MinValue ?? 0.0f, pin.MaxValue ?? 0.0f))
                     setParam?.Invoke(pin.Name, new NodeValue.Number(f, false));
                 return ImGui.IsItemActive();
             }
             case "INT":
             {
-                var f = (float)ComfyWidgets.CoerceInt(value);
+                float f = (float)ComfyWidgets.CoerceInt(value);
                 if (ImGui.DragFloat(wid, ref f, 1.0f, pin.MinValue ?? 0.0f, pin.MaxValue ?? 0.0f, "%.0f"))
                     setParam?.Invoke(pin.Name, new NodeValue.Number((int)MathF.Round(f), true));
                 return ImGui.IsItemActive();
             }
             case "STRING":
             {
-                var text = ComfyParamSurfaceHelpers.DisplayString(value);
+                string? text = ComfyParamSurfaceHelpers.DisplayString(value);
                 if (ImGui.InputText(wid, ref text, 4096))
                     setParam?.Invoke(pin.Name, new NodeValue.Text(text));
                 return ImGui.IsItemActive();
             }
             case "BOOLEAN":
             {
-                var b = value is ComfyValue.Bool { Value: true };
+                bool b = value is ComfyValue.Bool { Value: true };
                 if (ImGui.Checkbox(wid, ref b))
                     setParam?.Invoke(pin.Name, new NodeValue.Bool(b));
                 return ImGui.IsItemActive();
@@ -577,18 +577,18 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
             default:
             {
                 if (pin.Options is not { Count: > 0 }) return false;
-                var preview                      = ComfyParamSurfaceHelpers.DisplayString(value);
+                string preview                      = ComfyParamSurfaceHelpers.DisplayString(value);
                 if (preview.Length == 0) preview = pin.Options[0];
-                var capture                      = false;
+                bool capture                      = false;
                 if (ImGui.BeginCombo(wid, preview))
                 {
                     capture = true;
                     try
                     {
-                        for (var i = 0; i < pin.Options.Count; i++)
+                        for (int i = 0; i < pin.Options.Count; i++)
                         {
-                            var item     = pin.Options[i];
-                            var selected = item == preview;
+                            string item     = pin.Options[i];
+                            bool selected = item == preview;
                             if (ImGui.Selectable(item, selected))
                                 setParam?.Invoke(pin.Name, new NodeValue.Text(item));
                             if (selected) ImGui.SetItemDefaultFocus();
@@ -606,16 +606,16 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
 
     private PinDef? ResolvePinFromOverlayKey(string key)
     {
-        var parts = key.Split(':');
+        string[] parts = key.Split(':');
         if (parts.Length < 3) return null;
-        var               nodeId  = parts[0];
-        var               pinName = parts[1];
+        string               nodeId  = parts[0];
+        string               pinName = parts[1];
         NodeEditorWidget? widget  = GetActiveEditorWidget();
         GraphNode?        node    = widget?.Model.GetNode(nodeId);
         if (node is null || widget is null) return null;
         NodeTypeDef? tdef = widget.Model.GetNodeType(node.typeId);
         if (tdef is null) return null;
-        for (var i = 0; i < tdef.Inputs.Count; i++)
+        for (int i = 0; i < tdef.Inputs.Count; i++)
             if (tdef.Inputs[i].Name == pinName)
                 return tdef.Inputs[i];
         return null;
@@ -646,7 +646,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
     {
         ImGuiPayloadPtr payload = ImGui.AcceptDragDropPayload(type, ImGuiDragDropFlags.None);
         if (payload.DataSize < sizeof(int) || payload.Data == IntPtr.Zero) return null;
-        var buffer = new byte[Math.Min(payload.DataSize, sizeof(int))];
+        byte[] buffer = new byte[Math.Min(payload.DataSize, sizeof(int))];
         Marshal.Copy(payload.Data, buffer, 0, buffer.Length);
         return BitConverter.ToInt32(buffer, 0);
     }

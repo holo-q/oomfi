@@ -17,7 +17,7 @@ namespace Oomfi;
 /// </summary>
 public sealed class AppearanceTab : IPrefTab
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.prefs.appearance");
+    private static readonly TraceLogger _log = TraceLogger.Get("oomfi.prefs.appearance");
 
     private const int DarkMode  = 0;
     private const int LightMode = 1;
@@ -62,8 +62,8 @@ public sealed class AppearanceTab : IPrefTab
     private string ThemeState()
     {
         OmfiThemePrefs t        = _theme;
-        var            accent   = string.Join(",", t.Accent.Select(v => v.ToString("F3")));
-        var            accentBg = string.Join(",", t.AccentBg.Select(v => v.ToString("F3")));
+        string            accent   = string.Join(",", t.Accent.Select(v => v.ToString("F3")));
+        string            accentBg = string.Join(",", t.AccentBg.Select(v => v.ToString("F3")));
         return $"mode={t.Mode} follow={(t.FollowSystemTheme ? 1 : 0)} " +
                $"brightness={t.Brightness:F2} accent=({accent}) accent_bg=({accentBg}) " +
                $"selection={t.NodeSelectionHighlightMode} context={t.NodeContextHighlightMode}";
@@ -71,9 +71,9 @@ public sealed class AppearanceTab : IPrefTab
 
     private void TraceThemeChange()
     {
-        var state = ThemeState();
+        string state = ThemeState();
         if (state == _lastThemeState) return;
-        _trace.TraceTransition("prefs.theme.edit", _lastThemeState, state);
+        _log.TraceTransition("prefs.theme.edit", _lastThemeState, state);
         _lastThemeState = state;
     }
 
@@ -100,7 +100,7 @@ public sealed class AppearanceTab : IPrefTab
             "Dark/light base palette preview using the current accent and brightness");
 
         ImGui.TableNextColumn();
-        var modified = prefs.Mode != defaults.Mode;
+        bool modified = prefs.Mode != defaults.Mode;
         if (ModeSwatchButton("Dark", DarkMode, "theme_mode_dark"))
         {
             prefs.Mode = DarkMode;
@@ -127,7 +127,7 @@ public sealed class AppearanceTab : IPrefTab
     /// </summary>
     private bool ModeSwatchButton(string label, int mode, string uid)
     {
-        var selected = _theme.Mode == mode && !_theme.FollowSystemTheme;
+        bool selected = _theme.Mode == mode && !_theme.FollowSystemTheme;
         ThemePalette palette = HoloqTheme.ResolveThemePalette(new ThemePrefsAdapter(
             _theme,
             mode,
@@ -135,15 +135,15 @@ public sealed class AppearanceTab : IPrefTab
         ImDrawListPtr draw    = ImGui.GetWindowDrawList();
         Vector2       pos     = ImGui.GetCursorScreenPos();
         Vector2       size    = new(84, 34);
-        var           clicked = ImGui.InvisibleButton($"##{uid}", size);
+        bool           clicked = ImGui.InvisibleButton($"##{uid}", size);
 
-        var xmin    = pos.X;
-        var ymin    = pos.Y;
-        var xmax    = pos.X + size.X;
-        var ymax    = pos.Y + size.Y;
-        var mid     = xmin + size.X * 0.62f;
-        var headerY = ymin + 8f;
-        var accentY = ymin + size.Y * 0.52f;
+        float xmin    = pos.X;
+        float ymin    = pos.Y;
+        float xmax    = pos.X + size.X;
+        float ymax    = pos.Y + size.Y;
+        float mid     = xmin + size.X * 0.62f;
+        float headerY = ymin + 8f;
+        float accentY = ymin + size.Y * 0.52f;
 
         draw.AddRectFilled(pos, new Vector2(xmax, ymax), Color(palette[PaletteSlot.BgChild]), 8f);
         draw.AddRectFilled(new Vector2(xmin + 4f, ymin + 4f), new Vector2(mid - 2f, ymax - 4f), Color(palette[PaletteSlot.BgFrame]), 5f);
@@ -258,9 +258,9 @@ public sealed class AppearanceTab : IPrefTab
             : (Vec4)style["node_border_context"];
         Vec4 accentLane = palette[PaletteSlot.AccentActive];
 
-        var                                  currentMode  = (int)PrefEditor.GetAttr(prefs, modeAttr)!;
+        int                                  currentMode  = (int)PrefEditor.GetAttr(prefs, modeAttr)!;
         (float R, float G, float B, float A) currentColor = ToTuple((float[])PrefEditor.GetAttr(prefs, colorAttr)!);
-        var                                  defaultMode  = (int)PrefEditor.GetAttr(defaults, modeAttr)!;
+        int                                  defaultMode  = (int)PrefEditor.GetAttr(defaults, modeAttr)!;
         (float R, float G, float B, float A) defaultColor = ToTuple((float[])PrefEditor.GetAttr(defaults, colorAttr)!);
 
         RoutedColorEditResult result = PrefEditor.RowRoutedColor(

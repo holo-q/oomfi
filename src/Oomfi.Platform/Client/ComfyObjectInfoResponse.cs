@@ -15,7 +15,7 @@ public sealed record ComfyObjectInfoResponse(
         JsonObject                     obj   = ComfyJson.AsObject(node);
         Dictionary<string, JsonObject> nodes = new(StringComparer.Ordinal);
         JsonObject                     extra = new();
-        foreach ((var key, JsonNode? value) in obj)
+        foreach ((string key, JsonNode? value) in obj)
         {
             if (value is JsonObject nodeObj &&
                 (nodeObj.ContainsKey("input") || nodeObj.ContainsKey("output") || nodeObj.ContainsKey("category")))

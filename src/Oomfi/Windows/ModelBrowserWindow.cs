@@ -52,7 +52,7 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
         }
 
         Vector2 avail = ImGui.GetContentRegionAvail();
-        var     leftW = MathF.Min(180.0f, MathF.Max(140.0f, avail.X * 0.28f));
+        float     leftW = MathF.Min(180.0f, MathF.Max(140.0f, avail.X * 0.28f));
 
         ImGui.BeginChild("##model_folders", new Vec2(leftW, 0), ImGuiChildFlags.Borders);
         GuiFolders();
@@ -70,7 +70,7 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
     {
         if (ImGui.Button("Refresh") && !_loading) RequestRefresh();
         ImGui.SameLine();
-        var filt = FilterText;
+        string? filt = FilterText;
         if (ImGui.InputTextWithHint("##model_filter", "Filter models", ref filt, 256))
             FilterText = filt;
         if (_loading)
@@ -84,10 +84,10 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
     {
         foreach (ModelCatalogSection section in _catalog.GetSections())
         {
-            var folderName = section.Name;
-            var label      = section.Label;
-            var count      = Models.TryGetValue(folderName, out List<string>? items) ? items.Count : 0;
-            var selected   = folderName == _selectedFolder;
+            string folderName = section.Name;
+            string label      = section.Label;
+            int count      = Models.TryGetValue(folderName, out List<string>? items) ? items.Count : 0;
+            bool selected   = folderName == _selectedFolder;
             if (ImGui.Selectable($"{label} ({count})", selected))
                 _selectedFolder = folderName;
         }
@@ -101,9 +101,9 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
             ImGui.TextDisabled("No models in this category");
             return;
         }
-        foreach (var name in models)
+        foreach (string name in models)
         {
-            var selected                                         = name == _selectedModel;
+            bool selected                                         = name == _selectedModel;
             if (ImGui.Selectable(name, selected)) _selectedModel = name;
         }
     }
@@ -118,7 +118,7 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
         }
 
         ImGui.TextDisabled("Assign to selected node");
-        var model = _selectedModel;
+        string? model = _selectedModel;
         if (string.IsNullOrEmpty(model))
             ImGui.TextDisabled("Pick a model above");
 
@@ -133,7 +133,7 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
                 ImGui.TextDisabled($"[{target.FolderHint}]");
             }
 
-            var canAssign = !string.IsNullOrEmpty(model);
+            bool canAssign = !string.IsNullOrEmpty(model);
             if (!canAssign) ImGui.BeginDisabled();
             if (ImGui.Button($"Assign##{target.NodeId}:{target.PinName}") && model is not null)
                 AssignModel(target, model);
@@ -144,10 +144,10 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
     private List<string> MatchingModels(string folderName)
     {
         if (!Models.TryGetValue(folderName, out List<string>? items)) return new List<string>();
-        var needle = FilterText.Trim().ToLowerInvariant();
+        string needle = FilterText.Trim().ToLowerInvariant();
         if (needle.Length == 0) return items;
         List<string> filtered = new();
-        foreach (var item in items)
+        foreach (string item in items)
         {
             if (item.ToLowerInvariant().Contains(needle))
                 filtered.Add(item);
@@ -158,7 +158,7 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
     private List<ModelAssignmentTarget> AssignableTargets()
     {
         WorkflowGraph? workflow = _activeWorkflow();
-        var            nodeId   = _selectedNodeId();
+        string?        nodeId   = _selectedNodeId();
         if (workflow is null || nodeId is null) return new List<ModelAssignmentTarget>();
         return _catalog.QueryTargets(
             workflow,
@@ -214,7 +214,7 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
 
     private string? FirstModelKey()
     {
-        foreach (var key in Models.Keys)
+        foreach (string key in Models.Keys)
             return key;
         return null;
     }

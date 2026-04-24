@@ -65,8 +65,8 @@ public abstract record ComfyValue
 
     private static Number ReadNumber(JsonElement el)
     {
-        var raw      = el.GetRawText();
-        var integral = raw.IndexOfAny(['.', 'e', 'E']) < 0;
+        string raw      = el.GetRawText();
+        bool integral = raw.IndexOfAny(['.', 'e', 'E']) < 0;
         return new Number(el.GetDouble(), integral);
     }
 
@@ -75,7 +75,7 @@ public abstract record ComfyValue
         List<JsonElement> items = el.EnumerateArray().ToList();
         if (items.Count == 2 &&
             items[0].ValueKind == JsonValueKind.String &&
-            IsJsonInt32(items[1], out var outputIndex))
+            IsJsonInt32(items[1], out int outputIndex))
         {
             return new Link(items[0].GetString() ?? string.Empty, outputIndex);
         }
@@ -124,7 +124,7 @@ public abstract record ComfyValue
     private static JsonObject ToJsonObject(IReadOnlyDictionary<string, ComfyValue> props)
     {
         JsonObject obj = new();
-        foreach ((var key, ComfyValue value) in props)
+        foreach ((string key, ComfyValue value) in props)
             obj[key] = value.ToJsonNode();
         return obj;
     }

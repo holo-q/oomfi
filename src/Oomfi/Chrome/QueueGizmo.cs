@@ -83,7 +83,7 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
     private float MeasureHeightPx(QueuePeekState? state)
     {
         if (state is null) return CARD_HEIGHT_PX;
-        var rows = QueuePeek.CalcRowCount(state, _maxPending);
+        int rows = QueuePeek.CalcRowCount(state, _maxPending);
         return Math.Max(CARD_HEIGHT_PX, PADDING_PX + rows * ROW_PX + SECTION_GAP_PX);
     }
 
@@ -92,18 +92,18 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
         QueuePeekState? state = PeekState();
         if (state is null || !state.Visible) return null;
 
-        var width = CARD_WIDTH_PX / Math.Max(ctx.ScaleX, 1e-6f);
-        var height = (FloatingGizmoWindow.GetFloatingPanelWindowChromeHeight() + MeasureHeightPx(state))
-                     / Math.Max(ctx.ScaleY, 1e-6f);
+        float width = CARD_WIDTH_PX / Math.Max(ctx.ScaleX, 1e-6f);
+        float height = (FloatingGizmoWindow.GetFloatingPanelWindowChromeHeight() + MeasureHeightPx(state))
+                       / Math.Max(ctx.ScaleY, 1e-6f);
         return new GizmoSize(width, height);
     }
 
     public override bool GuiConfig()
     {
-        var changed = false;
+        bool changed = false;
         ImGui.TextDisabled("Peek density");
         ImGui.SetNextItemWidth(120);
-        var v = _maxPending;
+        int v = _maxPending;
         if (ImGui.DragInt("Max pending", ref v, 0.2f, PENDING_MIN, PENDING_MAX, "%d"))
         {
             _maxPending = Math.Clamp(v, PENDING_MIN, PENDING_MAX);
@@ -116,7 +116,7 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
 
     public override void SetConfig(IReadOnlyDictionary<string, object> data)
     {
-        if (data.TryGetValue("max_pending", out var v) && v is int i)
+        if (data.TryGetValue("max_pending", out object? v) && v is int i)
         {
             _maxPending = Math.Clamp(i, PENDING_MIN, PENDING_MAX);
         }
@@ -129,7 +129,7 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
         QueuePeekState?        state      = PeekState();
         if (liveServer is null || history is null || state is null || !state.Visible) return;
 
-        var widthPx = Math.Max(120.0f, (ctx.Right - ctx.Left) * ctx.ScaleX);
+        float widthPx = Math.Max(120.0f, (ctx.Right - ctx.Left) * ctx.ScaleX);
 
         // Interactive gizmo surfaces need a real ImGui window so widgets
         // participate in hover/click routing while the queue body remains

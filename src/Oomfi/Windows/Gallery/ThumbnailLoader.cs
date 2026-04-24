@@ -43,7 +43,7 @@ public sealed class ThumbnailLoader
     public List<ThumbnailResult> Drain(int maxItems = 8)
     {
         List<ThumbnailResult> results = new();
-        for (var i = 0; i < maxItems; i++)
+        for (int i = 0; i < maxItems; i++)
         {
             if (!_results.TryDequeue(out ThumbnailResult? r)) break;
             results.Add(r);
@@ -64,7 +64,7 @@ public sealed class ThumbnailLoader
         foreach ((int Index, string Path, int MaxSize)? req in _work.GetConsumingEnumerable())
         {
             if (req is null) break;
-            (var idx, var path, var maxSize) = req.Value;
+            (int idx, string path, int maxSize) = req.Value;
             _                                = maxSize;
             try
             {

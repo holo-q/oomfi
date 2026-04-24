@@ -12,7 +12,7 @@ namespace Oomfi;
 /// </summary>
 public sealed class EditorTab : IPrefTab
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.prefs.editor");
+    private static readonly TraceLogger _log = TraceLogger.Get("oomfi.prefs.editor");
 
     public string TabId    => "editor";
     public string TabIcon  => "diagram-project";
@@ -50,13 +50,13 @@ public sealed class EditorTab : IPrefTab
     {
         // TODO[integration]: reflection-free getter/setter is pending —
         // uses commit_pref_edit semantics via PrefEditor.
-        var prev = PrefEditor.GetAttr(target, attr);
+        object? prev = PrefEditor.GetAttr(target, attr);
         if (!PrefEditor.CommitPrefEdit(result, target, attr, transform, persist))
             return false;
-        var curr = PrefEditor.GetAttr(target, attr);
+        object? curr = PrefEditor.GetAttr(target, attr);
         if (!Equals(curr, prev))
         {
-            _trace.TraceTransition("prefs.editor.edit",
+            _log.TraceTransition("prefs.editor.edit",
                 prev?.ToString() ?? "null", curr?.ToString() ?? "null");
         }
         return true;

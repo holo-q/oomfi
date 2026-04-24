@@ -38,7 +38,7 @@ public sealed class HistoryEntry
         Dictionary<string, JsonObject> outputs = new(StringComparer.Ordinal);
         if (data["outputs"] is JsonObject rawOutputs)
         {
-            foreach ((var nodeId, JsonNode? nodeOut) in rawOutputs)
+            foreach ((string nodeId, JsonNode? nodeOut) in rawOutputs)
             {
                 if (nodeOut is JsonObject nodeObj)
                     outputs[nodeId] = (JsonObject)nodeObj.DeepClone();

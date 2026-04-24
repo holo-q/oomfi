@@ -24,7 +24,7 @@ public sealed record HistoryWindowConfig(
 /// <summary>Global-first output history with workflow drill-down.</summary>
 public sealed class HistoryWindow : BaseWindow<OomfiApp>
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.history");
+    private static readonly TraceLogger _log = TraceLogger.Get("oomfi.history");
 
     private readonly HistorySurfaceContext _ctx;
     private          HistoryWindowConfig   _layout = new();
@@ -45,7 +45,7 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
         GuiToolbar();
         ImGui.Separator();
 
-        var empty = Scope == "global"
+        string empty = Scope == "global"
             ? "Outputs from all workflows will appear here"
             : "Outputs from the active workflow will appear here";
 
@@ -70,7 +70,7 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
     public override void RestoreLayoutState(ILayoutState? state)
     {
         _layout = state as HistoryWindowConfig ?? new HistoryWindowConfig();
-        _trace.TraceEvent("history.window.layout.restored",
+        _log.TraceEvent("history.window.layout.restored",
             $"scope={Scope} presentation={Presentation} primary={PrimaryAction} shift={ShiftAction}");
     }
 
@@ -94,16 +94,16 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
 
     private static HistoryWindowConfig DecodeHistoryWindowConfig(JsonObject raw)
     {
-        var scope                                          = ReadString(raw, "scope", "global");
+        string scope                                       = ReadString(raw, "scope", "global");
         if (!Contains(HistorySurface.Scopes, scope)) scope = "global";
 
-        var presentation                                                        = ReadString(raw, "presentation", "table");
+        string presentation                                                     = ReadString(raw, "presentation", "table");
         if (!Contains(HistorySurface.Presentations, presentation)) presentation = "table";
 
-        var primaryAction                                 = ReadString(raw, "primary_action", "select_output");
+        string primaryAction                              = ReadString(raw, "primary_action", "select_output");
         if (!ContainsAction(primaryAction)) primaryAction = "select_output";
 
-        var shiftAction                               = ReadString(raw, "shift_action", "show_on_bench");
+        string shiftAction                            = ReadString(raw, "shift_action", "show_on_bench");
         if (!ContainsAction(shiftAction)) shiftAction = "show_on_bench";
 
         return new HistoryWindowConfig(
@@ -116,7 +116,7 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
     private static string ReadString(JsonObject raw, string key, string fallback)
     {
         if (!raw.TryGetPropertyValue(key, out JsonNode? value) || value is null) return fallback;
-        var converted = value.GetValueKind() == JsonValueKind.String
+        string converted = value.GetValueKind() == JsonValueKind.String
             ? value.GetValue<string>()
             : value.ToString();
         return string.IsNullOrEmpty(converted) ? fallback : converted;
@@ -124,7 +124,7 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
 
     private static bool Contains(IReadOnlyList<string> values, string candidate)
     {
-        for (var i = 0; i < values.Count; i++)
+        for (int i = 0; i < values.Count; i++)
             if (values[i] == candidate)
                 return true;
         return false;
@@ -132,7 +132,7 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
 
     private static bool ContainsAction(string candidate)
     {
-        for (var i = 0; i < HistorySurface.Actions.Count; i++)
+        for (int i = 0; i < HistorySurface.Actions.Count; i++)
             if (HistorySurface.Actions[i].Name == candidate)
                 return true;
         return false;
@@ -142,28 +142,28 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
     {
         if (Scope == value) return;
         _layout = _layout with { Scope = value };
-        _trace.TraceEvent("history.window.scope", value);
+        _log.TraceEvent("history.window.scope", value);
     }
 
     private void SetPresentation(string value)
     {
         if (Presentation == value) return;
         _layout = _layout with { Presentation = value };
-        _trace.TraceEvent("history.window.presentation", value);
+        _log.TraceEvent("history.window.presentation", value);
     }
 
     private void SetPrimaryAction(string value)
     {
         if (PrimaryAction == value) return;
         _layout = _layout with { PrimaryAction = value };
-        _trace.TraceEvent("history.window.primary_action", value);
+        _log.TraceEvent("history.window.primary_action", value);
     }
 
     private void SetShiftAction(string value)
     {
         if (ShiftAction == value) return;
         _layout = _layout with { ShiftAction = value };
-        _trace.TraceEvent("history.window.shift_action", value);
+        _log.TraceEvent("history.window.shift_action", value);
     }
 
     private void GuiToolbar()
@@ -183,8 +183,8 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
         IReadOnlyList<string> values,
         Action<string> onChanged)
     {
-        var index = 0;
-        for (var i = 0; i < values.Count; i++)
+        int index = 0;
+        for (int i = 0; i < values.Count; i++)
         {
             if (values[i] == current)
             {
@@ -193,17 +193,17 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
             }
         }
 
-        var items                                       = new string[values.Count];
-        for (var i = 0; i < values.Count; i++) items[i] = values[i];
+        string[] items                                  = new string[values.Count];
+        for (int i = 0; i < values.Count; i++) items[i] = values[i];
         if (ImGui.Combo(label, ref index, items, items.Length))
             onChanged(values[index]);
     }
 
     private static void GuiActionChoice(string label, string current, Action<string> onChanged)
     {
-        var index  = 0;
-        var labels = new string[HistorySurface.Actions.Count];
-        for (var i = 0; i < HistorySurface.Actions.Count; i++)
+        int      index  = 0;
+        string[] labels = new string[HistorySurface.Actions.Count];
+        for (int i = 0; i < HistorySurface.Actions.Count; i++)
         {
             (string Name, string Label) action = HistorySurface.Actions[i];
             labels[i] = action.Label;

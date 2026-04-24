@@ -14,7 +14,7 @@ namespace Oomfi.Platform;
 /// </summary>
 public static class ComfyDelegateTracing
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.comfy.delegate");
+    private static readonly TraceLogger _log = TraceLogger.Get("oomfi.comfy.delegate");
 
     // TODO[integration]: TraceNodeRender, TracePinState, TraceComboState etc.
 }

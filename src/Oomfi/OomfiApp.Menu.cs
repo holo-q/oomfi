@@ -43,7 +43,7 @@ public partial class OomfiApp
     /// </summary>
     private void TraceMenuAction(string action, string extra = "")
     {
-        _trace.TraceEvent(
+        _log.TraceEvent(
             "app.menu.action",
             $"action={action} workflow={_workspace?.ActiveId ?? ""} " +
             $"connected={_net?.IsConnected ?? false}{(extra.Length == 0 ? "" : " " + extra)}");
@@ -159,7 +159,7 @@ public partial class OomfiApp
         // (static). Was Oomfi.Prefs.ThemePrefs.FormatAsCSharp in the Python
         // layout — the Oomfi.Prefs namespace disappeared with the Gui+Prefs
         // merge, but the static call target is the same type.
-        var text = OmfiThemePrefs.FormatAsCSharp(Prefs.Get<OmfiThemePrefs>());
+        string text = OmfiThemePrefs.FormatAsCSharp(Prefs.Get<OmfiThemePrefs>());
         ImGui.SetClipboardText(text);
         _notifier?.Push("Copied appearance preset literal to clipboard", 2.0);
     }

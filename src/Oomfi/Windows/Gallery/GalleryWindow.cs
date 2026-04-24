@@ -15,7 +15,7 @@ namespace Oomfi;
 /// </summary>
 public sealed class GalleryWindow : BaseWindow<OomfiApp>
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.gallery");
+    private static readonly TraceLogger _log = TraceLogger.Get("oomfi.gallery");
 
     private readonly GalleryScanner     _scanner          = new();
     private readonly ThumbnailLoader    _loader           = new();

@@ -16,7 +16,7 @@ public sealed record CanvasChromeRouting(TopToolbarMode TopToolbarMode, QueuePla
 {
     public static CanvasChromeRouting FromLayoutConfig(JsonObject raw)
     {
-        var rawTopToolbarMode = ReadString(raw, "top_toolbar_mode");
+        string? rawTopToolbarMode = ReadString(raw, "top_toolbar_mode");
         if (rawTopToolbarMode is null)
             rawTopToolbarMode = ReadString(raw, "tools_layout") ?? "floating";
         TopToolbarMode top   = CoerceTopToolbarMode(rawTopToolbarMode);

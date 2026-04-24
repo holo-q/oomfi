@@ -16,7 +16,7 @@ namespace Oomfi;
 /// </summary>
 public sealed class RunnerWindow : BaseWindow<OomfiApp>
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.runner");
+    private static readonly TraceLogger _log = TraceLogger.Get("oomfi.runner");
 
     private AppNet? _server;
 
@@ -28,7 +28,7 @@ public sealed class RunnerWindow : BaseWindow<OomfiApp>
     public void BindServer(AppNet server)
     {
         _server = server;
-        _trace.TraceEvent("runner.window.bound", $"address={server.Address}");
+        _log.TraceEvent("runner.window.bound", $"address={server.Address}");
     }
 
     public override void GUI_Inside()

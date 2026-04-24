@@ -25,7 +25,7 @@ public sealed class NodeRegistry : INodeTypeProvider
     public void LoadFromObjectInfo(ComfyObjectInfoResponse data)
     {
         Defs.Clear();
-        foreach ((var name, JsonObject nodeDef) in data.Nodes)
+        foreach ((string name, JsonObject nodeDef) in data.Nodes)
         {
             using JsonDocument doc = JsonDocument.Parse(nodeDef.ToJsonString());
             Defs[name] = ComfyNodeDef.ParseNodeDef(name, doc.RootElement);

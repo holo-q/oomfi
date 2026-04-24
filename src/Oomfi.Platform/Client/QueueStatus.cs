@@ -40,9 +40,9 @@ public sealed class QueueStatus
     {
         static List<QueueItem> Parse(IReadOnlyDictionary<string, object?> d, string key)
         {
-            if (!d.TryGetValue(key, out var v) || v is not IEnumerable<object?> list) return new List<QueueItem>();
+            if (!d.TryGetValue(key, out object? v) || v is not IEnumerable<object?> list) return new List<QueueItem>();
             List<QueueItem> result = new();
-            foreach (var e in list)
+            foreach (object? e in list)
                 if (e is IReadOnlyList<object?> tup)
                     result.Add(QueueItem.FromRaw(tup));
             return result;

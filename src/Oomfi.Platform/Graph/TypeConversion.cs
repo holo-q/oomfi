@@ -75,13 +75,13 @@ public static class TypeConversion
     public static PinDef MakePinFromInputDef(NodeInputDef inp)
     {
         IReadOnlyDictionary<string, ComfyValue> c         = inp.Constraints ?? new Dictionary<string, ComfyValue>();
-        var                                     multiline = c.TryGetValue("multiline", out ComfyValue? ml) && ml is ComfyValue.Bool { Value: true };
+        bool                                     multiline = c.TryGetValue("multiline", out ComfyValue? ml) && ml is ComfyValue.Bool { Value: true };
 
         // Options: static combo list, or dynamic combo branch keys
         List<string>?                         options        = null;
         ImmutableArray<DynamicComboOptionDef> dynamicOptions = inp.DynamicComboOptions;
         if (inp.Combo is not null)
-            options = new List<string>(inp.Combo);
+            options = [..inp.Combo];
         else if (!dynamicOptions.IsDefaultOrEmpty)
             options = dynamicOptions.Select(o => o.Key).ToList();
 
@@ -89,7 +89,7 @@ public static class TypeConversion
         Dictionary<string, object?> residual = new() { ["required"] = inp.Required };
         if (!dynamicOptions.IsDefaultOrEmpty)
             residual["dynamic_combo_options"] = DynamicComboMetadata(dynamicOptions);
-        foreach (var k in new[] { "step", "round" })
+        foreach (string k in new[] { "step", "round" })
             if (c.TryGetValue(k, out ComfyValue? kv))
                 residual[k] = kv;
 
@@ -117,7 +117,7 @@ public static class TypeConversion
     {
         ImmutableArray<DynamicComboOption>.Builder result = ImmutableArray.CreateBuilder<DynamicComboOption>(options.Count);
         foreach (DynamicComboOptionDef option in options)
-            result.Add(new DynamicComboOption(option.Key, option.Inputs.Select(MakePinFromInputDef).ToImmutableArray()));
+            result.Add(new DynamicComboOption(option.Key, [..option.Inputs.Select(MakePinFromInputDef)]));
         return result.ToImmutable();
     }
 
@@ -135,8 +135,8 @@ public static class TypeConversion
     /// </summary>
     public static NodeTypeDef ConvertComfyToTypeDef(ComfyNodeDef cdef)
     {
-        List<PinDef> connPins   = new();
-        List<PinDef> widgetPins = new();
+        List<PinDef> connPins   = [];
+        List<PinDef> widgetPins = [];
         foreach (NodeInputDef inp in cdef.Inputs)
         {
             PinDef pin = MakePinFromInputDef(inp);
@@ -150,12 +150,12 @@ public static class TypeConversion
         inputs.AddRange(connPins);
         inputs.AddRange(widgetPins);
 
-        List<PinDef> outputs = new();
-        for (var i = 0; i < cdef.Output.Count; i++)
+        List<PinDef> outputs = [];
+        for (int i = 0; i < cdef.Output.Count; i++)
         {
-            var outType = cdef.Output[i];
-            var oname   = i < cdef.OutputName.Count ? cdef.OutputName[i] : outType;
-            var isList  = i < cdef.OutputIsList.Count && cdef.OutputIsList[i];
+            string outType = cdef.Output[i];
+            string oname   = i < cdef.OutputName.Count ? cdef.OutputName[i] : outType;
+            bool isList  = i < cdef.OutputIsList.Count && cdef.OutputIsList[i];
             outputs.Add(new PinDef
             {
                 Name      = oname,

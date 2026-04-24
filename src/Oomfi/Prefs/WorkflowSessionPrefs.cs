@@ -26,7 +26,7 @@ public sealed class WorkflowSessionPrefs : Prefs, IEquatable<WorkflowSessionPref
         if (ActiveTabId != other.ActiveTabId) return false;
         if (NextTabCounter != other.NextTabCounter) return false;
         if (Tabs.Count != other.Tabs.Count) return false;
-        for (var i = 0; i < Tabs.Count; i++)
+        for (int i = 0; i < Tabs.Count; i++)
             if (!Tabs[i].Equals(other.Tabs[i]))
                 return false;
         return true;

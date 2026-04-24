@@ -93,7 +93,7 @@ public sealed class AppWindowSet
     public void SetExecutingNodes(HashSet<string> nodeIds)
     {
         NodeEditorWidget? widget                      = editor?.ActiveWidget;
-        if (widget is not null) widget.ExecutingNodes = new HashSet<string>(nodeIds);
+        if (widget is not null) widget.ExecutingNodes = [..nodeIds];
     }
 
     public void RefreshModelBrowser() => modelBrowser?.Refresh();

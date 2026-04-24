@@ -101,12 +101,12 @@ public sealed class WorkspaceSession
 
         _trace.TraceBoundary("workspace.session.restore.begin", $"tab_count={session.Tabs.Count}");
 
-        var             restored = 0;
+        int             restored = 0;
         HashSet<string> seenIds  = new();
         foreach (WorkflowTabSessionPrefs entry in session.Tabs)
         {
             WorkflowGraph? workflow     = null;
-            var            source       = "workflow_data";
+            string            source       = "workflow_data";
             JsonObject?    workflowData = entry.WorkflowData;
             if (workflowData is not null)
             {
@@ -121,7 +121,7 @@ public sealed class WorkspaceSession
             }
             if (workflow is null && !string.IsNullOrEmpty(entry.SavePath))
             {
-                var path = entry.SavePath;
+                string? path = entry.SavePath;
                 if (File.Exists(path))
                 {
                     try
@@ -145,17 +145,17 @@ public sealed class WorkspaceSession
                 continue;
             }
 
-            var tabId                             = string.IsNullOrEmpty(entry.TabId) ? WorkflowTab.ShortId() : entry.TabId;
+            string tabId                             = string.IsNullOrEmpty(entry.TabId) ? WorkflowTab.ShortId() : entry.TabId;
             while (seenIds.Contains(tabId)) tabId = WorkflowTab.ShortId();
             seenIds.Add(tabId);
 
-            var name = entry.Name;
+            string name = entry.Name;
             if (string.IsNullOrEmpty(name) && !string.IsNullOrEmpty(entry.SavePath))
                 name = Path.GetFileNameWithoutExtension(entry.SavePath);
             if (string.IsNullOrEmpty(name))
                 name = _workspace.GenerateNextName();
 
-            var birthName = WorkflowNaming.InferBirthName(entry.BirthName, name);
+            string birthName = WorkflowNaming.InferBirthName(entry.BirthName, name);
             WorkflowNameOrigin nameOrigin = WorkflowNaming.InferNameOrigin(
                 entry.NameOrigin.ToSerial(),
                 name,
@@ -182,7 +182,7 @@ public sealed class WorkspaceSession
 
         _workspace.RestoreCounter(session.NextTabCounter);
 
-        var activeId = session.ActiveTabId;
+        string activeId = session.ActiveTabId;
         if (!string.IsNullOrEmpty(activeId) && _workspace.GetTab(activeId) is not null)
             _workspace.Activate(activeId);
 

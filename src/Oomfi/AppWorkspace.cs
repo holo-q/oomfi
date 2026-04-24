@@ -15,7 +15,7 @@ namespace Oomfi;
 /// </summary>
 public sealed class AppWorkspace : IWorkflowWorkspace
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.app_workspace");
+    private static readonly TraceLogger _log = TraceLogger.Get("oomfi.app_workspace");
 
     private readonly NodeRegistry          _registry;
     private readonly WorkflowOutputHistory _outputHistory;
@@ -83,7 +83,7 @@ public sealed class AppWorkspace : IWorkflowWorkspace
     {
         WorkflowTab? tab = GetTab(workflowId);
         if (tab is not null) return tab;
-        var name = string.IsNullOrEmpty(label) ? workflowId : label;
+        string name = string.IsNullOrEmpty(label) ? workflowId : label;
         return Create(
             name,
             new WorkflowGraph(_registry),
@@ -192,7 +192,7 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         // TODO[integration]: WorkflowNameOrigin + infer_* helpers live in
         // oomfi.graph.workflow_naming; port pending.
         WorkflowNameOrigin origin            = nameOrigin ?? WorkflowNameOrigin.Default;
-        var                resolvedBirthName = string.IsNullOrEmpty(birthName) ? name : birthName;
+        string                resolvedBirthName = string.IsNullOrEmpty(birthName) ? name : birthName;
         UndoStack          undoable          = new();
         // WorkflowTab uses plain {get; set;} properties, not positional ctor.
         // Object-initializer form matches the C# idiom for this DTO shape.
@@ -211,7 +211,7 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         _outputHistory.EnsureWorkflow(tab.ID, tab.Name);
         if (tab.NameOrigin == WorkflowNameOrigin.Default)
             RefreshAutoName(tab.ID, "tab_created");
-        _trace.TraceEvent("workspace.tab.created",
+        _log.TraceEvent("workspace.tab.created",
             $"id={tab.ID} name={tab.Name} restored={editorSession is not null}");
         Activate(tab.ID);
         return tab;
@@ -228,10 +228,10 @@ public sealed class AppWorkspace : IWorkflowWorkspace
     {
         WorkflowTab? tab = GetTab(wid);
         if (tab is null) return false;
-        var nextName = (name ?? "").Trim();
+        string nextName = (name ?? "").Trim();
         if (nextName.Length == 0) return false;
         WorkflowNameOrigin nextOrigin = origin ?? tab.NameOrigin;
-        var                prevName   = tab.Name;
+        string                prevName   = tab.Name;
         WorkflowNameOrigin prevOrigin = tab.NameOrigin;
         if (prevName == nextName && prevOrigin == nextOrigin) return false;
         tab.Name       = nextName;
@@ -239,7 +239,7 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         _outputHistory.SetWorkflowLabel(tab.ID, tab.Name);
         if (prevName != nextName)
         {
-            _trace.TraceTransition("workspace.workflow_name",
+            _log.TraceTransition("workspace.workflow_name",
                 prevName.Length == 0 ? "none" : prevName, nextName);
         }
         return true;
@@ -252,8 +252,8 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         // Version-based polling: skip if workflow hasn't mutated since last check.
         // Replaces the old on_mutation callback approach — we can't distinguish
         // topology vs param changes, but refresh_auto_name is cheap enough.
-        var ver = tab.Workflow.Version;
-        if (_tabVersions.TryGetValue(wid, out var lastVer) && ver == lastVer)
+        int ver = tab.Workflow.Version;
+        if (_tabVersions.TryGetValue(wid, out int lastVer) && ver == lastVer)
             return false;
         _tabVersions[wid] = ver;
         // TODO[integration]: resolve_managed_workflow_name, infer_name_origin,
@@ -272,10 +272,10 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         if (string.IsNullOrEmpty(wid)) return false;
         WorkflowTab? tab = GetTab(wid);
         if (tab is null) return false;
-        var prevId = _activeId.Length == 0 ? null : _activeId;
+        string? prevId = _activeId.Length == 0 ? null : _activeId;
         _activeId = wid;
         _outputHistory.SetWorkflowLabel(tab.ID, tab.Name);
-        _trace.TraceTransition("workspace.tab",
+        _log.TraceTransition("workspace.tab",
             prevId ?? "none", wid);
         if (tab.Workflow is not null)
         {
@@ -295,16 +295,16 @@ public sealed class AppWorkspace : IWorkflowWorkspace
     {
         WorkflowTab? tab = GetTab(wid);
         if (tab is null) return;
-        var wasActive = _activeId == wid;
-        var prevCount = _tabs.Count;
+        bool wasActive = _activeId == wid;
+        int prevCount = _tabs.Count;
         _tabVersions.Remove(wid);
         _tabs.RemoveAll(t => t.ID == wid);
         _outputHistory.ClearWorkflow(wid);
         _windowset.CloseEditorTab(wid);
-        var bootstrapBlank = false;
+        bool bootstrapBlank = false;
         if (_tabs.Count == 0)
         {
-            var name = GenerateNextName();
+            string name = GenerateNextName();
             Create(name, new WorkflowGraph(_registry),
                 birthName: name, nameOrigin: WorkflowNameOrigin.Default);
             bootstrapBlank = true;
@@ -313,7 +313,7 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         {
             Activate(_tabs[^1].ID);
         }
-        _trace.TraceEvent("workspace.tab.closed",
+        _log.TraceEvent("workspace.tab.closed",
             $"id={wid} was_active={wasActive} before={prevCount} after={_tabs.Count} " +
             $"bootstrap_blank={bootstrapBlank}");
     }
@@ -321,8 +321,8 @@ public sealed class AppWorkspace : IWorkflowWorkspace
     /// <summary>Create a new untitled workflow tab immediately.</summary>
     public void New()
     {
-        var name = GenerateNextName();
-        _trace.TraceEvent("workspace.tab.new",
+        string name = GenerateNextName();
+        _log.TraceEvent("workspace.tab.new",
             $"name={name} before={_tabs.Count}");
         Create(name, new WorkflowGraph(_registry),
             birthName: name, nameOrigin: WorkflowNameOrigin.Default);
@@ -334,20 +334,20 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         OutputEntry? selected = _outputHistory.SelectHistoryEntry(entry.ID);
         if (selected is null)
         {
-            _trace.TraceEvent("workspace.output.select",
+            _log.TraceEvent("workspace.output.select",
                 $"entry={entry.ID} result=missing");
             return false;
         }
         if (focusWorkflow) Activate(selected.WorkflowId);
-        _trace.TraceEvent("workspace.output.select",
+        _log.TraceEvent("workspace.output.select",
             $"entry={selected.ID} workflow={selected.WorkflowId} result=selected");
         return true;
     }
 
     public bool RevealOutputEntry(OutputEntry entry, string target = "bench")
     {
-        var openWindow = target == "bench" ? "bench" : "preview";
-        _trace.TraceEvent("workspace.output.reveal",
+        string openWindow = target == "bench" ? "bench" : "preview";
+        _log.TraceEvent("workspace.output.reveal",
             $"entry={entry.ID} target={target} open={openWindow}");
         return RevealHistoryEntry(entry.ID, openWindow);
     }
@@ -357,13 +357,13 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         OutputEntry? entry = _outputHistory.SelectHistoryEntry(entryId);
         if (entry is null)
         {
-            _trace.TraceEvent("workspace.history.reveal",
+            _log.TraceEvent("workspace.history.reveal",
                 $"entry={entryId} open={openWindow} result=missing");
             return false;
         }
         Activate(entry.WorkflowId);
         if (openWindow is not null) _windowset.OpenNamed(openWindow);
-        _trace.TraceEvent("workspace.history.reveal",
+        _log.TraceEvent("workspace.history.reveal",
             $"entry={entry.ID} workflow={entry.WorkflowId} open={openWindow} result=revealed");
         return true;
     }
@@ -373,20 +373,20 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         PromptRun? run = _outputHistory.RunForPrompt(promptId);
         if (run is null)
         {
-            _trace.TraceEvent("workspace.prompt.reveal",
+            _log.TraceEvent("workspace.prompt.reveal",
                 $"prompt={promptId} open={openWindow} result=missing");
             return false;
         }
         Activate(run.WorkflowId);
         if (run.OutputIds.Count > 0)
         {
-            _trace.TraceEvent("workspace.prompt.reveal",
+            _log.TraceEvent("workspace.prompt.reveal",
                 $"prompt={promptId} workflow={run.WorkflowId} open={openWindow} " +
                 $"outputs={run.OutputIds.Count} result=history_entry");
             return RevealHistoryEntry(run.OutputIds[^1], openWindow);
         }
         if (openWindow is not null) _windowset.OpenNamed(openWindow);
-        _trace.TraceEvent("workspace.prompt.reveal",
+        _log.TraceEvent("workspace.prompt.reveal",
             $"prompt={promptId} workflow={run.WorkflowId} open={openWindow} " +
             "result=window_only");
         return true;
@@ -405,9 +405,9 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         }
         if (Session.Restore()) return;
 
-        var name = GenerateNextName();
+        string name = GenerateNextName();
         Create(name, new WorkflowGraph(_registry),
             birthName: name, nameOrigin: WorkflowNameOrigin.Default);
-        _trace.TraceEvent("workspace.session.bootstrap_blank", "tabs=1");
+        _log.TraceEvent("workspace.session.bootstrap_blank", "tabs=1");
     }
 }

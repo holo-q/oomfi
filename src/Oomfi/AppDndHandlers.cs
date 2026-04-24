@@ -18,7 +18,7 @@ namespace Oomfi;
 /// </summary>
 public sealed class AppDndHandlers
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.app_dnd");
+    private static readonly TraceLogger _log = TraceLogger.Get("oomfi.app_dnd");
 
     private static readonly HashSet<string> _imageSuffixes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -62,9 +62,9 @@ public sealed class AppDndHandlers
     /// <summary>Classify and dispatch a batch of dropped file paths.</summary>
     public void Route(IReadOnlyList<string> paths)
     {
-        _trace.TraceEvent("workflow.file_drop",
+        _log.TraceEvent("workflow.file_drop",
             $"count={paths.Count} mods=[{string.Join(",", _mods.OrderBy(s => s))}]");
-        foreach (var pathStr in paths)
+        foreach (string pathStr in paths)
         {
             Classify(pathStr);
         }
@@ -84,19 +84,19 @@ public sealed class AppDndHandlers
     {
         if (!File.Exists(path))
         {
-            _trace.TraceEvent("workflow.file_drop.missing", $"path={path}");
+            _log.TraceEvent("workflow.file_drop.missing", $"path={path}");
             _notifier.Push($"Missing drop target: {Path.GetFileName(path)}", 3.0);
             return;
         }
 
-        var suffix        = Path.GetExtension(path).ToLowerInvariant();
-        var forceMedia    = ForcesMedia();
-        var forceWorkflow = ForcesWorkflow();
-        var forceNewTab   = PrefersNewTab();
+        string suffix        = Path.GetExtension(path).ToLowerInvariant();
+        bool forceMedia    = ForcesMedia();
+        bool forceWorkflow = ForcesWorkflow();
+        bool forceNewTab   = PrefersNewTab();
 
         if (suffix == ".json")
         {
-            _trace.TraceEvent("workflow.file_drop.classified",
+            _log.TraceEvent("workflow.file_drop.classified",
                 $"path={path} kind=workflow_json new_tab={forceNewTab}");
             _fileOps.Open(path);
             return;
@@ -112,26 +112,26 @@ public sealed class AppDndHandlers
             }
             if (workflow is not null && forceWorkflow && !forceMedia)
             {
-                _trace.TraceEvent("workflow.file_drop.classified",
+                _log.TraceEvent("workflow.file_drop.classified",
                     $"path={path} kind=workflow_png_forced new_tab={forceNewTab}");
                 _fileOps.OpenFromPng(path, workflow);
                 return;
             }
             if (workflow is not null && !forceMedia)
             {
-                _trace.TraceEvent("workflow.file_drop.classified",
+                _log.TraceEvent("workflow.file_drop.classified",
                     $"path={path} kind=workflow_png new_tab={forceNewTab}");
                 _fileOps.OpenFromPng(path, workflow);
                 return;
             }
-            _trace.TraceEvent("workflow.file_drop.classified",
+            _log.TraceEvent("workflow.file_drop.classified",
                 $"path={path} kind=media_image new_tab={forceNewTab} " +
                 $"force_media={forceMedia} force_workflow={forceWorkflow}");
             _nodeImages.RouteImagePath(path, forceNewTab: forceNewTab);
             return;
         }
 
-        _trace.TraceEvent("workflow.file_drop.unsupported", $"suffix={suffix}");
+        _log.TraceEvent("workflow.file_drop.unsupported", $"suffix={suffix}");
         _notifier.Push(
             $"Unsupported: {Path.GetExtension(path)} (need workflow json or image)",
             3.0);

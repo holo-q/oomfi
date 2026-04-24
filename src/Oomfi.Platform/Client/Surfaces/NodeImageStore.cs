@@ -116,7 +116,7 @@ public sealed class NodeImageStore
 
     public void OpenPicker(string nodeId, string pinName)
     {
-        var workflowId = _activeWorkflowId();
+        string? workflowId = _activeWorkflowId();
         if (workflowId is null) return;
         _pendingPicker     = new PendingNodeImagePicker(workflowId, nodeId, pinName);
         _pendingPickerPath = null;
@@ -125,9 +125,9 @@ public sealed class NodeImageStore
 
     public void AssignGalleryEntry(string nodeId, string pinName, int dragId)
     {
-        var path = _resolveGalleryDragPath(dragId);
+        string? path = _resolveGalleryDragPath(dragId);
         if (path is null) return;
-        var workflowId = _activeWorkflowId();
+        string? workflowId = _activeWorkflowId();
         if (workflowId is null) return;
         RouteImagePath(path, workflowId, nodeId, pinName);
     }
@@ -145,7 +145,7 @@ public sealed class NodeImageStore
         {
             PendingNodeImagePreview pending = _pendingPreviews[0];
             _pendingPreviews.RemoveAt(0);
-            (var textureId, var width, var height) = TextureLoading.ConvertJpegToTexture(pending.ImageBytes);
+            (int textureId, int width, int height) = TextureLoading.ConvertJpegToTexture(pending.ImageBytes);
             (string FolderType, string ImagePath) key = (pending.FolderType, pending.ImagePath);
             if (_previews.TryGetValue(key, out NodeImagePreview? existing) && existing.TextureId != textureId)
             {
@@ -165,7 +165,7 @@ public sealed class NodeImageStore
 
     public void DrainDialogs()
     {
-        var                     path   = _pendingPickerPath;
+        string?                     path   = _pendingPickerPath;
         PendingNodeImagePicker? picker = _pendingPicker;
         _pendingPickerPath = null;
         _pendingPicker     = null;
@@ -222,12 +222,12 @@ public sealed class NodeImageStore
     private (string WorkflowId, string NodeId, string PinName)? SelectedLoadImageTarget()
     {
         WorkflowGraph? workflow   = _activeWorkflow()?.Workflow;
-        var            workflowId = _activeWorkflowId();
-        var            nodeId     = _selectedEditorNodeId();
+        string?        workflowId = _activeWorkflowId();
+        string?        nodeId     = _selectedEditorNodeId();
         if (workflow is null || workflowId is null || nodeId is null) return null;
         GraphNode? node = workflow.GetNode(nodeId);
         if (node is null || !node.typeId.StartsWith("LoadImage", StringComparison.Ordinal)) return null;
-        var pinName = ImageInputPinName(workflow, nodeId);
+        string? pinName = ImageInputPinName(workflow, nodeId);
         return pinName is null ? null : (workflowId, nodeId, pinName);
     }
 
@@ -236,12 +236,12 @@ public sealed class NodeImageStore
         (string WorkflowId, string NodeId, string PinName)? selected = SelectedLoadImageTarget();
         if (selected is not null && !forceNewTab) return selected;
 
-        var            workflowId = _activeWorkflowId();
+        string?            workflowId = _activeWorkflowId();
         WorkflowGraph? workflow   = _activeWorkflow()?.Workflow;
         IWorkflowTab?  tab        = _workspace.Active;
         if (workflow is null || workflowId is null || forceNewTab)
         {
-            var name                             = Path.GetFileNameWithoutExtension(path);
+            string name                             = Path.GetFileNameWithoutExtension(path);
             if (string.IsNullOrEmpty(name)) name = "Workflow";
             tab        = _workspace.Create(name, new WorkflowGraph(_registry));
             workflow   = tab.Workflow;
@@ -255,7 +255,7 @@ public sealed class NodeImageStore
             PushNotify("LoadImage node is unavailable on this server", 4.0);
             return null;
         }
-        var pinName = ImageInputPinName(workflow, node.id);
+        string? pinName = ImageInputPinName(workflow, node.id);
         if (pinName is null)
         {
             PushNotify("LoadImage node has no assignable image input", 4.0);

@@ -13,7 +13,7 @@ namespace Oomfi;
 /// </summary>
 public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.bench");
+    private static readonly TraceLogger _log = TraceLogger.Get("oomfi.bench");
 
     private readonly WorkflowOutputHistory _outputHistory;
     private          string?               _lastMediaSignature;
@@ -48,24 +48,24 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
 
     private OutputEntry? ActiveEntry()
     {
-        var workflowId = App.ActiveWorkflowId;
+        string? workflowId = App.ActiveWorkflowId;
         return _outputHistory.GetDisplayEntry(workflowId);
     }
 
     private void TraceMediaTarget()
     {
-        var                  workflowId = App.ActiveWorkflowId;
+        string?              workflowId = App.ActiveWorkflowId;
         WorkflowOutputState? state      = _outputHistory.GetWorkflowState(workflowId);
         OutputEntry?         entry      = ActiveEntry();
-        var                  signature  = MediaSignature(entry);
-        var                  prev       = _lastMediaSignature;
+        string?              signature  = MediaSignature(entry);
+        string?              prev       = _lastMediaSignature;
         if (prev == signature) return;
 
-        _trace.TraceTransition(
+        _log.TraceTransition(
             "bench.media.target",
             prev ?? "<none>",
             signature ?? "<none>");
-        _trace.TraceEvent(
+        _log.TraceEvent(
             "bench.media.target.detail",
             $"workflow_id={workflowId} workflow_label={App.Workspace.GetLabel(workflowId)} " +
             $"entry_id={entry?.ID} prompt_id={entry?.PromptId} node_id={entry?.NodeId} " +
@@ -76,7 +76,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
     private string? MediaSignature(OutputEntry? entry)
     {
         _ = entry;
-        var                  workflowId = App.ActiveWorkflowId;
+        string?                  workflowId = App.ActiveWorkflowId;
         WorkflowOutputState? state      = _outputHistory.GetWorkflowState(workflowId);
         if (state is null) return null;
         if (state.LivePreview is not null)
@@ -90,15 +90,15 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
     {
         GuiMediaToolbar();
 
-        var               workflowId = App.ActiveWorkflowId;
+        string?               workflowId = App.ActiveWorkflowId;
         List<OutputEntry> entries    = _outputHistory.GetHistoryEntries(workflowId);
         if (entries.Count == 0) ImGui.BeginDisabled();
 
         OutputEntry? current   = ActiveEntry();
-        var          currentId = current?.ID;
+        string?      currentId = current?.ID;
         if (ImGui.Button("Prev"))
         {
-            _trace.TraceEvent(
+            _log.TraceEvent(
                 "bench.toolbar.action",
                 $"action=prev workflow_id={workflowId} current_entry_id={currentId}");
             _outputHistory.SelectRelativeHistoryEntry(1, workflowId);
@@ -106,7 +106,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
         ImGui.SameLine();
         if (ImGui.Button("Next"))
         {
-            _trace.TraceEvent(
+            _log.TraceEvent(
                 "bench.toolbar.action",
                 $"action=next workflow_id={workflowId} current_entry_id={currentId}");
             _outputHistory.SelectRelativeHistoryEntry(-1, workflowId);
@@ -117,7 +117,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
         ImGui.SameLine();
         if (App.WindowSet.history is not null && ImGui.Button("History"))
         {
-            _trace.TraceEvent(
+            _log.TraceEvent(
                 "bench.toolbar.action",
                 $"action=open_history workflow_id={workflowId}");
             App.OpenWindow(App.WindowSet.history);

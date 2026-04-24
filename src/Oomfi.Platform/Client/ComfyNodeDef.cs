@@ -48,10 +48,10 @@ public sealed record ComfyNodeDef
         if (optOrder.Count == 0) optOrder = GetPropertyNames(opt);
 
         List<NodeInputDef> inputs = new();
-        foreach (var k in reqOrder)
+        foreach (string k in reqOrder)
             if (TryGetProperty(req, k, out JsonElement spec) && spec.ValueKind == JsonValueKind.Array)
                 inputs.Add(NodeInputParsing.ParseInputSpec(k, ToObjectList(spec), true));
-        foreach (var k in optOrder)
+        foreach (string k in optOrder)
             if (TryGetProperty(opt, k, out JsonElement spec) && spec.ValueKind == JsonValueKind.Array)
                 inputs.Add(NodeInputParsing.ParseInputSpec(k, ToObjectList(spec), false));
 
@@ -151,7 +151,7 @@ public sealed record ComfyNodeDef
             .ToDictionary(prop => prop.Name, prop => JsonElementToObject(prop.Value)),
         JsonValueKind.Array  => raw.EnumerateArray().Select(JsonElementToObject).ToList(),
         JsonValueKind.String => raw.GetString(),
-        JsonValueKind.Number => raw.TryGetInt64(out var i) ? i : raw.GetDouble(),
+        JsonValueKind.Number => raw.TryGetInt64(out long i) ? i : raw.GetDouble(),
         JsonValueKind.True   => true,
         JsonValueKind.False  => false,
         var _                => null

@@ -3,7 +3,7 @@ namespace Oomfi;
 /// <summary>Execution queue display with task management and server visibility.</summary>
 public sealed class QueueWindow : BaseWindow<OomfiApp>
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.queue");
+    private static readonly TraceLogger _log = TraceLogger.Get("oomfi.queue");
 
     private static readonly Vec4 colExecuting = new(0.2f, 0.8f, 0.2f, 1.0f);
     private static readonly Vec4 colError     = new(1.0f, 0.3f, 0.3f, 1.0f);
@@ -34,7 +34,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         _pendingQueue = null;
         _pollInFlight = false;
         _lastPollAt   = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
-        _trace.TraceEvent("queue.window.bound", $"address={server.Address}");
+        _log.TraceEvent("queue.window.bound", $"address={server.Address}");
     }
 
     public override void GUI_Inside()
@@ -87,17 +87,17 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
 
     private static void GuiExecution(ServerExecutionView view)
     {
-        var promptId = view.PromptId;
+        string? promptId = view.PromptId;
         if (!string.IsNullOrEmpty(promptId))
         {
-            var shortId = promptId.Length > 16 ? $"{promptId[..12]}..." : promptId;
+            string shortId = promptId.Length > 16 ? $"{promptId[..12]}..." : promptId;
             ImGui.Text($"Prompt: {shortId}");
         }
 
         if (!string.IsNullOrEmpty(view.NodeId))
         {
             ImGui.Text($"Node: {view.NodeId}");
-            var overlay = $"{view.ProgressValue}/{view.ProgressMax}";
+            string overlay = $"{view.ProgressValue}/{view.ProgressMax}";
             ImGui.ProgressBar((float)view.Progress, new Vec2(-1, 0), overlay);
         }
         ImGui.Spacing();
@@ -133,8 +133,8 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
             ImGui.TextDisabled($"ComfyUI {stats.ComfyuiVersion}");
         if (stats.Devices.Count == 0) return;
         DeviceInfo device   = stats.Devices[0];
-        var        totalGib = device.VramTotal != 0 ? device.VramTotal / Math.Pow(1024, 3) : 0.0;
-        var        usedGib  = device.VramTotal != 0 ? device.VramUsed / Math.Pow(1024, 3) : 0.0;
+        double     totalGib = device.VramTotal != 0 ? device.VramTotal / Math.Pow(1024, 3) : 0.0;
+        double     usedGib  = device.VramTotal != 0 ? device.VramUsed / Math.Pow(1024, 3) : 0.0;
         ImGui.Text($"{device.Name}: {usedGib:F1} / {totalGib:F1} GiB");
     }
 
@@ -169,7 +169,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         if (status.Running.Count > 0)
         {
             ImGui.TextDisabled("Running");
-            for (var i = 0; i < status.Running.Count; i++)
+            for (int i = 0; i < status.Running.Count; i++)
             {
                 GuiQueueItem(status.Running[i], true, onReveal, null);
             }
@@ -179,8 +179,8 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         {
             if (status.Running.Count > 0) ImGui.Spacing();
             ImGui.TextDisabled("Pending");
-            var limit = Math.Min(status.Pending.Count, maxPending);
-            for (var i = 0; i < limit; i++)
+            int limit = Math.Min(status.Pending.Count, maxPending);
+            for (int i = 0; i < limit; i++)
             {
                 GuiQueueItem(status.Pending[i], false, onReveal, onRemove);
             }
@@ -201,8 +201,8 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         try
         {
             PromptRun? run           = _outputHistory.RunForPrompt(item.PromptId);
-            var        workflowLabel = "";
-            var        statusText    = running ? "running" : "queued";
+            string     workflowLabel = "";
+            string     statusText    = running ? "running" : "queued";
             if (run is not null)
             {
                 workflowLabel = !string.IsNullOrEmpty(run.WorkflowLabel)
@@ -211,7 +211,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
                 statusText = run.Status;
             }
 
-            var promptShort = item.PromptId.Length > 12 ? item.PromptId[..12] : item.PromptId;
+            string promptShort = item.PromptId.Length > 12 ? item.PromptId[..12] : item.PromptId;
             ImGui.Text($"#{item.Number}  {promptShort}");
             if (!string.IsNullOrEmpty(workflowLabel))
             {
@@ -226,7 +226,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Show"))
                 {
-                    _trace.TraceEvent("queue.item.reveal.clicked",
+                    _log.TraceEvent("queue.item.reveal.clicked",
                         $"prompt_id={item.PromptId} prompt_number={item.Number} running={running} " +
                         $"workflow_id={run?.WorkflowId} status={statusText}");
                     onReveal(item.PromptId);
@@ -238,7 +238,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
                 ImGui.SameLine();
                 if (ImGui.SmallButton("Remove"))
                 {
-                    _trace.TraceEvent("queue.item.remove.clicked",
+                    _log.TraceEvent("queue.item.remove.clicked",
                         $"prompt_id={item.PromptId} prompt_number={item.Number} running={running} " +
                         $"workflow_id={run?.WorkflowId} status={statusText}");
                     onRemove(item.PromptId);
@@ -255,7 +255,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
     {
         AppNet? server = _server;
         if (server is null || !server.IsConnected || _pollInFlight) return;
-        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
+        double now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
         if (!force && now - _lastPollAt < 1.0) return;
         _pollInFlight = true;
         _lastPollAt   = now;

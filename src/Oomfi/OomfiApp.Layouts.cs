@@ -52,7 +52,7 @@ public partial class OomfiApp
     {
         if (@ref is string s) return s;
         if (@ref is Type t)
-            return _layoutWindowNames.TryGetValue(t, out var n) ? n : t.Name;
+            return _layoutWindowNames.TryGetValue(t, out string? n) ? n : t.Name;
         return @ref.ToString() ?? "";
     }
 
@@ -63,7 +63,7 @@ public partial class OomfiApp
         Dictionary<object, Dictionary<string, object>> config)
     {
         Dictionary<string, JsonObject> result = new();
-        foreach ((var @ref, Dictionary<string, object> value) in config)
+        foreach ((object @ref, Dictionary<string, object> value) in config)
             result[GetLayoutWindowName(@ref)] = JsonObjectFromConfig(value);
         return result;
     }
@@ -72,7 +72,7 @@ public partial class OomfiApp
         Dictionary<string, JsonObject> config)
     {
         Dictionary<string, JsonObject> result = new();
-        foreach ((var name, JsonObject value) in config)
+        foreach ((string name, JsonObject value) in config)
             result[name] = CloneJsonObject(value);
         return result;
     }
@@ -80,7 +80,7 @@ public partial class OomfiApp
     private static JsonObject JsonObjectFromConfig(IReadOnlyDictionary<string, object> config)
     {
         JsonObject result = new();
-        foreach ((var key, var value) in config)
+        foreach ((string key, object value) in config)
             result[key] = JsonValue.Create(value);
         return result;
     }
@@ -295,12 +295,12 @@ public partial class OomfiApp
         ActiveLayoutPrefs activeSection)
     {
         List<string> seededLayouts = new();
-        var          activeBefore  = activeSection.Value;
+        string          activeBefore  = activeSection.Value;
 
         Dictionary<string, LayoutPreset> presetsByName = presetsSection.Items
             .ToDictionary(p => p.Name, p => p);
 
-        foreach ((var name, LayoutBlueprint blueprint) in BuiltinLayoutBlueprints)
+        foreach ((string name, LayoutBlueprint blueprint) in BuiltinLayoutBlueprints)
         {
             if (!presetsByName.TryGetValue(name, out LayoutPreset? preset))
             {
@@ -325,14 +325,14 @@ public partial class OomfiApp
                     ? NodesLayoutWindows
                     : BenchLayoutWindows).ToList();
             }
-            foreach ((var windowName, JsonObject config) in GetLayoutWindowConfig(blueprint.WindowConfig))
+            foreach ((string windowName, JsonObject config) in GetLayoutWindowConfig(blueprint.WindowConfig))
             {
                 if (!preset.WindowConfig.TryGetValue(windowName, out JsonObject? current))
                 {
                     preset.WindowConfig[windowName] = CloneJsonObject(config);
                     continue;
                 }
-                foreach ((var key, JsonNode? value) in config)
+                foreach ((string key, JsonNode? value) in config)
                 {
                     if (!current.ContainsKey(key))
                         current[key] = value?.DeepClone();
@@ -350,7 +350,7 @@ public partial class OomfiApp
 
         if (seededLayouts.Count > 0 || activeSection.Value != activeBefore)
         {
-            _trace.TraceEvent("prefs.layout.migrate",
+            _log.TraceEvent("prefs.layout.migrate",
                 $"seeded=[{string.Join(",", seededLayouts)}] " +
                 $"active_before={activeBefore} active_after={activeSection.Value} " +
                 $"count={presetsSection.Items.Count}");

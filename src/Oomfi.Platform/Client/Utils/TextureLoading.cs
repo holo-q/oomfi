@@ -72,7 +72,7 @@ public static class TextureLoading
 
         try
         {
-            var bytes = new byte[checked(image.Width * image.Height * 3)];
+            byte[] bytes = new byte[checked(image.Width * image.Height * 3)];
             image.CopyPixelDataTo(bytes);
 
             uint tex;

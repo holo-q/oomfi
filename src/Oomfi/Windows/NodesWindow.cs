@@ -175,7 +175,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         if (@delegate is not null)
             _delegate = @delegate;
 
-        var prevTabId = string.IsNullOrEmpty(_activeTabId) ? null : _activeTabId;
+        string? prevTabId = string.IsNullOrEmpty(_activeTabId) ? null : _activeTabId;
 
         // Resolve restore state: layout override > stashed session > caller arg
         EditorSessionState? rState;
@@ -196,8 +196,8 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
             rSrc   = "session_tab";
         }
 
-        var created       = false;
-        var modelReplaced = false;
+        bool created       = false;
+        bool modelReplaced = false;
         if (_widget is null)
         {
             // Vibekit's NodeEditorWidget ctor is
@@ -253,7 +253,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     /// </summary>
     public void SetModel(WorkflowGraph model, INodeRenderDelegate? @delegate = null, UndoStack? undo = null)
     {
-        var tabId = string.IsNullOrEmpty(_activeTabId) ? "_default" : _activeTabId;
+        string tabId = string.IsNullOrEmpty(_activeTabId) ? "_default" : _activeTabId;
         ActivateTab(tabId, model, @delegate, undo);
     }
 
@@ -359,7 +359,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     {
         IReadOnlyDictionary<string, EditorSessionState> sessions       = CaptureTabStates();
         JsonObject                                      editorSessions = new();
-        foreach ((var tabId, EditorSessionState state) in sessions)
+        foreach ((string tabId, EditorSessionState state) in sessions)
             editorSessions[tabId] = JsonSerializer.SerializeToNode(state.ToDict());
 
         return new JsonObject
@@ -388,7 +388,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         _showPalette = _layoutState.ShowPalette;
         _layoutEditorSessions.Clear();
         if (_layoutState.EditorSessions is not null)
-            foreach ((var tabId, EditorSessionState session) in _layoutState.EditorSessions)
+            foreach ((string tabId, EditorSessionState session) in _layoutState.EditorSessions)
                 _layoutEditorSessions[tabId] = session;
         if (_widget is not null &&
             !string.IsNullOrEmpty(_activeTabId) &&
@@ -438,7 +438,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
             if (_showPalette && widget is not null)
             {
                 Vector2 avail        = ImGui.GetContentRegionAvail();
-                var     paletteWidth = MathF.Min(PALETTE_WIDTH, avail.X * 0.4f);
+                float     paletteWidth = MathF.Min(PALETTE_WIDTH, avail.X * 0.4f);
                 using (WindowSpan("nodes.editor.palette", "nodes.editor.palette", ("width", paletteWidth)))
                 {
                     ImGui.BeginChild("palette", new Vec2(paletteWidth, avail.Y), ImGuiChildFlags.Borders);
@@ -481,8 +481,8 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
             CategoryNode node = root;
             if (!string.IsNullOrEmpty(tdef.Category))
             {
-                var parts = tdef.Category.Split('/');
-                foreach (var rawPart in parts)
+                string[] parts = tdef.Category.Split('/');
+                foreach (string rawPart in parts)
                 {
                     if (string.IsNullOrEmpty(rawPart)) continue;
                     if (!node.Children.TryGetValue(rawPart, out CategoryNode? child))
@@ -501,7 +501,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     private NodeEditorWidget? EnsureActiveWidget(string reason)
     {
         if (_widget is not null) return _widget;
-        var workflowId = App.Workspace.ActiveId;
+        string? workflowId = App.Workspace.ActiveId;
         if (workflowId is null) return null;
         _trace.TraceEvent("workflow.window.rebind", $"reason={reason} workflow_id={workflowId}");
         App.Workspace.Activate(workflowId);
@@ -572,8 +572,8 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
 
         Vector2 titleSize  = ImGui.CalcTextSize(title);
         Vector2 detailSize = ImGui.CalcTextSize(detail);
-        var     boxW       = MathF.Min(windowSize.X - 24.0f, MathF.Max(titleSize.X, detailSize.X) + 44.0f);
-        var     boxH       = titleSize.Y + detailSize.Y + 30.0f;
+        float     boxW       = MathF.Min(windowSize.X - 24.0f, MathF.Max(titleSize.X, detailSize.X) + 44.0f);
+        float     boxH       = titleSize.Y + detailSize.Y + 30.0f;
         if (boxW <= 1.0f || boxH <= 1.0f) return;
 
         Vec2 boxMin = new(windowPos.X + (windowSize.X - boxW) * 0.5f, windowPos.Y + (windowSize.Y - boxH) * 0.5f);
@@ -594,7 +594,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         if (!ImGui.BeginDragDropTarget()) return;
         try
         {
-            var dragId = AcceptIntPayload("GALLERY_PNG");
+            int? dragId = AcceptIntPayload("GALLERY_PNG");
             if (dragId is not null) OnGalleryDrop?.Invoke(dragId.Value);
         }
         finally
@@ -607,7 +607,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     {
         ImGuiPayloadPtr payload = ImGui.AcceptDragDropPayload(type, ImGuiDragDropFlags.None);
         if (payload.DataSize < sizeof(int) || payload.Data == IntPtr.Zero) return null;
-        var buffer = new byte[Math.Min(payload.DataSize, sizeof(int))];
+        byte[] buffer = new byte[Math.Min(payload.DataSize, sizeof(int))];
         Marshal.Copy(payload.Data, buffer, 0, buffer.Length);
         return BitConverter.ToInt32(buffer, 0);
     }
@@ -631,11 +631,11 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
 
     private void GuiPaletteSearch(INodeGraph model)
     {
-        var query = _searchText.ToLowerInvariant();
-        var count = 0;
+        string query = _searchText.ToLowerInvariant();
+        int count = 0;
         foreach (NodeTypeDef tdef in model.GetAllTypes())
         {
-            var label = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
+            string label = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
             if (!label.ToLowerInvariant().Contains(query) && !tdef.TypeId.ToLowerInvariant().Contains(query))
                 continue;
             if (ImGui.Selectable($"{label}##search_{tdef.TypeId}", false))
@@ -655,7 +655,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
 
     private void GuiCatNode(CategoryNode node)
     {
-        foreach ((var name, CategoryNode child) in node.Children)
+        foreach ((string name, CategoryNode child) in node.Children)
         {
             if (ImGui.TreeNode(name))
             {
@@ -665,7 +665,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         }
         foreach (NodeTypeDef tdef in node.Types)
         {
-            var label = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
+            string label = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
             if (ImGui.Selectable($"{label}##cat_{tdef.TypeId}", false))
                 AddNode(tdef.TypeId);
             if (ImGui.IsItemHovered() && !string.IsNullOrEmpty(tdef.Description))
@@ -716,10 +716,10 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         (INodeGraph Model, string NodeId, string CurrentTitle)? pending = _pendingNodeRename;
         _pendingNodeRename = null;
         if (pending is null) return;
-        var newTitle = (value as string ?? "").Trim();
+        string newTitle = (value as string ?? "").Trim();
         if (newTitle == (pending.Value.CurrentTitle ?? "").Trim()) return;
         pending.Value.Model.SetNodeTitle(pending.Value.NodeId, newTitle);
-        var resolvedTitle = string.IsNullOrEmpty(newTitle) ? "default title" : newTitle;
+        string resolvedTitle = string.IsNullOrEmpty(newTitle) ? "default title" : newTitle;
         _trace.TraceTransition(
             "nodes.rename",
             string.IsNullOrEmpty(pending.Value.CurrentTitle) ? "none" : pending.Value.CurrentTitle,
@@ -818,7 +818,7 @@ public sealed record NodesWindowLayoutState(
         JsonObject editorSessions = new();
         if (EditorSessions is not null)
         {
-            foreach ((var tabId, EditorSessionState state) in EditorSessions)
+            foreach ((string tabId, EditorSessionState state) in EditorSessions)
                 editorSessions[tabId] = JsonSerializer.SerializeToNode(state.ToDict());
         }
 
@@ -842,11 +842,11 @@ public sealed record NodesWindowLayoutState(
 
     public static NodesWindowLayoutState FromConfig(JsonObject raw)
     {
-        var                                    showPalette = ReadBool(raw, "show_palette", true);
+        bool                                    showPalette = ReadBool(raw, "show_palette", true);
         CanvasChromeRouting                    routing     = CanvasChromeRouting.FromLayoutConfig(raw);
         Dictionary<string, EditorSessionState> sessions    = new();
         JsonNode?                              rawSessions = raw.TryGetPropertyValue("editor_sessions", out JsonNode? value) ? value : null;
-        foreach ((var tabId, JsonNode? payload) in ReadSessionPayloads(rawSessions))
+        foreach ((string tabId, JsonNode? payload) in ReadSessionPayloads(rawSessions))
             sessions[tabId] = EditorSessionFromPayload(payload);
         return new NodesWindowLayoutState(
             showPalette,
@@ -860,9 +860,9 @@ public sealed record NodesWindowLayoutState(
         if (!raw.TryGetPropertyValue(key, out JsonNode? value) || value is null) return fallback;
         if (value is JsonValue jsonValue)
         {
-            if (jsonValue.TryGetValue<bool>(out var parsedBool)) return parsedBool;
-            if (jsonValue.TryGetValue<string>(out var parsedString)
-                && bool.TryParse(parsedString, out var parsed))
+            if (jsonValue.TryGetValue<bool>(out bool parsedBool)) return parsedBool;
+            if (jsonValue.TryGetValue<string>(out string? parsedString)
+                && bool.TryParse(parsedString, out bool parsed))
                 return parsed;
         }
         return fallback;
@@ -871,7 +871,7 @@ public sealed record NodesWindowLayoutState(
     private static IEnumerable<(string TabId, JsonNode? Payload)> ReadSessionPayloads(JsonNode? raw)
     {
         if (raw is not JsonObject jsonObject) yield break;
-        foreach ((var key, JsonNode? value) in jsonObject)
+        foreach ((string key, JsonNode? value) in jsonObject)
             yield return (key, value);
     }
 
@@ -904,16 +904,16 @@ public sealed record NodesWindowLayoutState(
     private static float ReadFloat(JsonNode? value, float fallback)
     {
         if (value is not JsonValue jsonValue) return fallback;
-        if (jsonValue.TryGetValue<float>(out var f)) return f;
-        if (jsonValue.TryGetValue<double>(out var d)) return (float)d;
-        if (jsonValue.TryGetValue<int>(out var i)) return i;
-        if (jsonValue.TryGetValue<long>(out var l)) return l;
-        if (jsonValue.TryGetValue<string>(out var s)
+        if (jsonValue.TryGetValue<float>(out float f)) return f;
+        if (jsonValue.TryGetValue<double>(out double d)) return (float)d;
+        if (jsonValue.TryGetValue<int>(out int i)) return i;
+        if (jsonValue.TryGetValue<long>(out long l)) return l;
+        if (jsonValue.TryGetValue<string>(out string? s)
             && float.TryParse(
                 s,
                 System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture,
-                out var parsed))
+                out float parsed))
             return parsed;
         return fallback;
     }
@@ -924,7 +924,7 @@ public sealed record NodesWindowLayoutState(
         if (value is not JsonArray array) return result;
         foreach (JsonNode? item in array)
         {
-            var text = ReadString(item);
+            string? text = ReadString(item);
             if (!string.IsNullOrEmpty(text)) result.Add(text);
         }
         return result;
@@ -933,7 +933,7 @@ public sealed record NodesWindowLayoutState(
     private static string? ReadString(JsonNode? value)
     {
         if (value is null) return null;
-        if (value is JsonValue jsonValue && jsonValue.TryGetValue<string>(out var s)) return s;
+        if (value is JsonValue jsonValue && jsonValue.TryGetValue<string>(out string? s)) return s;
         return value.ToString();
     }
 }

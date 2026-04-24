@@ -12,7 +12,7 @@ namespace Oomfi;
 /// </summary>
 public sealed class GalleryScanner
 {
-    private static readonly TraceLogger _trace = TraceLogger.Get("oomfi.gallery.scanner");
+    private static readonly TraceLogger _log = TraceLogger.Get("oomfi.gallery.scanner");
 
     /// <summary>Extensions considered as gallery images (case-insensitive).</summary>
     private static readonly HashSet<string> imageExts = new(StringComparer.OrdinalIgnoreCase)
@@ -47,9 +47,9 @@ public sealed class GalleryScanner
         List<GalleryEntry> entries = new();
         try
         {
-            foreach (var p in Directory.EnumerateFiles(directory))
+            foreach (string p in Directory.EnumerateFiles(directory))
             {
-                var ext = Path.GetExtension(p);
+                string ext = Path.GetExtension(p);
                 if (!imageExts.Contains(ext)) continue;
                 try
                 {

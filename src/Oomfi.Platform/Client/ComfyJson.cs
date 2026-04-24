@@ -50,7 +50,7 @@ internal static class ComfyJson
     {
         HashSet<string> known = knownKeys.ToHashSet(StringComparer.Ordinal);
         JsonObject      extra = new();
-        foreach ((var key, JsonNode? value) in obj)
+        foreach ((string key, JsonNode? value) in obj)
         {
             if (!known.Contains(key))
                 extra[key] = value?.DeepClone();

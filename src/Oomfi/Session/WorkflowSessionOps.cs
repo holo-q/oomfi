@@ -55,7 +55,7 @@ public sealed class WorkflowSessionOps
 
     public string? ConsumeStartupLoadPath()
     {
-        var path = _startupLoadPath;
+        string? path = _startupLoadPath;
         _startupLoadPath = null;
         return path;
     }
@@ -63,11 +63,11 @@ public sealed class WorkflowSessionOps
     /// <summary>Load the CLI <c>--load</c> file after server connect.</summary>
     public void AutoLoadStartupFile()
     {
-        var path = ConsumeStartupLoadPath();
+        string? path = ConsumeStartupLoadPath();
         if (path is null) return;
 
         using IDisposable span   = _trace.TraceSpan("workflow.startup_load");
-        var               suffix = Path.GetExtension(path).ToLowerInvariant();
+        string               suffix = Path.GetExtension(path).ToLowerInvariant();
         try
         {
             if (suffix == ".png")
@@ -116,7 +116,7 @@ public sealed class WorkflowSessionOps
     {
         WorkflowGraph? workflow = _workspace.Workflow;
         if (workflow is null) return;
-        var path = _workspace.LastSavePath;
+        string? path = _workspace.LastSavePath;
         if (string.IsNullOrEmpty(path))
         {
             _trace.TraceEvent("workflow.save.routed", "save_as");
@@ -154,7 +154,7 @@ public sealed class WorkflowSessionOps
         try
         {
             WorkflowGraph wf   = WorkflowIo.LoadWorkflow(path, _registry);
-            var           stem = Path.GetFileNameWithoutExtension(path);
+            string           stem = Path.GetFileNameWithoutExtension(path);
             WorkflowTab   tab  = _workspace.Create(stem, wf, path);
             _trace.TraceEvent("workflow.open.loaded", $"path={path} id={tab.ID}");
             _notifier.Push($"Opened: {path}", 3.0);
@@ -181,7 +181,7 @@ public sealed class WorkflowSessionOps
                 _notifier.Push("No workflow found in image", 3.0);
                 return false;
             }
-            var         stem = Path.GetFileNameWithoutExtension(path);
+            string         stem = Path.GetFileNameWithoutExtension(path);
             WorkflowTab tab  = _workspace.Create(stem, wf);
             _trace.TraceEvent("workflow.open_png.loaded", $"path={path} id={tab.ID}");
             _notifier.Push($"Loaded workflow from {Path.GetFileName(path)}", 3.0);
@@ -202,7 +202,7 @@ public sealed class WorkflowSessionOps
     /// <summary>Handle a gallery drag payload by resolving the path and opening it.</summary>
     public void OpenGalleryDrop(int dragId, Func<int, string?> resolvePath)
     {
-        var path = resolvePath(dragId);
+        string? path = resolvePath(dragId);
         _trace.TraceEvent("workflow.gallery_drop", $"drag_id={dragId} path={path}");
         if (path is not null) OpenFromPng(path);
     }
@@ -216,7 +216,7 @@ public sealed class WorkflowSessionOps
     {
         if (_pendingOpenPath is not null)
         {
-            var path = _pendingOpenPath;
+            string? path = _pendingOpenPath;
             _pendingOpenPath = null;
             _trace.TraceEvent("workflow.dialog.accepted", $"open path={path}");
             Open(path);
@@ -224,7 +224,7 @@ public sealed class WorkflowSessionOps
 
         if (_pendingSavePath is not null)
         {
-            var path = _pendingSavePath;
+            string? path = _pendingSavePath;
             _pendingSavePath = null;
             _trace.TraceEvent("workflow.dialog.accepted", $"save_as path={path}");
             SaveTo(path);
