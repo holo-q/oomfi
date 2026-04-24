@@ -112,11 +112,16 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
         return changed;
     }
 
-    public override Dictionary<string, object> GetConfig() => new() { ["max_pending"] = _maxPending };
+    // Keys derived via nameof(QueueGizmoConfig.*) so the schema record in
+    // QueueGizmoConfig.cs is the single source of truth for serialized names.
+    public override Dictionary<string, object> GetConfig() => new()
+    {
+        [nameof(QueueGizmoConfig.MaxPending)] = _maxPending
+    };
 
     public override void SetConfig(IReadOnlyDictionary<string, object> data)
     {
-        if (data.TryGetValue("max_pending", out object? v) && v is int i)
+        if (data.TryGetValue(nameof(QueueGizmoConfig.MaxPending), out object? v) && v is int i)
         {
             _maxPending = Math.Clamp(i, PENDING_MIN, PENDING_MAX);
         }

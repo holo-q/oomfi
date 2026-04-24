@@ -86,17 +86,21 @@ public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
         return changed;
     }
 
+    // Keys derived via nameof(RunnerGizmoConfig.*) so a refactor-tool rename
+    // on the config record propagates into the persistence bag atomically.
     public override Dictionary<string, object> GetConfig() =>
         new()
         {
-            ["compact"]       = _compact,
-            ["show_progress"] = _showProgress
+            [nameof(RunnerGizmoConfig.Compact)]      = _compact,
+            [nameof(RunnerGizmoConfig.ShowProgress)] = _showProgress
         };
 
     public override void SetConfig(IReadOnlyDictionary<string, object> data)
     {
-        if (data.TryGetValue("compact", out object? c) && c is bool cb) _compact            = cb;
-        if (data.TryGetValue("show_progress", out object? p) && p is bool pb) _showProgress = pb;
+        if (data.TryGetValue(nameof(RunnerGizmoConfig.Compact), out object? c) && c is bool cb)
+            _compact = cb;
+        if (data.TryGetValue(nameof(RunnerGizmoConfig.ShowProgress), out object? p) && p is bool pb)
+            _showProgress = pb;
     }
 
     public override void Draw(GizmoContext ctx)
