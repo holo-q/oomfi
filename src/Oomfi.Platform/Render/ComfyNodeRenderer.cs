@@ -30,6 +30,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
     private readonly Dictionary<string, (NodeTypeDef TypeDef, bool IsMissing)>         _missingTypeCache    = new(StringComparer.Ordinal);
 
     private IComfyRenderHost? _host;
+    private NodeImageStore?   _images;
 
     /// <summary>Bridge app-owned image/history actions into node-local chrome.</summary>
     public void BindApp(IComfyRenderHost host)
@@ -37,6 +38,29 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         _host = host;
         _log.TraceEvent("comfy.delegate.bound", $"host={host.GetType().Name}");
     }
+
+    /// <summary>
+    /// Hand over the app-constructed <see cref="NodeImageStore"/> so the
+    /// delegate can drive LoadImage previews and picker state directly
+    /// instead of bouncing every call through <see cref="IComfyRenderHost"/>.
+    /// The app still constructs because the store's deps (notifier,
+    /// workspace, registry, gallery drag resolver) all live at app scope;
+    /// ownership of the live instance moves here once the delegate binds.
+    /// </summary>
+    public void BindImages(NodeImageStore images)
+    {
+        _images = images;
+        _log.TraceEvent("comfy.delegate.images.bound", "");
+    }
+
+    /// <summary>Frame-thread drain for async image-picker dialogs.</summary>
+    public void DrainImageDialogs() => _images?.DrainDialogs();
+
+    /// <summary>Frame-thread drain for pending preview/assignment uploads.</summary>
+    public void DrainImages() => _images?.Drain();
+
+    /// <summary>Exit cleanup — release GPU textures and pending state.</summary>
+    public void ClearImageState() => _images?.ClearState();
 
     public void RefreshPromptShortcutCapture()
     {
@@ -113,8 +137,8 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         try
         {
             int? dragId = AcceptIntPayload("GALLERY_PNG");
-            if (dragId is null || _host is null) return false;
-            _host.AssignGalleryEntry(nid, pinName, dragId.Value);
+            if (dragId is null || _images is null) return false;
+            _images.AssignGalleryEntry(nid, pinName, dragId.Value);
             _log.TraceEvent("comfy.delegate.gallery_drop", $"node={nid} pin={pinName} drag_id={dragId.Value}");
             return true;
         }
@@ -184,7 +208,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         }
 
         if (ImGui.Button($"Upload##load_image_upload_{node.id}"))
-            _host.OpenNodeImagePicker(node.id, pin.Name);
+            _images?.OpenPicker(node.id, pin.Name);
         if (imagePath.Length > 0)
         {
             ImGui.SameLine();
@@ -653,17 +677,17 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 
     private PreviewRecord? PreviewInfo(string imagePath, string folderType)
     {
-        ComfyRenderImage? source = _host?.PreviewNodeImage(imagePath, folderType);
-        if (source is null) return null;
+        NodeImagePreview? preview = _images?.Preview(imagePath, folderType);
+        if (preview is null) return null;
         return new PreviewRecord(
-            source.Source,
-            source.Width,
-            source.Height,
-            source.Filename,
-            source.TextureId);
+            preview,
+            preview.Width,
+            preview.Height,
+            preview.ImagePath,
+            (IntPtr)preview.TextureId);
     }
 
-    private void RequestPreview(string imagePath, string folderType) => _host?.RequestNodeImagePreview(imagePath, folderType);
+    private void RequestPreview(string imagePath, string folderType) => _images?.RequestPreview(imagePath, folderType);
 
     private PreviewRecord? LatestOutputForNode(string nid)
     {

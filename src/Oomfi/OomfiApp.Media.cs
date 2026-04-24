@@ -1,40 +1,20 @@
-// Media custody actors + the IComfyRenderHost image surface.
+// TextureStore — GUI-thread texture staging for live previews and workflow
+// outputs. The live instance is owned here on the app because it's fed
+// asynchronously by AppNet and drained every frame from OnGui.
 //
-// TextureStore owns GUI-thread texture uploads for prompts and outputs;
-// NodeImageStore owns LoadImage-node picker state. Both are bound in
-// OnSetup but drained per-frame by OomfiApp.OnGui.
+// NodeImageStore (LoadImage previews, upload picker, gallery-drop routing)
+// used to live here too — it now belongs to ComfyNodeRenderer, which binds
+// to the app-constructed instance via ComfyNodeRenderer.BindImages. Drains
+// reach it through _nodeRenderer.DrainImages / DrainImageDialogs so the app
+// shell no longer forwards image-picker operations.
 //
-// The image methods on IComfyRenderHost live here because they're trivial
-// delegations into these two actors — the render delegate is the only
-// caller, so the adapter cost is near zero.
+// The IComfyRenderHost output-history methods (LatestOutputForNode,
+// RevealOutputEntry) stay here because they reach into _outputHistory and
+// _workspace — collaborators that live outside the render delegate.
 namespace Oomfi;
 
 public partial class OomfiApp {
-    private TextureStore   _textures;
-    private NodeImageStore _nodeImages;
-
-    public NodeImageStore? NodeImages => _nodeImages;
-
-    public void AssignGalleryEntry(string nodeId, string pinName, int dragId) =>
-        _nodeImages?.AssignGalleryEntry(nodeId, pinName, dragId);
-
-    public void OpenNodeImagePicker(string nodeId, string pinName) =>
-        _nodeImages?.OpenPicker(nodeId, pinName);
-
-    public ComfyRenderImage? PreviewNodeImage(string imagePath, string folderType) {
-        NodeImagePreview? preview = _nodeImages?.Preview(imagePath, folderType);
-        return preview is null
-            ? null
-            : new ComfyRenderImage(
-                preview,
-                preview.Width,
-                preview.Height,
-                preview.ImagePath,
-                (IntPtr)preview.TextureId);
-    }
-
-    public void RequestNodeImagePreview(string imagePath, string folderType) =>
-        _nodeImages?.RequestPreview(imagePath, folderType);
+    private TextureStore _textures;
 
     public ComfyRenderImage? LatestOutputForNode(string nodeId) {
         OutputEntry? entry = _outputHistory?.LatestOutputForNode(_workspace?.ActiveId, nodeId);

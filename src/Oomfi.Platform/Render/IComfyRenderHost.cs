@@ -5,20 +5,17 @@ namespace Oomfi.Platform;
 ///
 /// Oomfi.Platform cannot reference the desktop Oomfi assembly, so render
 /// chrome asks for this narrow host contract instead of walking OomfiApp by
-/// dotted-path reflection.
+/// dotted-path reflection. NodeImageStore is handed to the delegate via
+/// <see cref="ComfyNodeRenderer.BindImages"/> directly, so image-specific
+/// methods no longer travel through this seam.
 /// </summary>
-public interface IComfyRenderHost // TODO look at what we actually need from OomfiApp and provide those managers instead
+public interface IComfyRenderHost
 {
     NodeEditorWidget? ActiveEditorWidget { get; }
     float             ActiveCanvasZoom   { get; }
-    NodeImageStore?   NodeImages         { get; }
 
     void SyncPromptShortcutCapture();
     void ReleasePromptShortcutCapture();
-    void AssignGalleryEntry(string nodeId, string pinName, int dragId);
-    void OpenNodeImagePicker(string nodeId, string pinName);
-    ComfyRenderImage? PreviewNodeImage(string imagePath, string folderType);
-    void RequestNodeImagePreview(string imagePath, string folderType);
     ComfyRenderImage? LatestOutputForNode(string nodeId);
     void RevealOutputEntry(ComfyRenderImage output, string target);
 }

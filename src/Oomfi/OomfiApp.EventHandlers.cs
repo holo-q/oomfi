@@ -101,8 +101,12 @@ public partial class OomfiApp
         _textures = new TextureStore(
             _outputHistory,
             () => _workspace.ActiveId);
-        // TODO this should be in the render delegate
-        _nodeImages = new NodeImageStore(
+        // NodeImageStore lives on the render delegate — the app still
+        // constructs because the store's deps (workspace, registry, gallery
+        // drag resolver) are app-scoped, but ownership moves to the
+        // renderer via BindImages below. _dnd and _net still receive the
+        // same instance for their own image-side integration.
+        NodeImageStore nodeImages = new(
             notifier,
             _nodeRegistry,
             _workspace,
@@ -111,6 +115,7 @@ public partial class OomfiApp
             _windowset.GetSelectedEditorNodeId,
             _windowset.ResolveGalleryDragPath,
             null);
+        _nodeRenderer.BindImages(nodeImages);
         // Workflow file I/O actor — dialog ingress, save/open, startup load.
         _fileOps = new WorkflowSessionOps(
             _workspace,
@@ -122,7 +127,7 @@ public partial class OomfiApp
         // policy. Collaborators injected so it never reaches through the shell.
         _dnd = new AppDndHandlers(
             _fileOps,
-            _nodeImages,
+            nodeImages,
             notifier,
             () => Prefs.Get<EditorPrefs>(),
             _nodeRegistry);
@@ -133,13 +138,13 @@ public partial class OomfiApp
             _workspace,
             _windowset,
             _textures,
-            _nodeImages,
+            nodeImages,
             _outputHistory,
             notifier);
         _modelCatalog = new ModelCatalog(
             _net.Client,
             notifier);
-        _nodeImages.BindServer(_net);
+        nodeImages.BindServer(_net);
         _workspace.BindStartupLoad(_fileOps.AutoLoadStartupFile);
         _executionChrome = new OmfiExecutionChromeProvider(_net.ExecutionView);
 
@@ -207,9 +212,9 @@ public partial class OomfiApp
             using (_log.TraceSpan("oomfi.frame.dialogs"))
             {
                 _fileOps?.Drain();
-                _nodeImages?.DrainDialogs();
+                _nodeRenderer?.DrainImageDialogs();
             }
-            _nodeImages?.Drain();
+            _nodeRenderer?.DrainImages();
             _textures?.Drain();
         }
     }
@@ -241,7 +246,7 @@ public partial class OomfiApp
         _log.TraceEvent("app.lifecycle.exit.begin", "");
         bool sessionChanged = _workspace?.Session.Capture() ?? false;
         ClearWorkflowFileState();
-        _nodeImages?.ClearState();
+        _nodeRenderer?.ClearImageState();
         _textures?.ClearState();
         store?.Prefs.SaveAll();
         _log.TraceEvent("app.lifecycle.exit.done",
