@@ -63,7 +63,7 @@ public sealed class AppWindowSet
     public void ActivateEditorTab(
         string tabId,
         WorkflowGraph model,
-        INodeRenderDelegate? @delegate,
+        INodeRenderer? @delegate,
         UndoStack? undo,
         EditorSessionState? restoreState) =>
         editor?.ActivateTab(tabId, model, @delegate, undo, restoreState);

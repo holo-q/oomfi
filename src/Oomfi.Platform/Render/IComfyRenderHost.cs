@@ -1,7 +1,7 @@
 namespace Oomfi.Platform;
 
 /// <summary>
-/// Typed app-owned seams used by <see cref="ComfyNodeRenderDelegate"/>.
+/// Typed app-owned seams used by <see cref="ComfyNodeRenderer"/>.
 ///
 /// Oomfi.Platform cannot reference the desktop Oomfi assembly, so render
 /// chrome asks for this narrow host contract instead of walking OomfiApp by

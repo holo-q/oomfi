@@ -84,7 +84,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     // because Oomfi.Platform.ComfyNodeRenderDelegate is a lean implementer
     // (like ComfyParityDelegate) that doesn't inherit NodeRenderDelegate.
     // `_fontSource` is injected so the widget can share the app's font atlas.
-    private INodeRenderDelegate? _delegate;
+    private INodeRenderer? _delegate;
     private INodeFontSource?     _fontSource;
 
     // --- Layout-owned overrides ---------------------------------------------
@@ -169,7 +169,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     public void ActivateTab(
         string tabId,
         WorkflowGraph model,
-        INodeRenderDelegate? @delegate = null,
+        INodeRenderer? @delegate = null,
         UndoStack? undo = null,
         EditorSessionState? restoreState = null)
     {
@@ -252,7 +252,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     /// code keeps this as a compatibility path; host-side callers should
     /// prefer <see cref="ActivateTab"/>.
     /// </summary>
-    public void SetModel(WorkflowGraph model, INodeRenderDelegate? @delegate = null, UndoStack? undo = null)
+    public void SetModel(WorkflowGraph model, INodeRenderer? @delegate = null, UndoStack? undo = null)
     {
         string tabId = string.IsNullOrEmpty(_activeTabId) ? "_default" : _activeTabId;
         ActivateTab(tabId, model, @delegate, undo);
@@ -276,7 +276,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     }
 
     /// <summary>Push a refreshed render delegate to the live widget.</summary>
-    public void RebindDelegate(INodeRenderDelegate? @delegate)
+    public void RebindDelegate(INodeRenderer? @delegate)
     {
         _delegate = @delegate;
         if (_widget is not null) _widget.Delegate = @delegate;

@@ -13,7 +13,7 @@ namespace Oomfi.Platform;
 /// missing-node telegraphy, connection compatibility, drag policy, gallery
 /// image drops, and screen-space widget/text overlays.
 /// </summary>
-public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
+public sealed class ComfyNodeRenderer : INodeRenderer
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.comfy.renderer");
 
@@ -124,7 +124,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         }
     }
 
-    public void GuiNodeBody(GraphNode node, NodeTypeDef typeDef)
+    public void GUI_Body(GraphNode node, NodeTypeDef typeDef)
     {
         if (!IsMissing(typeDef))
         {
@@ -221,7 +221,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
             RevealOutputEntry(entry.Source, "preview");
     }
 
-    public object? GuiPin(PinDef pin, bool connected)
+    public object? GUI_Pin(PinDef pin, bool connected)
     {
         _ = connected;
         // perf: no-op, required by the contract; return null so Vibekit draws
@@ -404,7 +404,7 @@ public sealed class ComfyNodeRenderDelegate : INodeRenderDelegate
         return count;
     }
 
-    public void GuiScreenOverlays(NodeEditorOverlayHost overlayHost)
+    public void GUI_ScreenOverlays(NodeEditorOverlayHost overlayHost)
     {
         if (overlayHost.NodeId is null)
         {

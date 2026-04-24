@@ -20,7 +20,7 @@ public sealed class AppWorkspace : IWorkflowWorkspace
     private readonly NodeRegistry          _registry;
     private readonly WorkflowOutputHistory _outputHistory;
     private readonly PrefsRegistry         _prefs;
-    private          INodeRenderDelegate?  _delegate;
+    private          INodeRenderer?  _delegate;
     private readonly AppWindowSet          _windowset;
     private readonly Notifier?             _notifier;
     private          Action?               _startupLoad;
@@ -46,7 +46,7 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         PrefsRegistry prefs,
         AppWindowSet windowset,
         Notifier? notifier,
-        INodeRenderDelegate? @delegate,
+        INodeRenderer? @delegate,
         Action? startupLoad = null)
     {
         _registry      = registry;
@@ -65,7 +65,7 @@ public sealed class AppWorkspace : IWorkflowWorkspace
     /// ComfyNodeRenderDelegate implements INodeRenderDelegate directly
     /// without inheriting the NodeRenderDelegate base.
     /// </summary>
-    public void BindDelegate(INodeRenderDelegate @delegate) => _delegate = @delegate;
+    public void BindDelegate(INodeRenderer @delegate) => _delegate = @delegate;
 
     /// <summary>Attach the startup-load operator after media construction.</summary>
     public void BindStartupLoad(Action startupLoad) => _startupLoad = startupLoad;

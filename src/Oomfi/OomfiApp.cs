@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+
 using Vibekit.Canvas;
 using Vibekit.Core.Chrome;
 using Vibekit.Core.Dev;
@@ -12,6 +13,7 @@ using Vibekit.Platform.Render;
 using Vibekit.Platform.Storage;
 using Vibekit.Platform.Windows;
 using Vibekit.Tracing;
+
 using DockSide = Vibekit.Core.DockSide;
 using KeybindManager = Vibekit.Platform.Keybinds.KeybindManager;
 
@@ -61,8 +63,7 @@ public partial class OomfiApp :
     AppKit,
     IComfyRenderHost,
     Vibekit.Platform.Keybinds.IKeybindProvider,
-    IMenuContributor
-{
+    IMenuContributor {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.app");
 
     // --- identity ----------------------------------------------------------
@@ -84,37 +85,21 @@ public partial class OomfiApp :
     // Most of these are non-null once OnSetup runs; they are nullable only
     // to permit deferred construction inside OnSetup (Python does that in
     // __init__, but AppKit's OnLoad is the C# equivalent seam).
-    private LocalStore? _store;
-    private Notifier?   _notifier;
 
     // Primary font handle used by oomfi-specific widgets.
+    // TODO these should be base AppKit concern
     private INodeFont?       _font;
     private INodeFont?       _fontBold;
     private INodeFontSource? _nodeFontSource;
 
-    // Hot reload + devtools wiring — null when disabled at construction.
-    private DevServices? _hotReloader;
-    private DevBridge?   _devBridge;
-    private WinshotFbo?  _screenshot;
-    private bool         _devUiEnabled;
-
-    // AppKit integration actors. Python exposes these through connect_*
-    // helpers; the C# AppKit shell is still minimal, so oomfi owns the
-    // concrete managers and pumps the portions that already exist.
-    private readonly KeybindManager           _menuKeybinds        = new();
-    private readonly List<ChromeRailProvider> _chromeRailProviders = [];
-    private          MenuManager              _menuManager;
-    private          QuickPalette             _quickPalette;
-    private          LayoutManager            _layoutManager;
-
-
     // ComfyUI subsystems — bound in OnSetup.
-    private          NodeRegistry                                   _registry;
-    private          ComfyNodeRenderDelegate                        _delegate;
+    private NodeRegistry            _nodeRegistry;
+    private ComfyNodeRenderer _nodeRenderer;
+
     private readonly Dictionary<string, List<Action<ReloadResult>>> _reloadHandlers = [];
 
     // Live workspace authority + media custody actors (see partial files).
-    // TODO most of these should become partial classes; this is inherited from python
+    // TODO most of these should become partial classes; this is an inherited pattern from python
     private WorkflowOutputHistory       _outputHistory;
     private AppWorkspace                _workspace;
     private TextureStore                _textures;
@@ -125,22 +110,19 @@ public partial class OomfiApp :
     private ModelCatalog                _modelCatalog;
     private OmfiExecutionChromeProvider _executionChrome;
     private AppWindowSet                _windowset;
+    private OmfiTheme?                  _theme;
+    private OmfiKeybindStore?           _keybindStore;
 
-    public LocalStore       Store        => _store ?? throw new InvalidOperationException("OomfiApp.Store accessed before OnSetup.");
+    public LocalStore       Store        => store ?? throw new InvalidOperationException("OomfiApp.Store accessed before OnSetup.");
     public AppWindowSet     WindowSet    => _windowset ?? throw new InvalidOperationException("OomfiApp.WindowSet accessed before OnSetup.");
     public AppWorkspace     Workspace    => _workspace ?? throw new InvalidOperationException("OomfiApp.Workspace accessed before OnSetup.");
     public AppNet           Net          => _net ?? throw new InvalidOperationException("OomfiApp.Net accessed before OnSetup.");
     public AppDndHandlers   Dnd          => _dnd ?? throw new InvalidOperationException("OomfiApp.Dnd accessed before OnSetup.");
-    public NodeRegistry     Registry     => _registry ?? throw new InvalidOperationException("OomfiApp.Registry accessed before OnSetup.");
+    public NodeRegistry     Registry     => _nodeRegistry ?? throw new InvalidOperationException("OomfiApp.Registry accessed before OnSetup.");
     public OmfiTheme        Theme        => _theme ?? throw new InvalidOperationException("OomfiApp.Theme accessed before OnSetup.");
     public OmfiKeybindStore KeybindStore => _keybindStore ?? throw new InvalidOperationException("OomfiApp.KeybindStore accessed before OnSetup.");
-    public Notifier         Notifier     => _notifier ?? throw new InvalidOperationException("OomfiApp.Notifier accessed before OnSetup.");
+    public Notifier         Notifier     => notifier ?? throw new InvalidOperationException("OomfiApp.Notifier accessed before OnSetup.");
 
-    // Keybind store — bridges defaults + user overrides for the prefs UI.
-    private OmfiKeybindStore? _keybindStore;
-
-    // Theme runtime.
-    private OmfiTheme?               _theme;
     private OmfiThemeChromeProvider? _themeChrome;
 
     // Layout blueprints (BUILTIN_LAYOUT_BLUEPRINTS populated in OnSetup).
@@ -155,8 +137,7 @@ public partial class OomfiApp :
     public OomfiApp(
         string? serverAddress = null,
         string? loadPath = null,
-        double? lifeSeconds = null)
-    {
+        double? lifeSeconds = null) {
         _serverAddress = serverAddress;
         _loadPath      = loadPath;
         _lifeSeconds   = lifeSeconds;
@@ -175,8 +156,7 @@ public partial class OomfiApp :
     // frames on the breadcrumb so the eye can pick the app scope out
     // across 100s of lines. VTR_TRACE_EXCLUDE env overrides still stack
     // on top via TracePolicy.FromEnv, which this call composes with.
-    private static void ConfigureTracing()
-    {
+    private static void ConfigureTracing() {
         TracePolicy.Configure(
             TracePolicy.FromEnv().WithExclude(
                 // Frame-loop spans that fire every tick and don't carry
@@ -221,14 +201,12 @@ public partial class OomfiApp :
     /// Typed registry of user-editable preferences, reached by section type.
     /// Python: ``OmfiApp.prefs``.
     /// </summary>
-    public PrefsRegistry Prefs
-    {
-        get
-        {
-            if (_store is null)
+    public PrefsRegistry Prefs {
+        get {
+            if (store is null)
                 throw new InvalidOperationException(
                     "OomfiApp.Prefs accessed before OnSetup — AppKit has not launched yet.");
-            return _store.Prefs;
+            return store.Prefs;
         }
     }
 
@@ -237,11 +215,9 @@ public partial class OomfiApp :
     /// Port of Python ``OmfiApp.workflow`` property. Active workflow;
     /// kept on the app as a stable shell-facing property.
     /// </summary>
-    public WorkflowGraph? Workflow
-    {
+    public WorkflowGraph? Workflow {
         get => _workspace?.Workflow;
-        set
-        {
+        set {
             if (_workspace is not null) _workspace.Workflow = value;
         }
     }
@@ -265,8 +241,7 @@ public partial class OomfiApp :
     public void OpenNodeImagePicker(string nodeId, string pinName) =>
         _nodeImages?.OpenPicker(nodeId, pinName);
 
-    public ComfyRenderImage? PreviewNodeImage(string imagePath, string folderType)
-    {
+    public ComfyRenderImage? PreviewNodeImage(string imagePath, string folderType) {
         NodeImagePreview? preview = _nodeImages?.Preview(imagePath, folderType);
         return preview is null
             ? null
@@ -281,8 +256,7 @@ public partial class OomfiApp :
     public void RequestNodeImagePreview(string imagePath, string folderType) =>
         _nodeImages?.RequestPreview(imagePath, folderType);
 
-    public ComfyRenderImage? LatestOutputForNode(string nodeId)
-    {
+    public ComfyRenderImage? LatestOutputForNode(string nodeId) {
         OutputEntry? entry = _outputHistory?.LatestOutputForNode(_workspace?.ActiveId, nodeId);
         return entry is null
             ? null
@@ -294,8 +268,7 @@ public partial class OomfiApp :
                 (IntPtr)entry.TextureId);
     }
 
-    public void RevealOutputEntry(ComfyRenderImage output, string target)
-    {
+    public void RevealOutputEntry(ComfyRenderImage output, string target) {
         if (output.Source is OutputEntry entry)
             _workspace?.RevealOutputEntry(entry, target);
     }
@@ -304,15 +277,12 @@ public partial class OomfiApp :
     /// Route gallery drag payload to file_ops for workflow-from-PNG opening.
     /// Python: ``OmfiApp.on_gallery_drop``.
     /// </summary>
-    public void OnGalleryDrop(int dragId)
-    {
-        if (_fileOps is null || _windowset is null) return;
+    public void OnGalleryDrop(int dragId) {
         _fileOps.OpenGalleryDrop(dragId, _windowset.ResolveGalleryDragPath);
     }
 
     /// <summary>Reset pending dialog and drop modifier state on exit.</summary>
-    private void ClearWorkflowFileState()
-    {
+    private void ClearWorkflowFileState() {
         _fileOps?.ClearState();
         _dnd?.ClearState();
     }
@@ -327,25 +297,22 @@ public partial class OomfiApp :
     /// asset backends can apply at window-creation time.
     /// </summary>
     public string GetWindowIconPath() =>
-        Path.Combine(_srcRoot, "gui", "assets", "comfy-window-icon.png");
+        Path.Combine(_srcRoot, "gui", "assets", "comfy-window-icon.png"); // TODO property on AppKit, part of the contract
 
     /// <summary>Python: ``OmfiApp.get_backend_create_options``.</summary>
-    public Dictionary<string, object> GetBackendCreateOptions()
-    {
-        return new Dictionary<string, object>
-        {
+    public Dictionary<string, object> GetBackendCreateOptions() {
+        return new Dictionary<string, object> {
             ["vsync"] = Prefs.Get<PerformancePrefs>().VsyncEnabled
         };
     }
 
-    public double? GetTargetFrameDuration()
-    {
+    public double? GetTargetFrameDuration() { // TODO property on AppKit, part of the contract
         int fps = Math.Max(1, Prefs.Get<PerformancePrefs>().TargetFps);
         return 1.0 / fps;
     }
 
     public bool RestoreToolWindowsOnLaunch =>
-        Prefs.Get<StartupPrefs>().RestoreToolWindowsOnLaunch;
+        Prefs.Get<StartupPrefs>().RestoreToolWindowsOnLaunch; // TODO property on AppKit, part of the contract
 
     // ════════════════════════════════════════════════════════════════════
     // Node-render delegate + hot-reload rebinding
@@ -358,9 +325,8 @@ public partial class OomfiApp :
     /// In C# without live module reload we construct the concrete type
     /// directly; the "live class pointer" seam is not expressible the same way.
     /// </summary>
-    private ComfyNodeRenderDelegate BuildNodeRenderDelegate()
-    {
-        ComfyNodeRenderDelegate d = new();
+    private ComfyNodeRenderer BuildNodeRenderDelegate() {
+        ComfyNodeRenderer d = new();
         d.BindApp(this);
         return d;
     }
@@ -369,15 +335,14 @@ public partial class OomfiApp :
     /// Swap in a fresh node-render delegate and rewire live editor surfaces.
     /// Port of Python ``_rebind_node_render_delegate``.
     /// </summary>
-    private void RebindNodeRenderDelegate(string reason, string? modulePath = null)
-    {
-        ComfyNodeRenderDelegate? oldDelegate = _delegate;
+    private void RebindNodeRenderDelegate(string reason, string? modulePath = null) {
+        ComfyNodeRenderer? old = _nodeRenderer;
         // Python: `release_prompt_shortcut_capture` opportunistically called.
-        oldDelegate?.ReleasePromptShortcutCapture();
-        ComfyNodeRenderDelegate d = BuildNodeRenderDelegate();
-        _delegate = d;
-        _workspace?.BindDelegate(d);
-        if (_windowset?.editor is { } editor)
+        old.ReleasePromptShortcutCapture();
+        ComfyNodeRenderer d = BuildNodeRenderDelegate();
+        _nodeRenderer = d;
+        _workspace.BindDelegate(d);
+        if (_windowset.editor is { } editor)
             editor.RebindDelegate(d);
         // Devtools register — skipped in C# port until a DevBridge lands.
         int tabs = _windowset?.editor is { } ed && ed.Widgets is { } w ? w.Count : 0;
@@ -390,20 +355,16 @@ public partial class OomfiApp :
     /// Register post-reload work for one module path. Python:
     /// ``on_module_reload``.
     /// </summary>
-    public void OnModuleReload(string modulePath, Action<ReloadResult> handler)
-    {
-        if (!_reloadHandlers.TryGetValue(modulePath, out List<Action<ReloadResult>>? list))
-        {
+    public void OnModuleReload(string modulePath, Action<ReloadResult> handler) {
+        if (!_reloadHandlers.TryGetValue(modulePath, out List<Action<ReloadResult>>? list)) {
             list                        = [];
             _reloadHandlers[modulePath] = list;
         }
         list.Add(handler);
     }
 
-    private void DispatchModuleReload(ReloadResult result)
-    {
-        if (_reloadHandlers.TryGetValue(result.ModulePath, out List<Action<ReloadResult>>? handlers))
-        {
+    private void DispatchModuleReload(ReloadResult result) {
+        if (_reloadHandlers.TryGetValue(result.ModulePath, out List<Action<ReloadResult>>? handlers)) {
             foreach (Action<ReloadResult> h in handlers) h(result);
         }
     }
@@ -415,14 +376,11 @@ public partial class OomfiApp :
     /// Return the live Nodes window, repairing stale windowset handles.
     /// Port of Python ``_live_editor_window``.
     /// </summary>
-    private NodesWindow? LiveEditorWindow()
-    {
+    private NodesWindow? LiveEditorWindow() {
         NodesWindow? editor = _windowset?.editor;
         if (editor is not null && window.Contains(editor)) return editor;
-        foreach (BaseWindow wnd in window)
-        {
-            if (wnd is NodesWindow nw && nw.ImId == "Nodes")
-            {
+        foreach (BaseWindow wnd in window) {
+            if (wnd is NodesWindow nw && nw.ImId == "Nodes") {
                 if (_windowset is not null) _windowset.editor = nw;
                 return nw;
             }
@@ -430,12 +388,10 @@ public partial class OomfiApp :
         return null;
     }
 
-    private Dictionary<string, bool> BindEditorGizmos(NodesWindow editor)
-    {
+    private Dictionary<string, bool> BindEditorGizmos(NodesWindow editor) {
         if (_net is null || _outputHistory is null || _workspace is null)
             return new Dictionary<string, bool>();
-        return new Dictionary<string, bool>
-        {
+        return new Dictionary<string, bool> {
             ["runner"] = editor.BindCanvasGizmo("runner", new GizmoBindArgs(_net, editor)),
             ["queue"] = editor.BindCanvasGizmo(
                 "queue", new GizmoBindArgs(_net, _outputHistory, (Func<string?, string>)_workspace.GetLabel)),
@@ -449,12 +405,10 @@ public partial class OomfiApp :
     /// gallery-drop callback, shared font source, and the floating gizmos.
     /// Port of Python ``_rewire_editor_window``.
     /// </summary>
-    private void RewireEditorWindow(string reason, string? modulePath = null)
-    {
+    private void RewireEditorWindow(string reason, string? modulePath = null) {
         NodesWindow? prior  = _windowset?.editor;
         NodesWindow? editor = LiveEditorWindow();
-        if (editor is null)
-        {
+        if (editor is null) {
             _log.TraceEvent("editor.window.rewire",
                 $"reason={reason} status=missing_editor");
             return;
@@ -462,7 +416,7 @@ public partial class OomfiApp :
         bool replacedHandle = !ReferenceEquals(prior, editor);
         editor.OnGalleryDrop = OnGalleryDrop;
         editor.FontSource    = _nodeFontSource;
-        if (_delegate is not null) editor.RebindDelegate(_delegate);
+        if (_nodeRenderer is not null) editor.RebindDelegate(_nodeRenderer);
         Dictionary<string, bool> bound   = BindEditorGizmos(editor);
         CanvasChromeRouting      routing = editor.GetCanvasChromeRouting();
         _log.TraceEvent(
@@ -481,8 +435,7 @@ public partial class OomfiApp :
     /// Re-scan keybind actions with current overrides. Python:
     /// ``OmfiApp.reload_keybinds``.
     /// </summary>
-    public void ReloadKeybinds()
-    {
+    public void ReloadKeybinds() {
         keybinds.ClearAll();
 
         // Core AppKit currently dispatches bare key names from Silk.NET.
@@ -491,8 +444,8 @@ public partial class OomfiApp :
         keybinds.Register("default", "f5", () => ApplyGuiHotreload());
         keybinds.Register("default", "escape", Quit);
 
-        _menuKeybinds.Clear();
-        _menuKeybinds.AddProvider(this);
+        menuKeybinds.Clear();
+        menuKeybinds.AddProvider(this);
         _log.TraceEvent("keybinds.reload", "core=f5,escape menu=shortcuts");
     }
 
@@ -508,11 +461,9 @@ public partial class OomfiApp :
     /// because the app shell already owns the server, workspace, prefs,
     /// delegate, and workflow ingress actors that windows bind to.
     /// </summary>
-    private void CreateWindows()
-    {
+    private void CreateWindows() {
         if (_workspace is null || _windowset is null || _net is null ||
-            _outputHistory is null || _modelCatalog is null || _theme is null)
-        {
+            _outputHistory is null || _modelCatalog is null || _theme is null) {
             throw new InvalidOperationException(
                 "CreateWindows called before subsystems were constructed.");
         }
@@ -576,8 +527,7 @@ public partial class OomfiApp :
         _windowset.prefs = prefs;
         AddWindow(prefs);
 
-        foreach (BaseWindow wnd in window)
-        {
+        foreach (BaseWindow wnd in window) {
             if (wnd is { isPopup: true }) continue;
             wnd.open = true;
         }
@@ -597,8 +547,7 @@ public partial class OomfiApp :
     /// plus active canvas camera/selection state instead of failing with
     /// a notification dead-end.
     /// </summary>
-    private void CopySelectedNodesToClipboard()
-    {
+    private void CopySelectedNodesToClipboard() {
         NodesWindow?      editor   = _windowset?.editor;
         NodeEditorWidget? widget   = editor?.ActiveWidget;
         WorkflowGraph?    workflow = Workflow;
@@ -625,8 +574,7 @@ public partial class OomfiApp :
         ];
 
         List<string> copiedNodeIds = [];
-        foreach (string nodeId in nodeIds)
-        {
+        foreach (string nodeId in nodeIds) {
             if (!allNodes.TryGetValue(nodeId, out GraphNode? node)) continue;
             copiedNodeIds.Add(nodeId);
 
@@ -640,8 +588,7 @@ public partial class OomfiApp :
             if (node.size is { } size)
                 lines.Add($"size: ({size.X:F0}, {size.Y:F0})");
 
-            if (node.@params.Count > 0)
-            {
+            if (node.@params.Count > 0) {
                 lines.Add("params:");
                 foreach ((string key, NodeValue value) in node.@params)
                     lines.Add($"  {key}: {ClipboardJsonDumps(value)}");
@@ -649,36 +596,30 @@ public partial class OomfiApp :
 
             List<string> incoming = [];
             List<string> outgoing = [];
-            foreach (GraphEdge edge in allEdges)
-            {
+            foreach (GraphEdge edge in allEdges) {
                 if (edge.dstNode == nodeId)
                     incoming.Add($"  {edge.srcNode}.{edge.srcPin} -> {edge.dstPin}");
                 if (edge.srcNode == nodeId)
                     outgoing.Add($"  {edge.srcPin} -> {edge.dstNode}.{edge.dstPin}");
             }
-            if (incoming.Count > 0)
-            {
+            if (incoming.Count > 0) {
                 lines.Add("inputs:");
                 lines.AddRange(incoming);
             }
-            if (outgoing.Count > 0)
-            {
+            if (outgoing.Count > 0) {
                 lines.Add("outputs:");
                 lines.AddRange(outgoing);
             }
 
-            if (tdef is not null)
-            {
+            if (tdef is not null) {
                 List<string> inputSchema = [];
-                foreach (PinDef pin in tdef.Inputs)
-                {
+                foreach (PinDef pin in tdef.Inputs) {
                     string meta = pin.Metadata is { Count: > 0 }
                         ? $"  {ClipboardJsonDumps(pin.Metadata)}"
                         : "";
                     inputSchema.Add($"  {pin.Name}: {pin.TypeName}{meta}");
                 }
-                if (inputSchema.Count > 0)
-                {
+                if (inputSchema.Count > 0) {
                     lines.Add("input_schema:");
                     lines.AddRange(inputSchema);
                 }
@@ -686,8 +627,7 @@ public partial class OomfiApp :
                 List<string> outputSchema = [];
                 foreach (PinDef pin in tdef.Outputs)
                     outputSchema.Add($"  {pin.Name}: {pin.TypeName}");
-                if (outputSchema.Count > 0)
-                {
+                if (outputSchema.Count > 0) {
                     lines.Add("output_schema:");
                     lines.AddRange(outputSchema);
                 }
@@ -713,10 +653,8 @@ public partial class OomfiApp :
     /// "best effort until metadata grows teeth" convenience string.
     /// Port of Python ``_clipboard_jsonable``.
     /// </summary>
-    private static object? ClipboardJsonable(object? value)
-    {
-        switch (value)
-        {
+    private static object? ClipboardJsonable(object? value) {
+        switch (value) {
             case null:
             case string:
             case int:
@@ -754,8 +692,7 @@ public partial class OomfiApp :
     /// the atlas once, and lets the node editor request zoom-matched baked
     /// variants at runtime instead of pre-building a manual ladder.
     /// </summary>
-    public INodeFontSource? SetupFonts()
-    {
+    public INodeFontSource? SetupFonts() {
         // The C# font installer is not a separate dependency yet; keep the
         // font-source lane explicit so NodesWindow can adopt it as soon as
         // the shared atlas loader lands.
@@ -770,15 +707,11 @@ public partial class OomfiApp :
     // ════════════════════════════════════════════════════════════════════
 
     /// <summary>Capture the current framebuffer as PNG bytes for devtools.</summary>
-    private byte[] TakeScreenshot()
-    {
-        if (_screenshot is null) return [];
-        try
-        {
-            return _screenshot.Render(() => { });
-        }
-        catch (Exception ex)
-        {
+    private byte[] TakeScreenshot() {
+        if (screenshot is null) return [];
+        try {
+            return screenshot.Render(() => { });
+        } catch (Exception ex) {
             _log.TraceEvent("app.screenshot.error", ex.Message);
             return [];
         }
@@ -788,8 +721,7 @@ public partial class OomfiApp :
     /// Apply pending hot-reload changes. Triggered by keybind or menu.
     /// Returns True if any modules were reloaded.
     /// </summary>
-    public bool ApplyGuiHotreload()
-    {
+    public bool ApplyGuiHotreload() {
         IReadOnlyList<ReloadResult> results = dev?.ApplyReload() ?? [];
         return results.Count > 0;
     }
@@ -800,37 +732,31 @@ public partial class OomfiApp :
 
     /// <summary>Signal the main loop to exit after the current frame.</summary>
     [MenuCommand("File/Quit", Icon = "power-off")]
-    public void Quit()
-    {
+    public void Quit() {
         TraceMenuAction("file.quit");
         _log.TraceEvent("app.quit", "requested");
         RequestQuit();
     }
 
-    private void RequestQuit()
-    {
+    private void RequestQuit() {
         FieldInfo? field  = typeof(AppKit).GetField("_window", BindingFlags.Instance | BindingFlags.NonPublic);
         object?    window = field?.GetValue(this);
         window?.GetType().GetMethod("Close", Type.EmptyTypes)?.Invoke(window, []);
     }
 
-    private sealed class OomfiLayoutStore : ILayoutStore
-    {
+    private sealed class OomfiLayoutStore : ILayoutStore {
         private readonly PrefsRegistry      _prefs;
         private readonly LayoutPresetsPrefs _presets;
         private readonly ActiveLayoutPrefs  _active;
 
-        public OomfiLayoutStore(PrefsRegistry prefs)
-        {
+        public OomfiLayoutStore(PrefsRegistry prefs) {
             _prefs       = prefs;
             _presets     = prefs.Get<LayoutPresetsPrefs>();
             _active      = prefs.Get<ActiveLayoutPrefs>();
             ActivePreset = _active.Value;
             Presets      = [];
-            foreach (LayoutPreset p in _presets.Items)
-            {
-                Presets.Add(new Vibekit.Platform.Layout.LayoutPreset
-                {
+            foreach (LayoutPreset p in _presets.Items) {
+                Presets.Add(new Vibekit.Platform.Layout.LayoutPreset {
                     Name        = p.Name,
                     IniData     = p.IniData,
                     OpenWindows = [..p.OpenWindows],
@@ -845,11 +771,9 @@ public partial class OomfiApp :
         public List<Vibekit.Platform.Layout.LayoutPreset> Presets      { get; }
         public string                                     ActivePreset { get; set; } = "";
 
-        public void Write()
-        {
+        public void Write() {
             _presets.Items.Clear();
-            foreach (Vibekit.Platform.Layout.LayoutPreset p in Presets)
-            {
+            foreach (Vibekit.Platform.Layout.LayoutPreset p in Presets) {
                 _presets.Items.Add(new LayoutPreset(
                     p.Name,
                     p.IniData,
@@ -860,8 +784,7 @@ public partial class OomfiApp :
                     p.IsBuiltin));
             }
             _prefs.Save(_presets);
-            if (ActivePreset.Length > 0 && _active.Value != ActivePreset)
-            {
+            if (ActivePreset.Length > 0 && _active.Value != ActivePreset) {
                 _prefs.Save(new ActiveLayoutPrefs { Value = ActivePreset });
             }
         }

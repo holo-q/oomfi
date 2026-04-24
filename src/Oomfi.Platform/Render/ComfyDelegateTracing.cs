@@ -1,7 +1,7 @@
 namespace Oomfi.Platform;
 
 /// <summary>
-/// Tracing helpers used by <see cref="ComfyNodeRenderDelegate"/> to emit
+/// Tracing helpers used by <see cref="ComfyNodeRenderer"/> to emit
 /// fine-grained events about node render decisions, pin hover, and combo
 /// widget state transitions.
 ///

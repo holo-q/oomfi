@@ -161,7 +161,7 @@ public partial class OomfiApp
         // merge, but the static call target is the same type.
         string text = OmfiThemePrefs.FormatAsCSharp(Prefs.Get<OmfiThemePrefs>());
         ig.SetClipboardText(text);
-        _notifier?.Push("Copied appearance preset literal to clipboard", 2.0);
+        notifier?.Push("Copied appearance preset literal to clipboard", 2.0);
     }
 
     [Vibekit.Platform.Keybinds.Shortcut("c-s-r"), MenuCommand("Dev/Reload GUI", Icon = "rotate-right", EnabledWhen = nameof(DevUiEnabled))]
@@ -216,7 +216,7 @@ public partial class OomfiApp
     public bool HasActiveTab() => _workspace?.ActiveId is not null;
     public bool IsConnected() => _net?.IsConnected ?? false;
     public bool IsDisconnected() => !IsConnected();
-    public bool DevUiEnabled() => _devUiEnabled && _hotReloader is not null;
+    public bool DevUiEnabled() => devUiEnabled && hotReloader is not null;
     public bool CtrlShiftHeld() => ig.GetIO().KeyCtrl && ig.GetIO().KeyShift;
 
     // ── Bar widget ───────────────────────────────────────────────────────
