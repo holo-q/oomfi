@@ -57,7 +57,11 @@ namespace Oomfi;
 ///   Connection flow: Server menu → Connect() → fetch /object_info →
 ///   hydrate registry → create WorkflowGraph → wire into NodesWindow.
 /// </summary>
-public partial class OomfiApp : AppKit, IComfyRenderHost
+public partial class OomfiApp :
+    AppKit,
+    IComfyRenderHost,
+    Vibekit.Platform.Keybinds.IKeybindProvider,
+    IMenuContributor
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.app");
 
