@@ -37,6 +37,8 @@
     <!-- Release-time-only: override in specific App projects if AOT desired -->
     <PublishAot>false</PublishAot>
 
+    <ProduceReferenceAssembly>true</ProduceReferenceAssembly>
+
     <!-- SourceLink: disable in Debug — Git.LocateRepository costs ~750ms
          per project per build and adds zero value during development. -->
     <EnableSourceLink Condition="'$(Configuration)' == 'Debug'">false</EnableSourceLink>
