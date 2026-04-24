@@ -55,7 +55,7 @@ public sealed class AppearanceTab : IPrefTab
 
     private void CopyThemeSource()
     {
-        ImGui.SetClipboardText(OmfiThemePrefs.FormatAsCSharp(_theme));
+        ig.SetClipboardText(OmfiThemePrefs.FormatAsCSharp(_theme));
         _notify("Copied appearance source literal");
     }
 
@@ -93,20 +93,20 @@ public sealed class AppearanceTab : IPrefTab
         OmfiThemePrefs prefs    = _theme;
         OmfiThemePrefs defaults = OmfiThemePrefs.CreateDefault();
 
-        ImGui.TableNextRow();
-        ImGui.TableNextColumn();
-        ImGui.Text("Mode");
+        ig.TableNextRow();
+        ig.TableNextColumn();
+        ig.Text("Mode");
         PrefEditor.Tooltip(
             "Dark/light base palette preview using the current accent and brightness");
 
-        ImGui.TableNextColumn();
+        ig.TableNextColumn();
         bool modified = prefs.Mode != defaults.Mode;
         if (ModeSwatchButton("Dark", DarkMode, "theme_mode_dark"))
         {
             prefs.Mode = DarkMode;
             PersistTheme();
         }
-        ImGui.SameLine();
+        ig.SameLine();
         if (ModeSwatchButton("Light", LightMode, "theme_mode_light"))
         {
             prefs.Mode = LightMode;
@@ -132,10 +132,10 @@ public sealed class AppearanceTab : IPrefTab
             _theme,
             mode,
             false));
-        ImDrawListPtr draw    = ImGui.GetWindowDrawList();
-        Vector2       pos     = ImGui.GetCursorScreenPos();
+        ImDrawListPtr draw    = ig.GetWindowDrawList();
+        Vector2       pos     = ig.GetCursorScreenPos();
         Vector2       size    = new(84, 34);
-        bool           clicked = ImGui.InvisibleButton($"##{uid}", size);
+        bool           clicked = ig.InvisibleButton($"##{uid}", size);
 
         float xmin    = pos.X;
         float ymin    = pos.Y;
@@ -153,7 +153,7 @@ public sealed class AppearanceTab : IPrefTab
 
         Vec4 border = selected ? palette[PaletteSlot.Accent] : palette[PaletteSlot.Border];
         draw.AddRect(pos, new Vector2(xmax, ymax), Color(border), 8f, ImDrawFlags.None, selected ? 2f : 1f);
-        if (ImGui.IsItemHovered())
+        if (ig.IsItemHovered())
             PrefEditor.Tooltip($"{label} palette preview");
         return clicked;
     }
@@ -223,14 +223,14 @@ public sealed class AppearanceTab : IPrefTab
                 "Custom right-click context target outline color");
 
             PrefEditor.Section("Source");
-            ImGui.TableNextRow();
-            ImGui.TableNextColumn();
-            ImGui.TextDisabled("Export");
+            ig.TableNextRow();
+            ig.TableNextColumn();
+            ig.TextDisabled("Export");
             PrefEditor.Tooltip(
                 "Copy the current appearance as the real DEFAULT_THEME_PREFS C# literal");
 
-            ImGui.TableNextColumn();
-            if (ImGui.SmallButton("Copy Current As Source")) CopyThemeSource();
+            ig.TableNextColumn();
+            if (ig.SmallButton("Copy Current As Source")) CopyThemeSource();
 
             PrefEditor.EndTable();
         }
@@ -279,7 +279,7 @@ public sealed class AppearanceTab : IPrefTab
         PrefEditor.CommitPrefEdit(new EditResult(true, ToArray(result.Color)), prefs, colorAttr, persist: PersistTheme);
     }
 
-    private static uint Color(Vec4 value) => ImGui.ColorConvertFloat4ToU32(value);
+    private static uint Color(Vec4 value) => ig.ColorConvertFloat4ToU32(value);
 
     private static (float R, float G, float B, float A) ToTuple(Vec4 value) =>
         (value.X, value.Y, value.Z, value.W);

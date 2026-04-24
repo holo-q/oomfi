@@ -43,40 +43,40 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
         if (_catalog.IsConnected && Models.Count == 0 && !_loading)
             RequestRefresh();
         GuiToolbar();
-        ImGui.Separator();
+        ig.Separator();
 
         if (Models.Count == 0 && !_loading)
         {
-            ImGui.TextDisabled("Connect to a ComfyUI server to browse models");
+            ig.TextDisabled("Connect to a ComfyUI server to browse models");
             return;
         }
 
-        Vector2 avail = ImGui.GetContentRegionAvail();
+        Vec2 avail = ig.GetContentRegionAvail();
         float     leftW = MathF.Min(180.0f, MathF.Max(140.0f, avail.X * 0.28f));
 
-        ImGui.BeginChild("##model_folders", new Vec2(leftW, 0), ImGuiChildFlags.Borders);
+        ig.BeginChild("##model_folders", new Vec2(leftW, 0), ImGuiChildFlags.Borders);
         GuiFolders();
-        ImGui.EndChild();
+        ig.EndChild();
 
-        ImGui.SameLine();
-        ImGui.BeginChild("##model_browser_main", new Vec2(0, 0));
+        ig.SameLine();
+        ig.BeginChild("##model_browser_main", new Vec2(0, 0));
         GuiModels();
-        ImGui.Separator();
+        ig.Separator();
         GuiTargets();
-        ImGui.EndChild();
+        ig.EndChild();
     }
 
     private void GuiToolbar()
     {
-        if (ImGui.Button("Refresh") && !_loading) RequestRefresh();
-        ImGui.SameLine();
+        if (ig.Button("Refresh") && !_loading) RequestRefresh();
+        ig.SameLine();
         string? filt = FilterText;
-        if (ImGui.InputTextWithHint("##model_filter", "Filter models", ref filt, 256))
+        if (ig.InputTextWithHint("##model_filter", "Filter models", ref filt, 256))
             FilterText = filt;
         if (_loading)
         {
-            ImGui.SameLine();
-            ImGui.TextDisabled("Loading model folders...");
+            ig.SameLine();
+            ig.TextDisabled("Loading model folders...");
         }
     }
 
@@ -88,7 +88,7 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
             string label      = section.Label;
             int count      = Models.TryGetValue(folderName, out List<string>? items) ? items.Count : 0;
             bool selected   = folderName == _selectedFolder;
-            if (ImGui.Selectable($"{label} ({count})", selected))
+            if (ig.Selectable($"{label} ({count})", selected))
                 _selectedFolder = folderName;
         }
     }
@@ -98,13 +98,13 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
         List<string> models = MatchingModels(_selectedFolder);
         if (models.Count == 0)
         {
-            ImGui.TextDisabled("No models in this category");
+            ig.TextDisabled("No models in this category");
             return;
         }
         foreach (string name in models)
         {
             bool selected                                         = name == _selectedModel;
-            if (ImGui.Selectable(name, selected)) _selectedModel = name;
+            if (ig.Selectable(name, selected)) _selectedModel = name;
         }
     }
 
@@ -113,31 +113,31 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
         List<ModelAssignmentTarget> targets = AssignableTargets();
         if (targets.Count == 0)
         {
-            ImGui.TextDisabled("Select a node with model-like inputs to assign directly");
+            ig.TextDisabled("Select a node with model-like inputs to assign directly");
             return;
         }
 
-        ImGui.TextDisabled("Assign to selected node");
+        ig.TextDisabled("Assign to selected node");
         string? model = _selectedModel;
         if (string.IsNullOrEmpty(model))
-            ImGui.TextDisabled("Pick a model above");
+            ig.TextDisabled("Pick a model above");
 
         foreach (ModelAssignmentTarget target in targets)
         {
-            ImGui.Separator();
-            ImGui.Text($"{target.NodeLabel}  {target.PinName}");
-            ImGui.TextDisabled(string.IsNullOrEmpty(target.CurrentValue) ? "(empty)" : target.CurrentValue);
+            ig.Separator();
+            ig.Text($"{target.NodeLabel}  {target.PinName}");
+            ig.TextDisabled(string.IsNullOrEmpty(target.CurrentValue) ? "(empty)" : target.CurrentValue);
             if (!string.IsNullOrEmpty(target.FolderHint))
             {
-                ImGui.SameLine();
-                ImGui.TextDisabled($"[{target.FolderHint}]");
+                ig.SameLine();
+                ig.TextDisabled($"[{target.FolderHint}]");
             }
 
             bool canAssign = !string.IsNullOrEmpty(model);
-            if (!canAssign) ImGui.BeginDisabled();
-            if (ImGui.Button($"Assign##{target.NodeId}:{target.PinName}") && model is not null)
+            if (!canAssign) ig.BeginDisabled();
+            if (ig.Button($"Assign##{target.NodeId}:{target.PinName}") && model is not null)
                 AssignModel(target, model);
-            if (!canAssign) ImGui.EndDisabled();
+            if (!canAssign) ig.EndDisabled();
         }
     }
 

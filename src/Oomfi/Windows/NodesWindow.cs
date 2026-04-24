@@ -6,6 +6,7 @@
 // (one class, one file, filename = classname) even though the source module
 // was named node_editor_window.py.
 
+using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using Vibekit.Canvas;
@@ -415,7 +416,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
                    ("queue_placement", routing.QueuePlacement)))
         {
             GuiSettingsButton();
-            ImGui.SameLine();
+            ig.SameLine();
             GuiCanvasTransformButton();
             if (routing.TopToolbarMode == TopToolbarMode.Inline)
             {
@@ -437,16 +438,16 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
             }
             if (_showPalette && widget is not null)
             {
-                Vector2 avail        = ImGui.GetContentRegionAvail();
+                Vec2 avail        = ig.GetContentRegionAvail();
                 float     paletteWidth = MathF.Min(PALETTE_WIDTH, avail.X * 0.4f);
                 using (WindowSpan("nodes.editor.palette", "nodes.editor.palette", ("width", paletteWidth)))
                 {
-                    ImGui.BeginChild("palette", new Vec2(paletteWidth, avail.Y), ImGuiChildFlags.Borders);
+                    ig.BeginChild("palette", new Vec2(paletteWidth, avail.Y), ImGuiChildFlags.Borders);
                     GuiPalette();
-                    ImGui.EndChild();
+                    ig.EndChild();
                 }
 
-                ImGui.SameLine();
+                ig.SameLine();
                 using (WindowSpan("nodes.editor.canvas", "nodes.editor.canvas"))
                 {
                     GuiEditorCanvas(widget, "editor");
@@ -511,87 +512,87 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     private void GuiTopToolbar()
     {
         NodeToolsGui.GuiTitle();
-        ImGui.SameLine();
+        ig.SameLine();
         NodeToolsGui.GuiPanel(_widget, _showPalette, SetPaletteVisible);
-        ImGui.Separator();
+        ig.Separator();
     }
 
     private void GuiSettingsButton()
     {
-        if (ImGui.SmallButton("Settings"))
-            ImGui.OpenPopup("##nodes_window_settings");
-        if (ImGui.BeginPopup("##nodes_window_settings"))
+        if (ig.SmallButton("Settings"))
+            ig.OpenPopup("##nodes_window_settings");
+        if (ig.BeginPopup("##nodes_window_settings"))
         {
-            ImGui.TextDisabled("Top toolbar");
+            ig.TextDisabled("Top toolbar");
             CanvasChromeRouting routing = GetCanvasChromeRouting();
-            if (ImGui.RadioButton("Inline in window", routing.TopToolbarMode == TopToolbarMode.Inline))
+            if (ig.RadioButton("Inline in window", routing.TopToolbarMode == TopToolbarMode.Inline))
                 UpdateCanvasChromeRouting(TopToolbarMode.Inline);
-            if (ImGui.RadioButton("Floating over canvas", routing.TopToolbarMode == TopToolbarMode.Floating))
+            if (ig.RadioButton("Floating over canvas", routing.TopToolbarMode == TopToolbarMode.Floating))
                 UpdateCanvasChromeRouting(TopToolbarMode.Floating);
-            if (ImGui.RadioButton("Hidden", routing.TopToolbarMode == TopToolbarMode.Off))
+            if (ig.RadioButton("Hidden", routing.TopToolbarMode == TopToolbarMode.Off))
                 UpdateCanvasChromeRouting(TopToolbarMode.Off);
-            ImGui.Separator();
-            ImGui.TextDisabled($"Queue placement: {routing.QueuePlacement}");
-            ImGui.EndPopup();
+            ig.Separator();
+            ig.TextDisabled($"Queue placement: {routing.QueuePlacement}");
+            ig.EndPopup();
         }
     }
 
     private void GuiCanvasTransformButton()
     {
-        ImGui.BeginDisabled(_widget is null);
-        if (ImGui.SmallButton("View"))
+        ig.BeginDisabled(_widget is null);
+        if (ig.SmallButton("View"))
             _widget?.NavigateToContent(0.0f);
-        ImGui.EndDisabled();
+        ig.EndDisabled();
     }
 
     private void GuiEditorCanvas(NodeEditorWidget? widget, string childId)
     {
-        ImGui.BeginChild(childId, new Vec2(0.0f, 0.0f));
+        ig.BeginChild(childId, new Vec2(0.0f, 0.0f));
         if (widget is not null)
         {
             widget.Gui();
             GuiGalleryDropTarget();
-            _pendingGizmoCtx = GizmoContext.BuildWindowGizmoContext(widget.Canvas.View, ImGui.GetContentRegionAvail());
+            _pendingGizmoCtx = GizmoContext.BuildWindowGizmoContext(widget.Canvas.View, ig.GetContentRegionAvail());
         }
         else
         {
-            Vector2 avail = ImGui.GetContentRegionAvail();
-            ImGui.Dummy(new Vec2(MathF.Max(1.0f, avail.X), MathF.Max(1.0f, avail.Y)));
+            Vector2 avail = ig.GetContentRegionAvail();
+            ig.Dummy(new Vec2(MathF.Max(1.0f, avail.X), MathF.Max(1.0f, avail.Y)));
             DrawEditorOverlay("No workflow loaded", "Connect to ComfyUI or open a workflow to start editing.");
             _pendingGizmoCtx = null;
         }
-        ImGui.EndChild();
+        ig.EndChild();
     }
 
     private void DrawEditorOverlay(string title, string detail)
     {
-        ImDrawListPtr drawList   = ImGui.GetWindowDrawList();
-        Vector2       windowPos  = ImGui.GetWindowPos();
-        Vector2       windowSize = ImGui.GetWindowSize();
+        ImDrawListPtr drawList   = ig.GetWindowDrawList();
+        Vector2       windowPos  = ig.GetWindowPos();
+        Vector2       windowSize = ig.GetWindowSize();
         if (windowSize.X <= 1.0f || windowSize.Y <= 1.0f) return;
 
-        Vector2 titleSize  = ImGui.CalcTextSize(title);
-        Vector2 detailSize = ImGui.CalcTextSize(detail);
+        Vector2 titleSize  = ig.CalcTextSize(title);
+        Vector2 detailSize = ig.CalcTextSize(detail);
         float     boxW       = MathF.Min(windowSize.X - 24.0f, MathF.Max(titleSize.X, detailSize.X) + 44.0f);
         float     boxH       = titleSize.Y + detailSize.Y + 30.0f;
         if (boxW <= 1.0f || boxH <= 1.0f) return;
 
         Vec2 boxMin = new(windowPos.X + (windowSize.X - boxW) * 0.5f, windowPos.Y + (windowSize.Y - boxH) * 0.5f);
         Vec2 boxMax = new(boxMin.X + boxW, boxMin.Y + boxH);
-        drawList.AddRectFilled(boxMin, boxMax, ImGui.GetColorU32(new Vec4(0.08f, 0.06f, 0.07f, 0.84f)), 8.0f);
-        drawList.AddRect(boxMin, boxMax, ImGui.GetColorU32(new Vec4(1.0f, 1.0f, 1.0f, 0.18f)), 8.0f);
+        drawList.AddRectFilled(boxMin, boxMax, ig.GetColorU32(new Vec4(0.08f, 0.06f, 0.07f, 0.84f)), 8.0f);
+        drawList.AddRect(boxMin, boxMax, ig.GetColorU32(new Vec4(1.0f, 1.0f, 1.0f, 0.18f)), 8.0f);
         drawList.AddText(new Vec2(boxMin.X + (boxW - titleSize.X) * 0.5f, boxMin.Y + 8.0f),
-            ImGui.GetColorU32(new Vec4(1.0f, 1.0f, 1.0f, 0.94f)), title);
+            ig.GetColorU32(new Vec4(1.0f, 1.0f, 1.0f, 0.94f)), title);
         drawList.AddText(new Vec2(boxMin.X + (boxW - detailSize.X) * 0.5f, boxMin.Y + titleSize.Y + 14.0f),
-            ImGui.GetColorU32(new Vec4(1.0f, 1.0f, 1.0f, 0.68f)), detail);
+            ig.GetColorU32(new Vec4(1.0f, 1.0f, 1.0f, 0.68f)), detail);
     }
 
     private void GuiGalleryDropTarget()
     {
-        ImGui.SetCursorPos(new Vec2(0.0f, 0.0f));
-        ImGui.SetNextItemAllowOverlap();
-        ImGui.InvisibleButton("##gallery_drop", ImGui.GetWindowSize());
-        if (!ImGui.BeginDragDropTarget()) return;
+        ig.SetCursorPos(new Vec2(0.0f, 0.0f));
+        ig.SetNextItemAllowOverlap();
+        ig.InvisibleButton("##gallery_drop", ig.GetWindowSize());
+        if (!ig.BeginDragDropTarget()) return;
         try
         {
             int? dragId = AcceptIntPayload("GALLERY_PNG");
@@ -599,13 +600,13 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         }
         finally
         {
-            ImGui.EndDragDropTarget();
+            ig.EndDragDropTarget();
         }
     }
 
     private static int? AcceptIntPayload(string type)
     {
-        ImGuiPayloadPtr payload = ImGui.AcceptDragDropPayload(type, ImGuiDragDropFlags.None);
+        ImGuiPayloadPtr payload = ig.AcceptDragDropPayload(type, ImGuiDragDropFlags.None);
         if (payload.DataSize < sizeof(int) || payload.Data == IntPtr.Zero) return null;
         byte[] buffer = new byte[Math.Min(payload.DataSize, sizeof(int))];
         Marshal.Copy(payload.Data, buffer, 0, buffer.Length);
@@ -614,14 +615,14 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
 
     private void GuiPalette()
     {
-        ImGui.SetNextItemWidth(-1.0f);
-        ImGui.InputTextWithHint("##palette_search", "Search nodes...", ref _searchText, 256);
-        ImGui.Separator();
+        ig.SetNextItemWidth(-1.0f);
+        ig.InputTextWithHint("##palette_search", "Search nodes...", ref _searchText, 256);
+        ig.Separator();
 
         NodeEditorWidget? widget = _widget;
         if (widget is null || widget.Model is null)
         {
-            ImGui.TextDisabled("No workflow loaded");
+            ig.TextDisabled("No workflow loaded");
             return;
         }
 
@@ -638,13 +639,13 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
             string label = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
             if (!label.ToLowerInvariant().Contains(query) && !tdef.TypeId.ToLowerInvariant().Contains(query))
                 continue;
-            if (ImGui.Selectable($"{label}##search_{tdef.TypeId}", false))
+            if (ig.Selectable($"{label}##search_{tdef.TypeId}", false))
                 AddNode(tdef.TypeId);
-            if (ImGui.IsItemHovered())
-                ImGui.SetTooltip($"{tdef.TypeId}\n{tdef.Category}");
+            if (ig.IsItemHovered())
+                ig.SetTooltip($"{tdef.TypeId}\n{tdef.Category}");
             count++;
         }
-        if (count == 0) ImGui.TextDisabled("No matching nodes");
+        if (count == 0) ig.TextDisabled("No matching nodes");
     }
 
     private void GuiPaletteTree()
@@ -657,19 +658,19 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     {
         foreach ((string name, CategoryNode child) in node.Children)
         {
-            if (ImGui.TreeNode(name))
+            if (ig.TreeNode(name))
             {
                 GuiCatNode(child);
-                ImGui.TreePop();
+                ig.TreePop();
             }
         }
         foreach (NodeTypeDef tdef in node.Types)
         {
             string label = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
-            if (ImGui.Selectable($"{label}##cat_{tdef.TypeId}", false))
+            if (ig.Selectable($"{label}##cat_{tdef.TypeId}", false))
                 AddNode(tdef.TypeId);
-            if (ImGui.IsItemHovered() && !string.IsNullOrEmpty(tdef.Description))
-                ImGui.SetTooltip(tdef.Description);
+            if (ig.IsItemHovered() && !string.IsNullOrEmpty(tdef.Description))
+                ig.SetTooltip(tdef.Description);
         }
     }
 

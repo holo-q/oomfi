@@ -92,19 +92,19 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
 
         string?               workflowId = App.ActiveWorkflowId;
         List<OutputEntry> entries    = _outputHistory.GetHistoryEntries(workflowId);
-        if (entries.Count == 0) ImGui.BeginDisabled();
+        if (entries.Count == 0) ig.BeginDisabled();
 
         OutputEntry? current   = ActiveEntry();
         string?      currentId = current?.ID;
-        if (ImGui.Button("Prev"))
+        if (ig.Button("Prev"))
         {
             _log.TraceEvent(
                 "bench.toolbar.action",
                 $"action=prev workflow_id={workflowId} current_entry_id={currentId}");
             _outputHistory.SelectRelativeHistoryEntry(1, workflowId);
         }
-        ImGui.SameLine();
-        if (ImGui.Button("Next"))
+        ig.SameLine();
+        if (ig.Button("Next"))
         {
             _log.TraceEvent(
                 "bench.toolbar.action",
@@ -112,10 +112,10 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
             _outputHistory.SelectRelativeHistoryEntry(-1, workflowId);
         }
 
-        if (entries.Count == 0) ImGui.EndDisabled();
+        if (entries.Count == 0) ig.EndDisabled();
 
-        ImGui.SameLine();
-        if (App.WindowSet.history is not null && ImGui.Button("History"))
+        ig.SameLine();
+        if (App.WindowSet.history is not null && ig.Button("History"))
         {
             _log.TraceEvent(
                 "bench.toolbar.action",
@@ -123,7 +123,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
             App.OpenWindow(App.WindowSet.history);
         }
 
-        ImGui.Separator();
+        ig.Separator();
     }
 
     private static WorkflowOutputHistory ResolveOutputHistory(OomfiApp app)

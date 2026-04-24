@@ -46,21 +46,21 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
             NodeEditorWidget? widget = editor?.ActiveWidget;
             if (widget is null)
             {
-                ImGui.TextDisabled("No editor active");
+                ig.TextDisabled("No editor active");
                 return;
             }
 
             WorkflowGraph? workflow = App.Workflow;
             if (workflow is null)
             {
-                ImGui.TextDisabled("No workflow loaded");
+                ig.TextDisabled("No workflow loaded");
                 return;
             }
 
             List<string> selectedNodes = widget.SelectedNodes;
             if (selectedNodes.Count == 0)
             {
-                ImGui.TextDisabled("Select a node to edit properties");
+                ig.TextDisabled("Select a node to edit properties");
                 return;
             }
 
@@ -68,7 +68,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
             GraphNode? node   = workflow.GetNode(nodeId);
             if (node is null)
             {
-                ImGui.TextDisabled($"Node {nodeId} not found");
+                ig.TextDisabled($"Node {nodeId} not found");
                 log.TraceWarn("properties.node_missing", $"node={nodeId}");
                 return;
             }
@@ -78,21 +78,21 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
                 ? node.typeId
                 : typeDef.Label;
 
-            ImGui.TextUnformatted(label);
-            ImGui.TextDisabled($"ID: {nodeId}  Type: {node.typeId}");
+            ig.TextUnformatted(label);
+            ig.TextDisabled($"ID: {nodeId}  Type: {node.typeId}");
             if (typeDef is not null && !string.IsNullOrWhiteSpace(typeDef.Description))
             {
                 string description = typeDef.Description
                     .Replace("[missing-node] ", "", StringComparison.Ordinal)
                     .Trim();
                 if (description.Length > 0)
-                    ImGui.TextWrapped(description);
+                    ig.TextWrapped(description);
             }
-            ImGui.Separator();
+            ig.Separator();
 
             if (typeDef is null)
             {
-                ImGui.TextDisabled("No type definition available");
+                ig.TextDisabled("No type definition available");
                 return;
             }
 
@@ -107,7 +107,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
             }
 
             if (rendered == 0)
-                ImGui.TextDisabled("No editable parameters");
+                ig.TextDisabled("No editable parameters");
         }
         finally
         {
@@ -118,18 +118,18 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
     /// <summary>Render a single parameter: label + full-width widget.</summary>
     private void GuiParam(WorkflowGraph workflow, string nodeId, PinDef pin, IReadOnlyDictionary<string, NodeValue> parameters)
     {
-        ImGui.PushID(pin.Name);
+        ig.PushID(pin.Name);
         try
         {
             ParamEditContext ctx = ComfyParamSurfaceHelpers.CreateEditContext(workflow, nodeId, parameters);
             _params.GuiParamLabel(pin);
             GuiBrowseButton(pin);
             _params.GuiParamControl(ctx, pin);
-            ImGui.Spacing();
+            ig.Spacing();
         }
         finally
         {
-            ImGui.PopID();
+            ig.PopID();
         }
     }
 
@@ -139,8 +139,8 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
         if (browser is null || !ComfyParamSurfaceHelpers.LooksLikeModelParam(pin))
             return;
 
-        ImGui.SameLine();
-        if (!ImGui.SmallButton("Browse")) return;
+        ig.SameLine();
+        if (!ig.SmallButton("Browse")) return;
         browser.RequestRefreshIfStale();
         App.OpenWindow(browser);
         log.TraceEffect("properties.model_browser", $"pin={pin.Name}");

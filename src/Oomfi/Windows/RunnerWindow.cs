@@ -36,7 +36,7 @@ public sealed class RunnerWindow : BaseWindow<OomfiApp>
         AppNet? server = _server;
         if (server is null)
         {
-            ImGui.TextDisabled("Runner: server not bound");
+            ig.TextDisabled("Runner: server not bound");
             return;
         }
         // TODO[integration]: GuiRunnerPanel.Gui is still partially stubbed in

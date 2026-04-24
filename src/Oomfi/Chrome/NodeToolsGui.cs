@@ -22,23 +22,23 @@ public static class NodeToolsGui
     public static void GuiTitle(bool subdued = true)
     {
         string label = $"{NodeToolsPanelIcon}  {NodeToolsPanelLabel}";
-        if (subdued) ImGui.TextDisabled(label);
-        else ImGui.Text(label);
+        if (subdued) ig.TextDisabled(label);
+        else ig.Text(label);
     }
 
     /// <summary>Render the node-tools controls row inside an inline or strip host.</summary>
     public static void GuiPanel(object? widget, bool paletteVisible, Action<bool> onPaletteToggle)
     {
         bool pal = paletteVisible;
-        if (ImGui.Checkbox("Palette", ref pal)) onPaletteToggle(pal);
+        if (ig.Checkbox("Palette", ref pal)) onPaletteToggle(pal);
 
-        ImGui.SameLine();
-        ImGui.BeginDisabled(widget is null);
+        ig.SameLine();
+        ig.BeginDisabled(widget is null);
         // TODO[integration]: NodeEditorWidget.NavigateToContent() (W9)
-        if (ImGui.Button("Fit") && widget is not null)
+        if (ig.Button("Fit") && widget is not null)
         { /* widget.NavigateToContent(); */
         }
-        ImGui.EndDisabled();
+        ig.EndDisabled();
     }
 
     /// <summary>Compose the shared nodes top-toolbar strip from reusable sections.</summary>

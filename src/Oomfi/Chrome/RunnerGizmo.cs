@@ -81,8 +81,8 @@ public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
     public override bool GuiConfig()
     {
         bool changed                                                           = false;
-        if (ImGui.Checkbox("Compact layout", ref _compact)) changed           = true;
-        if (ImGui.Checkbox("Show progress rails", ref _showProgress)) changed = true;
+        if (ig.Checkbox("Compact layout", ref _compact)) changed           = true;
+        if (ig.Checkbox("Show progress rails", ref _showProgress)) changed = true;
         return changed;
     }
 
@@ -130,7 +130,7 @@ public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
 
         if (server is not null && view is not null)
         {
-            if (showNodeTools) ImGui.SameLine();
+            if (showNodeTools) ig.SameLine();
             GuiRunnerPanel.GuiToolbarSection(server, view, compact);
             if (_showProgress)
                 GuiRunnerPanel.GuiProgressStrip(view);

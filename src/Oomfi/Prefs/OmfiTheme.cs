@@ -133,9 +133,9 @@ public sealed class OmfiThemeChromeProvider : ChromeRailProvider
     {
         // TODO[integration]: ImGui.CalcTextSize returns Vec2; use current
         // style's frame padding once Vibekit.Core exposes Im.Style helper.
-        float padded = ImGui.CalcTextSize(_theme.GetModeIcon()).X +
-                       ImGui.GetStyle().FramePadding.X * 2f;
-        return Math.Max(ImGui.GetFrameHeight(), padded);
+        float padded = ig.CalcTextSize(_theme.GetModeIcon()).X +
+                       ig.GetStyle().FramePadding.X * 2f;
+        return Math.Max(ig.GetFrameHeight(), padded);
     }
 
     // TODO[integration]: ChromeRailProvider interface + ChromeRailItem + ChromeRailStrip

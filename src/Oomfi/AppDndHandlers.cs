@@ -51,7 +51,7 @@ public sealed class AppDndHandlers
     /// <summary>Sample modifier keys each frame for drop classification.</summary>
     public void CaptureModifiers()
     {
-        ImGuiIOPtr      io   = ImGui.GetIO();
+        ImGuiIOPtr      io   = ig.GetIO();
         HashSet<string> mods = new();
         if (io.KeyShift) mods.Add("shift");
         if (io.KeyCtrl) mods.Add("ctrl");

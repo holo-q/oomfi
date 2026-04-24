@@ -101,7 +101,7 @@ public static class QueuePeek
     {
         if (!state.Visible)
         {
-            ImGui.TextDisabled(emptyHint);
+            ig.TextDisabled(emptyHint);
             return;
         }
 
@@ -109,7 +109,7 @@ public static class QueuePeek
 
         if (state.Executing)
         {
-            ImGui.TextDisabled("Running");
+            ig.TextDisabled("Running");
             List<QueueItem>? running = status?.Running;
             if (running is not null && running.Count > 0)
             {
@@ -136,11 +136,11 @@ public static class QueuePeek
 
         if (state.QueuedCount > 0)
         {
-            if (state.Executing) ImGui.Spacing();
+            if (state.Executing) ig.Spacing();
             List<QueueItem>? pending = status?.Pending;
             if (pending is not null && pending.Count > 0)
             {
-                ImGui.TextDisabled("Pending");
+                ig.TextDisabled("Pending");
                 int limit = Math.Min(pending.Count, maxPending);
                 for (int i = 0; i < limit; i++)
                 {
@@ -155,7 +155,7 @@ public static class QueuePeek
             }
             else
             {
-                ImGui.TextDisabled("Queue");
+                ig.TextDisabled("Queue");
                 GuiLiveQueuedCount(state.QueuedCount, state.Executing);
             }
         }
@@ -172,13 +172,13 @@ public static class QueuePeek
     {
         if (status is null)
         {
-            ImGui.TextDisabled("Fetching queue snapshot...");
+            ig.TextDisabled("Fetching queue snapshot...");
             return;
         }
 
         if (status.Running.Count > 0)
         {
-            ImGui.TextDisabled("Running");
+            ig.TextDisabled("Running");
             for (int i = 0; i < status.Running.Count; i++)
             {
                 GuiQueueItem(
@@ -193,8 +193,8 @@ public static class QueuePeek
 
         if (status.Pending.Count > 0)
         {
-            if (status.Running.Count > 0) ImGui.Spacing();
-            ImGui.TextDisabled("Pending");
+            if (status.Running.Count > 0) ig.Spacing();
+            ig.TextDisabled("Pending");
             int limit = Math.Min(status.Pending.Count, maxPending);
             for (int i = 0; i < limit; i++)
             {
@@ -209,7 +209,7 @@ public static class QueuePeek
         }
         else if (status.Running.Count == 0)
         {
-            ImGui.TextDisabled(emptyHint);
+            ig.TextDisabled(emptyHint);
         }
     }
 
@@ -230,19 +230,19 @@ public static class QueuePeek
             statusText = run.Status;
         }
 
-        ImGui.Text(ShortPrompt(promptId, "current prompt"));
+        ig.Text(ShortPrompt(promptId, "current prompt"));
         if (!string.IsNullOrEmpty(workflowLabelText))
         {
-            ImGui.SameLine();
-            ImGui.TextDisabled(workflowLabelText);
+            ig.SameLine();
+            ig.TextDisabled(workflowLabelText);
         }
-        ImGui.SameLine();
-        ImGui.TextDisabled(statusText);
+        ig.SameLine();
+        ig.TextDisabled(statusText);
 
         if (onReveal is not null && !string.IsNullOrEmpty(promptId))
         {
-            ImGui.SameLine();
-            if (ImGui.SmallButton("Show"))
+            ig.SameLine();
+            if (ig.SmallButton("Show"))
             {
                 log.TraceEvent(
                     "queue.peek.reveal.clicked",
@@ -257,7 +257,7 @@ public static class QueuePeek
     {
         string noun   = count == 1 ? "item" : "items";
         string prefix = executing ? "more " : "";
-        ImGui.TextDisabled($"{count} {prefix}{noun} queued");
+        ig.TextDisabled($"{count} {prefix}{noun} queued");
     }
 
     private static void GuiQueueItem(
@@ -268,7 +268,7 @@ public static class QueuePeek
         Action<string>? onReveal,
         Action<string>? onRemove)
     {
-        ImGui.PushID(item.PromptId);
+        ig.PushID(item.PromptId);
         try
         {
             IRunLabel? run               = runForPrompt(item.PromptId);
@@ -282,19 +282,19 @@ public static class QueuePeek
                 statusText = run.Status;
             }
 
-            ImGui.Text($"#{item.Number}  {ShortPrompt(item.PromptId, "")}");
+            ig.Text($"#{item.Number}  {ShortPrompt(item.PromptId, "")}");
             if (!string.IsNullOrEmpty(workflowLabelText))
             {
-                ImGui.SameLine();
-                ImGui.TextDisabled(workflowLabelText);
+                ig.SameLine();
+                ig.TextDisabled(workflowLabelText);
             }
-            ImGui.SameLine();
-            ImGui.TextDisabled(statusText);
+            ig.SameLine();
+            ig.TextDisabled(statusText);
 
             if (onReveal is not null)
             {
-                ImGui.SameLine();
-                if (ImGui.SmallButton("Show"))
+                ig.SameLine();
+                if (ig.SmallButton("Show"))
                 {
                     log.TraceEvent(
                         "queue.item.reveal.clicked",
@@ -307,8 +307,8 @@ public static class QueuePeek
 
             if (onRemove is not null)
             {
-                ImGui.SameLine();
-                if (ImGui.SmallButton("Remove"))
+                ig.SameLine();
+                if (ig.SmallButton("Remove"))
                 {
                     log.TraceEvent(
                         "queue.item.remove.clicked",
@@ -321,7 +321,7 @@ public static class QueuePeek
         }
         finally
         {
-            ImGui.PopID();
+            ig.PopID();
         }
     }
 

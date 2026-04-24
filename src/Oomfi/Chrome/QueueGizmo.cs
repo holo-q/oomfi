@@ -101,10 +101,10 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
     public override bool GuiConfig()
     {
         bool changed = false;
-        ImGui.TextDisabled("Peek density");
-        ImGui.SetNextItemWidth(120);
+        ig.TextDisabled("Peek density");
+        ig.SetNextItemWidth(120);
         int v = _maxPending;
-        if (ImGui.DragInt("Max pending", ref v, 0.2f, PENDING_MIN, PENDING_MAX, "%d"))
+        if (ig.DragInt("Max pending", ref v, 0.2f, PENDING_MIN, PENDING_MAX, "%d"))
         {
             _maxPending = Math.Clamp(v, PENDING_MIN, PENDING_MAX);
             changed     = true;

@@ -42,7 +42,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         AppNet? server = _server;
         if (server is null)
         {
-            ImGui.TextDisabled("Not connected");
+            ig.TextDisabled("Not connected");
             return;
         }
         ServerExecutionView view = server.ExecutionView();
@@ -51,13 +51,13 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         DrainQueue();
 
         GuiStatusLine(view);
-        ImGui.Separator();
+        ig.Separator();
 
         if (view.Executing) GuiExecution(view);
         if (view.Error is not null) GuiError(view);
 
         GuiQueue(server);
-        ImGui.Separator();
+        ig.Separator();
         GuiStats(view);
         GuiServerStats(server);
         GuiControls();
@@ -67,22 +67,22 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
     {
         if (view.Reconnecting)
         {
-            ImGui.TextColored(new Vec4(1.0f, 0.75f, 0.2f, 1.0f), "Reconnecting");
+            ig.TextColored(new Vec4(1.0f, 0.75f, 0.2f, 1.0f), "Reconnecting");
         }
         else if (!view.Connected)
         {
-            ImGui.TextDisabled("Disconnected");
+            ig.TextDisabled("Disconnected");
         }
         else if (view.Executing)
         {
-            ImGui.TextColored(colExecuting, "Executing");
+            ig.TextColored(colExecuting, "Executing");
         }
         else
         {
-            ImGui.Text("Idle");
+            ig.Text("Idle");
         }
-        ImGui.SameLine();
-        ImGui.TextDisabled($"Queue: {view.QueueRemaining}");
+        ig.SameLine();
+        ig.TextDisabled($"Queue: {view.QueueRemaining}");
     }
 
     private static void GuiExecution(ServerExecutionView view)
@@ -91,25 +91,25 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         if (!string.IsNullOrEmpty(promptId))
         {
             string shortId = promptId.Length > 16 ? $"{promptId[..12]}..." : promptId;
-            ImGui.Text($"Prompt: {shortId}");
+            ig.Text($"Prompt: {shortId}");
         }
 
         if (!string.IsNullOrEmpty(view.NodeId))
         {
-            ImGui.Text($"Node: {view.NodeId}");
+            ig.Text($"Node: {view.NodeId}");
             string overlay = $"{view.ProgressValue}/{view.ProgressMax}";
-            ImGui.ProgressBar((float)view.Progress, new Vec2(-1, 0), overlay);
+            ig.ProgressBar((float)view.Progress, new Vec2(-1, 0), overlay);
         }
-        ImGui.Spacing();
+        ig.Spacing();
     }
 
     private static void GuiError(ServerExecutionView view)
     {
         ExecutionError? err = view.Error;
         if (err is null) return;
-        ImGui.Separator();
-        ImGui.TextColored(colError, "Last Error:");
-        ImGui.TextWrapped($"{err.NodeType} ({err.NodeId}): {err.ExceptionMessage}");
+        ig.Separator();
+        ig.TextColored(colError, "Last Error:");
+        ig.TextWrapped($"{err.NodeType} ({err.NodeId}): {err.ExceptionMessage}");
     }
 
     private void GuiQueue(AppNet server)
@@ -121,32 +121,32 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
     }
 
     private static void GuiStats(ServerExecutionView view) =>
-        ImGui.Text($"Cached: {view.CachedCount}  Executed: {view.ExecutedCount}");
+        ig.Text($"Cached: {view.CachedCount}  Executed: {view.ExecutedCount}");
 
     private static void GuiServerStats(AppNet server)
     {
         SystemStats? stats = server.SystemStats;
         if (stats is null) return;
-        ImGui.Separator();
-        ImGui.TextDisabled("Server");
+        ig.Separator();
+        ig.TextDisabled("Server");
         if (!string.IsNullOrEmpty(stats.ComfyuiVersion))
-            ImGui.TextDisabled($"ComfyUI {stats.ComfyuiVersion}");
+            ig.TextDisabled($"ComfyUI {stats.ComfyuiVersion}");
         if (stats.Devices.Count == 0) return;
         DeviceInfo device   = stats.Devices[0];
         double     totalGib = device.VramTotal != 0 ? device.VramTotal / Math.Pow(1024, 3) : 0.0;
         double     usedGib  = device.VramTotal != 0 ? device.VramUsed / Math.Pow(1024, 3) : 0.0;
-        ImGui.Text($"{device.Name}: {usedGib:F1} / {totalGib:F1} GiB");
+        ig.Text($"{device.Name}: {usedGib:F1} / {totalGib:F1} GiB");
     }
 
     private void GuiControls()
     {
-        if (ImGui.Button("Clear Queue") && _server is not null)
+        if (ig.Button("Clear Queue") && _server is not null)
             _server.ClearQueue();
-        ImGui.SameLine();
-        if (ImGui.Button("Free Memory") && _server is not null)
+        ig.SameLine();
+        if (ig.Button("Free Memory") && _server is not null)
             _server.FreeMemory();
-        ImGui.SameLine();
-        if (ImGui.Button("Refresh"))
+        ig.SameLine();
+        if (ig.Button("Refresh"))
         {
             _lastPollAt = 0.0;
             PollQueue(true);
@@ -162,13 +162,13 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
     {
         if (status is null)
         {
-            ImGui.TextDisabled("Fetching queue snapshot...");
+            ig.TextDisabled("Fetching queue snapshot...");
             return;
         }
 
         if (status.Running.Count > 0)
         {
-            ImGui.TextDisabled("Running");
+            ig.TextDisabled("Running");
             for (int i = 0; i < status.Running.Count; i++)
             {
                 GuiQueueItem(status.Running[i], true, onReveal, null);
@@ -177,8 +177,8 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
 
         if (status.Pending.Count > 0)
         {
-            if (status.Running.Count > 0) ImGui.Spacing();
-            ImGui.TextDisabled("Pending");
+            if (status.Running.Count > 0) ig.Spacing();
+            ig.TextDisabled("Pending");
             int limit = Math.Min(status.Pending.Count, maxPending);
             for (int i = 0; i < limit; i++)
             {
@@ -187,7 +187,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         }
         else if (status.Running.Count == 0)
         {
-            ImGui.TextDisabled(emptyHint);
+            ig.TextDisabled(emptyHint);
         }
     }
 
@@ -197,7 +197,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         Action<string>? onReveal,
         Action<string>? onRemove)
     {
-        ImGui.PushID(item.PromptId);
+        ig.PushID(item.PromptId);
         try
         {
             PromptRun? run           = _outputHistory.RunForPrompt(item.PromptId);
@@ -212,19 +212,19 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
             }
 
             string promptShort = item.PromptId.Length > 12 ? item.PromptId[..12] : item.PromptId;
-            ImGui.Text($"#{item.Number}  {promptShort}");
+            ig.Text($"#{item.Number}  {promptShort}");
             if (!string.IsNullOrEmpty(workflowLabel))
             {
-                ImGui.SameLine();
-                ImGui.TextDisabled(workflowLabel);
+                ig.SameLine();
+                ig.TextDisabled(workflowLabel);
             }
-            ImGui.SameLine();
-            ImGui.TextDisabled(statusText);
+            ig.SameLine();
+            ig.TextDisabled(statusText);
 
             if (onReveal is not null)
             {
-                ImGui.SameLine();
-                if (ImGui.SmallButton("Show"))
+                ig.SameLine();
+                if (ig.SmallButton("Show"))
                 {
                     _log.TraceEvent("queue.item.reveal.clicked",
                         $"prompt_id={item.PromptId} prompt_number={item.Number} running={running} " +
@@ -235,8 +235,8 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
 
             if (onRemove is not null)
             {
-                ImGui.SameLine();
-                if (ImGui.SmallButton("Remove"))
+                ig.SameLine();
+                if (ig.SmallButton("Remove"))
                 {
                     _log.TraceEvent("queue.item.remove.clicked",
                         $"prompt_id={item.PromptId} prompt_number={item.Number} running={running} " +
@@ -247,7 +247,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         }
         finally
         {
-            ImGui.PopID();
+            ig.PopID();
         }
     }
 

@@ -43,14 +43,14 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
             TraceWorkflowTarget(workflow);
             if (workflow is null)
             {
-                ImGui.TextDisabled("No workflow loaded");
+                ig.TextDisabled("No workflow loaded");
                 return;
             }
 
             GuiSettingsPopup();
 
             int shown = 0;
-            ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vec2(8.0f, 0.0f));
+            ig.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vec2(8.0f, 0.0f));
             try
             {
                 List<string> ordered = workflow.ExecutionOrderNodeIds();
@@ -77,11 +77,11 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
             }
             finally
             {
-                ImGui.PopStyleVar();
+                ig.PopStyleVar();
             }
 
             if (shown == 0)
-                ImGui.TextDisabled("No linear controls in this workflow");
+                ig.TextDisabled("No linear controls in this workflow");
         }
         finally
         {
@@ -117,13 +117,13 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
 
     private void GuiSettingsPopup()
     {
-        if (ImGui.SmallButton("Settings"))
-            ImGui.OpenPopup("##drawer_settings");
-        if (!ImGui.BeginPopup("##drawer_settings")) return;
+        if (ig.SmallButton("Settings"))
+            ig.OpenPopup("##drawer_settings");
+        if (!ig.BeginPopup("##drawer_settings")) return;
         try
         {
             bool showMeta = _layout.ShowNodeMeta;
-            if (ImGui.Checkbox("Show ID / Type line", ref showMeta))
+            if (ig.Checkbox("Show ID / Type line", ref showMeta))
             {
                 _log.TraceTransition(
                     "drawer.show_meta",
@@ -135,7 +135,7 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
         }
         finally
         {
-            ImGui.EndPopup();
+            ig.EndPopup();
         }
     }
 
@@ -158,54 +158,54 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
     {
         float labelWidth = 96.0f;
         for (int i = 0; i < inputs.Count; i++)
-            labelWidth = MathF.Max(labelWidth, ImGui.CalcTextSize(inputs[i].Name).X + 18.0f);
+            labelWidth = MathF.Max(labelWidth, ig.CalcTextSize(inputs[i].Name).X + 18.0f);
 
-        ImGui.PushStyleVar(ImGuiStyleVar.ChildRounding, 0.0f);
-        ImGui.PushStyleVar(ImGuiStyleVar.ChildBorderSize, 1.0f);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vec2(12.0f, 10.0f));
-        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vec2(8.0f, 6.0f));
+        ig.PushStyleVar(ImGuiStyleVar.ChildRounding, 0.0f);
+        ig.PushStyleVar(ImGuiStyleVar.ChildBorderSize, 1.0f);
+        ig.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vec2(12.0f, 10.0f));
+        ig.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vec2(8.0f, 6.0f));
         try
         {
             ParamEditContext ctx = ComfyParamSurfaceHelpers.CreateEditContext(workflow, nodeId, parameters);
             CardGrid.BeginChildCard($"##drawer_card_{nodeId}");
             try
             {
-                ImGui.TextUnformatted(title);
+                ig.TextUnformatted(title);
                 if (_layout.ShowNodeMeta)
                 {
                     string meta                      = $"ID: {nodeId}";
                     if (title != nodeTypeId) meta = $"{meta}  Type: {nodeTypeId}";
-                    ImGui.TextDisabled(meta);
-                    ImGui.Separator();
+                    ig.TextDisabled(meta);
+                    ig.Separator();
                 }
 
-                if (ImGui.BeginTable($"##drawer_params_{nodeId}", 2, ImGuiTableFlags.SizingFixedFit))
+                if (ig.BeginTable($"##drawer_params_{nodeId}", 2, ImGuiTableFlags.SizingFixedFit))
                 {
                     try
                     {
-                        ImGui.TableSetupColumn("label", ImGuiTableColumnFlags.WidthFixed, labelWidth);
-                        ImGui.TableSetupColumn("ctrl", ImGuiTableColumnFlags.WidthStretch);
+                        ig.TableSetupColumn("label", ImGuiTableColumnFlags.WidthFixed, labelWidth);
+                        ig.TableSetupColumn("ctrl", ImGuiTableColumnFlags.WidthStretch);
                         for (int i = 0; i < inputs.Count; i++)
                         {
                             PinDef pin = inputs[i];
-                            ImGui.TableNextRow();
-                            ImGui.TableNextColumn();
+                            ig.TableNextRow();
+                            ig.TableNextColumn();
                             _params.GuiParamLabel(pin, true);
-                            ImGui.TableNextColumn();
-                            ImGui.PushID(pin.Name);
+                            ig.TableNextColumn();
+                            ig.PushID(pin.Name);
                             try
                             {
                                 _params.GuiParamControl(ctx, pin);
                             }
                             finally
                             {
-                                ImGui.PopID();
+                                ig.PopID();
                             }
                         }
                     }
                     finally
                     {
-                        ImGui.EndTable();
+                        ig.EndTable();
                     }
                 }
             }
@@ -216,7 +216,7 @@ public sealed class DrawerWindow : BaseWindow<OomfiApp>
         }
         finally
         {
-            ImGui.PopStyleVar(4);
+            ig.PopStyleVar(4);
         }
     }
 

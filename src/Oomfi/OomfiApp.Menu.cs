@@ -160,7 +160,7 @@ public partial class OomfiApp
         // layout — the Oomfi.Prefs namespace disappeared with the Gui+Prefs
         // merge, but the static call target is the same type.
         string text = OmfiThemePrefs.FormatAsCSharp(Prefs.Get<OmfiThemePrefs>());
-        ImGui.SetClipboardText(text);
+        ig.SetClipboardText(text);
         _notifier?.Push("Copied appearance preset literal to clipboard", 2.0);
     }
 
@@ -217,7 +217,7 @@ public partial class OomfiApp
     public bool IsConnected() => _net?.IsConnected ?? false;
     public bool IsDisconnected() => !IsConnected();
     public bool DevUiEnabled() => _devUiEnabled && _hotReloader is not null;
-    public bool CtrlShiftHeld() => ImGui.GetIO().KeyCtrl && ImGui.GetIO().KeyShift;
+    public bool CtrlShiftHeld() => ig.GetIO().KeyCtrl && ig.GetIO().KeyShift;
 
     // ── Bar widget ───────────────────────────────────────────────────────
 
@@ -228,7 +228,7 @@ public partial class OomfiApp
     private void GuiMenuTabs()
     {
         if (_workspace is null) return;
-        ImGui.Separator();
+        ig.Separator();
         List<(string ID, string Name)> items = _workspace.Tabs.Select(t => (ID: t.ID, t.Name)).ToList();
         // TODO[integration]: tab_strip widget. TabStrip.Render(…) isn't in
         // Vibekit.Core.Widgets yet — sibling worker owns the port. When it

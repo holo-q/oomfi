@@ -130,7 +130,7 @@ public static unsafe class Theme
         }
 
         _trace.TraceEvent("fonts.assets_missing", assets);
-        ImGuiIOPtr io = ImGui.GetIO();
+        ImGuiIOPtr io = ig.GetIO();
         io.Fonts.Clear();
         ImFontPtr font   = io.Fonts.AddFontDefault();
         IntPtr       handle = font.NativePtr is null ? IntPtr.Zero : (IntPtr)font.NativePtr;

@@ -61,6 +61,6 @@ public sealed class GalleryWindow : BaseWindow<OomfiApp>
         // TODO[integration]: toolbar (refresh, sort combo, size slider, filenames checkbox),
         // scanner/loader drain, thumbnail grid, selection, preview, metadata display,
         // drag-to-load workflow drop.
-        ImGui.TextDisabled("Gallery: port in progress");
+        ig.TextDisabled("Gallery: port in progress");
     }
 }

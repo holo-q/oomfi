@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Oomfi;
 
 /// <summary>
@@ -38,19 +40,19 @@ public sealed class PreviewWindow : BaseWindow<OomfiApp>
     /// <summary>Main content: large image area + gallery strip at the bottom.</summary>
     public override void GUI_Inside()
     {
-        Vector2     avail     = ImGui.GetContentRegionAvail();
+        Vec2     avail     = ig.GetContentRegionAvail();
         const float GALLERY_H = 80.0f;
 
         float imgH = MathF.Max(avail.Y - GALLERY_H - 4, 100.0f);
-        ImGui.BeginChild("preview_main", new Vec2(0, imgH));
+        ig.BeginChild("preview_main", new Vec2(0, imgH));
         GuiMainImage();
-        ImGui.EndChild();
+        ig.EndChild();
 
-        ImGui.Separator();
+        ig.Separator();
 
-        ImGui.BeginChild("gallery", new Vec2(0, 0), ImGuiChildFlags.AutoResizeY);
+        ig.BeginChild("gallery", new Vec2(0, 0), ImGuiChildFlags.AutoResizeY);
         GuiGallery();
-        ImGui.EndChild();
+        ig.EndChild();
     }
 
     /// <summary>
@@ -66,13 +68,13 @@ public sealed class PreviewWindow : BaseWindow<OomfiApp>
     /// <summary>Centered 'No image' text when nothing has been generated yet.</summary>
     private static void GuiEmptyPlaceholder()
     {
-        Vector2      avail = ImGui.GetContentRegionAvail();
-        Vector2      cur   = ImGui.GetCursorPos();
+        Vector2      avail = ig.GetContentRegionAvail();
+        Vector2      cur   = ig.GetCursorPos();
         const string TEXT  = "No image";
-        Vector2      tsz   = ImGui.CalcTextSize(TEXT);
-        ImGui.SetCursorPos(new Vec2(cur.X + (avail.X - tsz.X) * 0.5f,
+        Vector2      tsz   = ig.CalcTextSize(TEXT);
+        ig.SetCursorPos(new Vec2(cur.X + (avail.X - tsz.X) * 0.5f,
             cur.Y + (avail.Y - tsz.Y) * 0.5f));
-        ImGui.TextDisabled(TEXT);
+        ig.TextDisabled(TEXT);
     }
 
     /// <summary>
@@ -82,6 +84,6 @@ public sealed class PreviewWindow : BaseWindow<OomfiApp>
     private void GuiGallery()
     {
         // TODO[integration]: output history entries — see OutputHistory (W14).
-        ImGui.TextDisabled("Results will appear here");
+        ig.TextDisabled("Results will appear here");
     }
 }

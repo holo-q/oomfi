@@ -78,29 +78,29 @@ public sealed class ConsoleWindow : BaseWindow<OomfiApp>
 
     public override void GUI_Inside()
     {
-        if (ImGui.Button("Clear")) _entries.Clear();
-        ImGui.SameLine();
-        ImGui.Checkbox("Auto-scroll", ref _autoScroll);
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(200);
-        ImGui.InputText("##filter", ref _filterText, 256);
-        ImGui.SameLine();
-        ImGui.TextDisabled($"{_entries.Count} entries");
-        ImGui.Separator();
+        if (ig.Button("Clear")) _entries.Clear();
+        ig.SameLine();
+        ig.Checkbox("Auto-scroll", ref _autoScroll);
+        ig.SameLine();
+        ig.SetNextItemWidth(200);
+        ig.InputText("##filter", ref _filterText, 256);
+        ig.SameLine();
+        ig.TextDisabled($"{_entries.Count} entries");
+        ig.Separator();
 
-        ImGui.BeginChild("log_area", new Vec2(0, 0));
+        ig.BeginChild("log_area", new Vec2(0, 0));
 
         string filt = _filterText.ToLowerInvariant();
         foreach (LogEntry e in _entries)
         {
             if (filt.Length > 0 && !e.Text.ToLowerInvariant().Contains(filt)) continue;
             string t = DateTimeOffset.FromUnixTimeMilliseconds((long)(e.Timestamp * 1000)).ToLocalTime().ToString("HH:mm:ss");
-            ImGui.TextColored(e.Color, $"[{t}] {e.Text}");
+            ig.TextColored(e.Color, $"[{t}] {e.Text}");
         }
 
-        if (_autoScroll && ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 20)
-            ImGui.SetScrollHereY(1.0f);
+        if (_autoScroll && ig.GetScrollY() >= ig.GetScrollMaxY() - 20)
+            ig.SetScrollHereY(1.0f);
 
-        ImGui.EndChild();
+        ig.EndChild();
     }
 }

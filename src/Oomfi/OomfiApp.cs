@@ -691,7 +691,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost
             sections.Add(string.Join('\n', lines));
         }
 
-        ImGui.SetClipboardText(string.Join("\n\n", sections));
+        ig.SetClipboardText(string.Join("\n\n", sections));
         _log.TraceEvent(
             "workflow.copy_report",
             $"scope={copyScope} node_count={copiedNodeIds.Count} edge_count={allEdges.Count} " +

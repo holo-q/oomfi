@@ -43,7 +43,7 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
     public override void GUI_Inside()
     {
         GuiToolbar();
-        ImGui.Separator();
+        ig.Separator();
 
         string empty = Scope == "global"
             ? "Outputs from all workflows will appear here"
@@ -169,11 +169,11 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
     private void GuiToolbar()
     {
         GuiChoice("Scope", Scope, HistorySurface.Scopes, SetScope);
-        ImGui.SameLine();
+        ig.SameLine();
         GuiChoice("Presentation", Presentation, HistorySurface.Presentations, SetPresentation);
-        ImGui.SameLine();
+        ig.SameLine();
         GuiActionChoice("Primary click", PrimaryAction, SetPrimaryAction);
-        ImGui.SameLine();
+        ig.SameLine();
         GuiActionChoice("Shift+click", ShiftAction, SetShiftAction);
     }
 
@@ -195,7 +195,7 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
 
         string[] items                                  = new string[values.Count];
         for (int i = 0; i < values.Count; i++) items[i] = values[i];
-        if (ImGui.Combo(label, ref index, items, items.Length))
+        if (ig.Combo(label, ref index, items, items.Length))
             onChanged(values[index]);
     }
 
@@ -210,7 +210,7 @@ public sealed class HistoryWindow : BaseWindow<OomfiApp>
             if (action.Name == current) index = i;
         }
 
-        if (ImGui.Combo(label, ref index, labels, labels.Length))
+        if (ig.Combo(label, ref index, labels, labels.Length))
             onChanged(HistorySurface.Actions[index].Name);
     }
 }
