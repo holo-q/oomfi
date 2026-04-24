@@ -16,7 +16,7 @@
          compat hint) don't fail builds — they're routine during bumps. -->
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <WarningsNotAsErrors>CS1591;CS8618</WarningsNotAsErrors>
-    <NoWarn>$(NoWarn);NU1603;NU1701</NoWarn>
+    <NoWarn>$(NoWarn);NU1603;NU1701;CS8981</NoWarn>
 
     <!-- Analyzers. RunAnalyzersDuringBuild is flipped off in Debug so
          iteration builds skip the ~500ms-per-compile NetAnalyzers pass
@@ -37,9 +37,28 @@
     <!-- Release-time-only: override in specific App projects if AOT desired -->
     <PublishAot>false</PublishAot>
 
+    <!-- SourceLink: disable in Debug — Git.LocateRepository costs ~750ms
+         per project per build and adds zero value during development. -->
+    <EnableSourceLink Condition="'$(Configuration)' == 'Debug'">false</EnableSourceLink>
+    <EnableSourceControlManagerQueries Condition="'$(Configuration)' == 'Debug'">false</EnableSourceControlManagerQueries>
+
     <!-- Ergonomics -->
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AccelerateBuildsInVisualStudio>true</AccelerateBuildsInVisualStudio>
   </PropertyGroup>
+
+  <!-- Shared global usings — same alias set as vibekit's Directory.Build.props.
+       All oomfi projects are GUI-facing (no opt-out needed). -->
+  <ItemGroup>
+    <Using Include="System.Numerics.Vector2" Alias="Vec2" />
+    <Using Include="System.Numerics.Vector3" Alias="Vec3" />
+    <Using Include="System.Numerics.Vector4" Alias="Vec4" />
+    <Using Include="System.Numerics.Matrix4x4" Alias="Mat4" />
+    <Using Include="Silk.NET.Maths.Vector2D&lt;int&gt;" Alias="Vec2i" />
+    <Using Include="Silk.NET.Maths.Vector3D&lt;int&gt;" Alias="Vec3i" />
+    <Using Include="ImGuiNET" />
+    <Using Include="ImGuiNET.ImGui" Alias="ig" />
+    <Using Include="Vibekit.Tracing" />
+  </ItemGroup>
 
 </Project>
