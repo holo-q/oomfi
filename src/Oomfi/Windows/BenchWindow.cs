@@ -68,7 +68,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
             "bench.media.target.detail",
             $"workflow_id={workflowId} workflow_label={App.Workspace.GetLabel(workflowId)} " +
             $"entry_id={entry?.ID} prompt_id={entry?.PromptId} node_id={entry?.NodeId} " +
-            $"selected_output_id={state?.SelectedOutputId} live_preview_id={state?.LivePreview?.ID}");
+            $"selected_output_id={state?.SelectedOutputId} live_preview_id={state?.livePreview?.ID}");
         _lastMediaSignature = signature;
     }
 
@@ -78,7 +78,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
         string?                  workflowId = App.ActiveWorkflowId;
         WorkflowOutputState? state      = _outputHistory.GetWorkflowState(workflowId);
         if (state is null) return null;
-        if (state.LivePreview is not null)
+        if (state.livePreview is not null)
             return $"preview:{state.ActivePromptId ?? workflowId ?? ""}";
 
         OutputEntry? selected = _outputHistory.SelectedOutput(workflowId);

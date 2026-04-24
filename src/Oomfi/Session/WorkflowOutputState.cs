@@ -10,7 +10,12 @@ public sealed class WorkflowOutputState
     public required string            WorkflowId       { get; init; }
     public          string            WorkflowLabel    { get; set; } = string.Empty;
     public          string?           ActivePromptId   { get; set; }
-    public          OutputEntry?      LivePreview      { get; set; }
-    public          List<OutputEntry> Outputs          { get; set; } = new();
+
+    // Runtime slots. Not persisted (WorkflowOutputHistory mutates these
+    // in place as live previews and final outputs stream in), not in the
+    // JSON source-gen context, so fields per project convention.
+    public          OutputEntry?      livePreview;
+    public          List<OutputEntry> outputs          = new();
+
     public          string?           SelectedOutputId { get; set; }
 }

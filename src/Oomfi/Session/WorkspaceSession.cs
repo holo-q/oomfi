@@ -63,10 +63,10 @@ public sealed class WorkspaceSession
             sessionTabs.Add(new WorkflowTabSessionPrefs
             {
                 TabId        = tab.ID,
-                Name         = tab.Name,
-                BirthName    = tab.BirthName,
+                Name         = tab.name,
+                BirthName    = tab.birthName,
                 NameOrigin   = tab.NameOrigin,
-                SavePath     = tab.SavePath,
+                SavePath     = tab.savePath,
                 WorkflowData = workflowData,
                 Editor       = tab.EditorSession ?? new EditorSessionState()
             });

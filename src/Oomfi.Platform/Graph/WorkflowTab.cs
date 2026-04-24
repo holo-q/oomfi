@@ -22,17 +22,22 @@ public sealed class WorkflowTab : IWorkflowTab
     /// </summary>
     public string ID { get; set; } = ShortId();
 
-    /// <summary>Display name shown in the tab strip ("Workflow 1", filename, etc.)</summary>
-    public string Name { get; set; } = string.Empty;
+    /// <summary>Display name shown in the tab strip ("Workflow 1", filename, etc.)
+    /// Pure data slot — not persisted via WorkflowTab itself (WorkspaceSession
+    /// builds WorkflowTabSessionPrefs from these runtime tabs at flush time),
+    /// not in the JSON source-gen context, so a field per project convention.</summary>
+    public string name = string.Empty;
 
-    /// <summary>Contract-facing display label.</summary>
-    public string Label => Name;
+    /// <summary>Contract-facing display label used to satisfy
+    /// <see cref="IWorkflowTab.Label"/>.</summary>
+    public string Label => name;
 
     /// <summary>
     /// Original system-owned untitled name used when managed tabs need to
     /// fall back after their graph no longer matches a naming policy.
+    /// Same non-persistent rationale as <see cref="name"/> — field, not property.
     /// </summary>
-    public string BirthName { get; set; } = string.Empty;
+    public string birthName = string.Empty;
 
     /// <summary>
     /// Whether the tab label is still system-managed or has been claimed
@@ -47,8 +52,10 @@ public sealed class WorkflowTab : IWorkflowTab
     /// <summary>Undo/redo wrapper around the workflow.</summary>
     public UndoStack? Undoable { get; set; }
 
-    /// <summary>Last save/load path for this tab, or null if unsaved.</summary>
-    public string? SavePath { get; set; }
+    /// <summary>Last save/load path for this tab, or null if unsaved.
+    /// Non-persistent runtime slot (WorkspaceSession bundles it into
+    /// WorkflowTabSessionPrefs at flush time), so a field per convention.</summary>
+    public string? savePath;
 
     /// <summary>Persisted node editor camera/selection snapshot.</summary>
     public EditorSessionState? EditorSession { get; set; }
@@ -84,10 +91,10 @@ public static class WorkflowTabTrace
         {
             ["tab_id"]             = tab.ID,
             ["workflow_id"]        = tab.ID,
-            ["tab_name"]           = tab.Name,
-            ["birth_name"]         = string.IsNullOrEmpty(tab.BirthName) ? null : tab.BirthName,
+            ["tab_name"]           = tab.name,
+            ["birth_name"]         = string.IsNullOrEmpty(tab.birthName) ? null : tab.birthName,
             ["name_origin"]        = tab.NameOrigin.ToSerial(),
-            ["save_path"]          = tab.SavePath,
+            ["save_path"]          = tab.savePath,
             ["has_workflow"]       = tab.Workflow is not null,
             ["has_undoable"]       = tab.Undoable is not null,
             ["has_editor_session"] = tab.EditorSession is not null

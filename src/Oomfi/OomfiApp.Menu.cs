@@ -208,7 +208,7 @@ public partial class OomfiApp
     {
         if (_workspace is null) return;
         ig.Separator();
-        List<(string ID, string Name)> items = _workspace.Tabs.Select(t => (ID: t.ID, t.Name)).ToList();
+        List<(string ID, string Name)> items = _workspace.Tabs.Select(t => (ID: t.ID, Name: t.name)).ToList();
         // TODO[integration]: tab_strip widget. TabStrip.Render(…) isn't in
         // Vibekit.Core.Widgets yet — sibling worker owns the port. When it
         // lands restore:

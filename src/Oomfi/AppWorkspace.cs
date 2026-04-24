@@ -137,11 +137,11 @@ public sealed class AppWorkspace : IWorkflowWorkspace
 
     public string? LastSavePath
     {
-        get => Active?.SavePath;
+        get => Active?.savePath;
         set
         {
             WorkflowTab? tab                  = Active;
-            if (tab is not null) tab.SavePath = value;
+            if (tab is not null) tab.savePath = value;
         }
     }
 
@@ -155,7 +155,7 @@ public sealed class AppWorkspace : IWorkflowWorkspace
     {
         if (string.IsNullOrEmpty(wid)) return "";
         WorkflowTab? tab = GetTab(wid);
-        if (tab is not null) return tab.Name;
+        if (tab is not null) return tab.name;
         WorkflowOutputState? state = _outputHistory.GetWorkflowState(wid);
         return state?.WorkflowLabel ?? wid;
     }
@@ -194,25 +194,27 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         WorkflowNameOrigin origin            = nameOrigin ?? WorkflowNameOrigin.Default;
         string                resolvedBirthName = string.IsNullOrEmpty(birthName) ? name : birthName;
         UndoStack          undoable          = new();
-        // WorkflowTab uses plain {get; set;} properties, not positional ctor.
-        // Object-initializer form matches the C# idiom for this DTO shape.
+        // WorkflowTab mixes the IWorkflowTab-required properties (ID, Label,
+        // Workflow) with lowerCamelCase fields for the non-contract data
+        // (name, birthName, savePath). Object-initializer syntax works for
+        // both shapes, so the DTO-style construction below stays idiomatic.
         WorkflowTab tab = new()
         {
             ID            = tabId ?? Guid.NewGuid().ToString("N")[..8],
-            Name          = name,
-            BirthName     = resolvedBirthName,
+            name          = name,
+            birthName     = resolvedBirthName,
             NameOrigin    = origin,
             Workflow      = workflow,
             Undoable      = undoable,
-            SavePath      = savePath,
+            savePath      = savePath,
             EditorSession = editorSession
         };
         _tabs.Add(tab);
-        _outputHistory.EnsureWorkflow(tab.ID, tab.Name);
+        _outputHistory.EnsureWorkflow(tab.ID, tab.name);
         if (tab.NameOrigin == WorkflowNameOrigin.Default)
             RefreshAutoName(tab.ID, "tab_created");
         _log.TraceEvent("workspace.tab.created",
-            $"id={tab.ID} name={tab.Name} restored={editorSession is not null}");
+            $"id={tab.ID} name={tab.name} restored={editorSession is not null}");
         Activate(tab.ID);
         return tab;
     }
@@ -231,12 +233,12 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         string nextName = (name ?? "").Trim();
         if (nextName.Length == 0) return false;
         WorkflowNameOrigin nextOrigin = origin ?? tab.NameOrigin;
-        string                prevName   = tab.Name;
+        string                prevName   = tab.name;
         WorkflowNameOrigin prevOrigin = tab.NameOrigin;
         if (prevName == nextName && prevOrigin == nextOrigin) return false;
-        tab.Name       = nextName;
+        tab.name       = nextName;
         tab.NameOrigin = nextOrigin;
-        _outputHistory.SetWorkflowLabel(tab.ID, tab.Name);
+        _outputHistory.SetWorkflowLabel(tab.ID, tab.name);
         if (prevName != nextName)
         {
             _log.TraceTransition("workspace.workflow_name",
@@ -274,7 +276,7 @@ public sealed class AppWorkspace : IWorkflowWorkspace
         if (tab is null) return false;
         string? prevId = _activeId.Length == 0 ? null : _activeId;
         _activeId = wid;
-        _outputHistory.SetWorkflowLabel(tab.ID, tab.Name);
+        _outputHistory.SetWorkflowLabel(tab.ID, tab.name);
         _log.TraceTransition("workspace.tab",
             prevId ?? "none", wid);
         if (tab.Workflow is not null)
@@ -378,12 +380,12 @@ public sealed class AppWorkspace : IWorkflowWorkspace
             return false;
         }
         Activate(run.WorkflowId);
-        if (run.OutputIds.Count > 0)
+        if (run.outputIds.Count > 0)
         {
             _log.TraceEvent("workspace.prompt.reveal",
                 $"prompt={promptId} workflow={run.WorkflowId} open={openWindow} " +
-                $"outputs={run.OutputIds.Count} result=history_entry");
-            return RevealHistoryEntry(run.OutputIds[^1], openWindow);
+                $"outputs={run.outputIds.Count} result=history_entry");
+            return RevealHistoryEntry(run.outputIds[^1], openWindow);
         }
         if (openWindow is not null) _windowset.OpenNamed(openWindow);
         _log.TraceEvent("workspace.prompt.reveal",
