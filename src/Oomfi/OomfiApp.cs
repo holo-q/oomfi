@@ -82,12 +82,6 @@ public partial class OomfiApp : AppKit, IComfyRenderHost {
     // to permit deferred construction inside OnSetup (Python does that in
     // __init__, but AppKit's OnLoad is the C# equivalent seam).
 
-    // Primary font handle used by oomfi-specific widgets.
-    // TODO these should be base AppKit concern
-    private INodeFont?       _font;
-    private INodeFont?       _fontBold;
-    private INodeFontSource? _nodeFontSource;
-
     // ComfyUI subsystems — bound in OnSetup.
     private NodeRegistry      _nodeRegistry;
     private ComfyNodeRenderer _nodeRenderer;
@@ -281,32 +275,6 @@ public partial class OomfiApp : AppKit, IComfyRenderHost {
         _dnd?.ClearState();
     }
 
-    // ════════════════════════════════════════════════════════════════════
-    // Application lifecycle — AppKit hooks
-    // ════════════════════════════════════════════════════════════════════
-
-    /// <summary>
-    /// Where Python's AppKit would call ``get_window_icon_path``. Points at
-    /// the imported upstream ComfyUI square mark, materialized as a raster
-    /// asset backends can apply at window-creation time.
-    /// </summary>
-    public string GetWindowIconPath() =>
-        Path.Combine(_srcRoot, "gui", "assets", "comfy-window-icon.png"); // TODO property on AppKit, part of the contract
-
-    /// <summary>Python: ``OmfiApp.get_backend_create_options``.</summary>
-    public Dictionary<string, object> GetBackendCreateOptions() {
-        return new Dictionary<string, object> {
-            ["vsync"] = Prefs.Get<PerformancePrefs>().VsyncEnabled
-        };
-    }
-
-    public double? GetTargetFrameDuration() { // TODO property on AppKit, part of the contract
-        int fps = Math.Max(1, Prefs.Get<PerformancePrefs>().TargetFps);
-        return 1.0 / fps;
-    }
-
-    public bool RestoreToolWindowsOnLaunch =>
-        Prefs.Get<StartupPrefs>().RestoreToolWindowsOnLaunch; // TODO property on AppKit, part of the contract
 
     // ════════════════════════════════════════════════════════════════════
     // Node-render delegate + hot-reload rebinding
@@ -391,7 +359,6 @@ public partial class OomfiApp : AppKit, IComfyRenderHost {
         }
         bool replacedHandle = !ReferenceEquals(prior, editor);
         editor.OnGalleryDrop = OnGalleryDrop;
-        editor.FontSource    = _nodeFontSource;
         if (_nodeRenderer is not null) editor.RebindDelegate(_nodeRenderer);
         Dictionary<string, bool> bound   = BindEditorGizmos(editor);
         CanvasChromeRouting      routing = editor.GetCanvasChromeRouting();
@@ -648,27 +615,6 @@ public partial class OomfiApp : AppKit, IComfyRenderHost {
 
     private static string ClipboardJsonDumps(object? value) =>
         JsonSerializer.Serialize(ClipboardJsonable(value));
-
-    // ════════════════════════════════════════════════════════════════════
-    // Font loading
-    // ════════════════════════════════════════════════════════════════════
-
-    /// <summary>
-    /// Load NotoSans TTF fonts for panels and dynamic node-canvas text.
-    /// imgui 1.92 can bake multiple sizes and rasterizer densities from one
-    /// loaded font source. Oomfi therefore loads each source once, rebuilds
-    /// the atlas once, and lets the node editor request zoom-matched baked
-    /// variants at runtime instead of pre-building a manual ladder.
-    /// </summary>
-    public INodeFontSource? SetupFonts() {
-        // The C# font installer is not a separate dependency yet; keep the
-        // font-source lane explicit so NodesWindow can adopt it as soon as
-        // the shared atlas loader lands.
-        _font           = null;
-        _fontBold       = null;
-        _nodeFontSource = null;
-        return _nodeFontSource;
-    }
 
     // ════════════════════════════════════════════════════════════════════
     // Dev tools — hot reload + devtools

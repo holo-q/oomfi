@@ -102,7 +102,7 @@ public partial class OomfiApp
             () => _workspace.ActiveId);
         // TODO this should be in the render delegate
         _nodeImages = new NodeImageStore(
-            notifier!,
+            notifier,
             _nodeRegistry,
             _workspace,
             () => _workspace.ActiveId,
@@ -114,7 +114,7 @@ public partial class OomfiApp
         _fileOps = new WorkflowSessionOps(
             _workspace,
             _nodeRegistry,
-            notifier!,
+            notifier,
             _loadPath);
 
         // Drop router — owns modifier capture and per-path classification
@@ -122,7 +122,7 @@ public partial class OomfiApp
         _dnd = new AppDndHandlers(
             _fileOps,
             _nodeImages,
-            notifier!,
+            notifier,
             () => Prefs.Get<EditorPrefs>(),
             _nodeRegistry);
 
