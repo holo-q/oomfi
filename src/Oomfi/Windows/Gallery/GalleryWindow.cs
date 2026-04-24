@@ -23,10 +23,13 @@ public sealed class GalleryWindow : BaseWindow<OomfiApp>
     private          int                _selectedIndex    = -1;
     private          string             _currentDirectory = "";
 
-    /// <summary>Per-instance view state — thumbnail size, sort order, filename visibility.</summary>
-    // `new` hides BaseWindow.Prefs (typed as WindowPrefs?) so we expose the
-    // concrete type without boxing or a cast on the hot path.
-    public new GalleryWindowPrefs Prefs { get; } = new();
+    /// <summary>
+    /// Per-instance view state — thumbnail size, sort order, filename
+    /// visibility. In-memory only today; plumbing through
+    /// <see cref="BaseWindow.CaptureLayoutState"/> / RestoreLayoutState
+    /// is the next step to make these travel with the active layout preset.
+    /// </summary>
+    public GalleryWindowPrefs Prefs { get; } = new();
 
     /// <summary>
     /// Drag-id → gallery entry map. Populated each frame as thumbnails are
