@@ -1,3 +1,4 @@
+using Vibekit.Platform.Layout;
 using Vibekit.Tracing;
 
 // Port of oomfi/app_event_handlers.py — AppKit lifecycle hooks and devhost
@@ -18,10 +19,10 @@ public partial class OomfiApp
 
     /// <summary>
     /// Periodic session checkpoint for crash-tolerant devhost relaunch.
-    /// Port of Python ``on_persist_state``. Returns true when session state
-    /// changed (and was flushed to the prefs store).
+    /// Captures workspace session and flushes the typed prefs section
+    /// when it changed. Port of Python ``on_persist_state``.
     /// </summary>
-    public bool OnPersistState()
+    public override bool OnPersistState()
     {
         if (_workspace is null) return false;
         bool changed = _workspace.Session.Capture();
@@ -152,9 +153,7 @@ public partial class OomfiApp
         ConnectPalette([]);
         _theme.Apply();
         ConnectChromeRails([_themeChrome, _executionChrome]);
-        ConnectLayout(
-            new OomfiLayoutStore(Prefs),
-            BuiltinLayoutBlueprints.ToDictionary(kv => kv.Key, kv => kv.Value));
+        ConnectLayout(BuiltinLayoutBlueprints.ToDictionary(kv => kv.Key, kv => kv.Value));
 
         ReloadKeybinds();
 

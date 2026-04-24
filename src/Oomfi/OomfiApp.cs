@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -59,7 +58,11 @@ namespace Oomfi;
 ///   Connection flow: Server menu → Connect() → fetch /object_info →
 ///   hydrate registry → create WorkflowGraph → wire into NodesWindow.
 /// </summary>
-public partial class OomfiApp : AppKit, IComfyRenderHost {
+public partial class OomfiApp :
+    AppKit,
+    IComfyRenderHost,
+    Vibekit.Platform.Keybinds.IKeybindProvider,
+    IMenuProvider {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.app");
 
     // --- identity ----------------------------------------------------------
@@ -134,8 +137,6 @@ public partial class OomfiApp : AppKit, IComfyRenderHost {
         // for the file watcher which is dev-only.
         _srcRoot = AppContext.BaseDirectory;
         Title    = TITLE;
-
-        ConfigureTracing();
     }
 
     // Install oomfi's default trace presentation: silence the per-frame
@@ -144,7 +145,7 @@ public partial class OomfiApp : AppKit, IComfyRenderHost {
     // frames on the breadcrumb so the eye can pick the app scope out
     // across 100s of lines. VTR_TRACE_EXCLUDE env overrides still stack
     // on top via TracePolicy.FromEnv, which this call composes with.
-    private static void ConfigureTracing() {
+    protected override void ConfigureTrace() {
         TracePolicy.Configure(
             TracePolicy.FromEnv().WithExclude(
                 // Frame-loop spans that fire every tick and don't carry
@@ -383,6 +384,12 @@ public partial class OomfiApp : AppKit, IComfyRenderHost {
         base.ReloadKeybinds();
         keybinds.Register("default", "escape", Quit);
     }
+
+    public void RegisterKeybinds(Vibekit.Platform.Keybinds.IKeybindBuilder builder) =>
+        RegisterGeneratedKeybinds(builder);
+
+    public void BuildMenu(MenuBuilder builder) =>
+        BuildGeneratedMenu(builder);
 
     // ════════════════════════════════════════════════════════════════════
     // Window creation — port of ``OmfiApp._create_windows``
@@ -635,65 +642,14 @@ public partial class OomfiApp : AppKit, IComfyRenderHost {
     // Cleanup
     // ════════════════════════════════════════════════════════════════════
 
-    /// <summary>Signal the main loop to exit after the current frame.</summary>
+    /// <summary>
+    /// Traced + menu-decorated quit. Base does the actual window close;
+    /// oomfi adds the trace event and File menu surface.
+    /// </summary>
     [MenuCommand("File/Quit", Icon = "power-off")]
-    public void Quit() {
+    public override void Quit() {
         TraceMenuAction("file.quit");
         _log.TraceEvent("app.quit", "requested");
-        RequestQuit();
-    }
-
-    private void RequestQuit() {
-        FieldInfo? field  = typeof(AppKit).GetField("_window", BindingFlags.Instance | BindingFlags.NonPublic);
-        object?    window = field?.GetValue(this);
-        window?.GetType().GetMethod("Close", Type.EmptyTypes)?.Invoke(window, []);
-    }
-
-    private sealed class OomfiLayoutStore : ILayoutStore {
-        private readonly PrefsRegistry      _prefs;
-        private readonly LayoutPresetsPrefs _presets;
-        private readonly ActiveLayoutPrefs  _active;
-
-        public OomfiLayoutStore(PrefsRegistry prefs) {
-            _prefs       = prefs;
-            _presets     = prefs.Get<LayoutPresetsPrefs>();
-            _active      = prefs.Get<ActiveLayoutPrefs>();
-            ActivePreset = _active.Value;
-            Presets      = [];
-            foreach (LayoutPreset p in _presets.Items) {
-                Presets.Add(new Vibekit.Platform.Layout.LayoutPreset {
-                    Name        = p.Name,
-                    IniData     = p.IniData,
-                    OpenWindows = [..p.OpenWindows],
-                    WindowConfig = p.WindowConfig.ToDictionary(
-                        kv => kv.Key,
-                        kv => CloneJsonObject(kv.Value)),
-                    IsBuiltin = p.IsBuiltin
-                });
-            }
-        }
-
-        public List<Vibekit.Platform.Layout.LayoutPreset> Presets      { get; }
-        public string                                     ActivePreset { get; set; } = "";
-
-        public void Write() {
-            _presets.Items.Clear();
-            foreach (Vibekit.Platform.Layout.LayoutPreset p in Presets) {
-                _presets.Items.Add(new LayoutPreset(
-                    p.Name,
-                    p.IniData,
-                    [..p.OpenWindows],
-                    p.WindowConfig.ToDictionary(
-                        kv => kv.Key,
-                        kv => CloneJsonObject(kv.Value)),
-                    p.IsBuiltin));
-            }
-            _prefs.Save(_presets);
-            if (ActivePreset.Length > 0 && _active.Value != ActivePreset) {
-                _prefs.Save(new ActiveLayoutPrefs { Value = ActivePreset });
-            }
-        }
-
-        private static JsonObject CloneJsonObject(JsonObject obj) => (JsonObject)obj.DeepClone();
+        base.Quit();
     }
 }

@@ -305,14 +305,16 @@ public partial class OomfiApp
             if (!presetsByName.TryGetValue(name, out LayoutPreset? preset))
             {
                 seededLayouts.Add(name);
-                preset = new LayoutPreset(
-                    name,
-                    "",
-                    (name == NodesLayoutName
+                preset = new LayoutPreset
+                {
+                    Name        = name,
+                    IniData     = string.Empty,
+                    OpenWindows = (name == NodesLayoutName
                         ? NodesLayoutWindows
                         : BenchLayoutWindows).ToList(),
-                    GetLayoutWindowConfig(blueprint.WindowConfig),
-                    true);
+                    WindowConfig = GetLayoutWindowConfig(blueprint.WindowConfig),
+                    IsBuiltin    = true
+                };
                 presetsSection.Items.Add(preset);
                 presetsByName[name] = preset;
                 continue;
@@ -340,13 +342,11 @@ public partial class OomfiApp
             }
         }
 
-        // TODO[integration]: δ1 (Prefs worker) owns ActiveLayoutPrefs. Its
-        // Value property is currently {get; init;} which blocks mutation
-        // here (CS8852). Once δ1 flips it to a regular setter (see the TODO
-        // in Prefs/WorkflowSessionPrefs.cs), uncomment the guard below.
-        //
-        // if (activeSection.Value.Length == 0)
-        //     activeSection.Value = NodesLayoutName;
+        // Seed the Nodes preset as the default active layout when none has
+        // been chosen yet. Vibekit's ActiveLayoutPrefs defaults to empty
+        // (no app-level opinion); oomfi's opinion is "start on Nodes".
+        if (activeSection.Value.Length == 0)
+            activeSection.Value = NodesLayoutName;
 
         if (seededLayouts.Count > 0 || activeSection.Value != activeBefore)
         {

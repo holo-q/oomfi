@@ -1,12 +1,6 @@
-// TODO[integration]: AppWorkspace, AppWindowSet, NodeRegistry, PrefsRegistry,
-// WorkflowSessionPrefs, WorkflowTabSessionPrefs, ActiveLayoutPrefs are all
-// ported by sibling workers. WorkspaceSession coordinates them on the main
-// thread; the interfaces here are shaped to match the Python contract so
-// integration is a pure reference swap.
-
 using System.Text.Json.Nodes;
 using Oomfi.Platform;
-using Oomfi.Platform;
+using Vibekit.Platform.Layout;
 
 
 namespace Oomfi;

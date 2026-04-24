@@ -1,9 +1,3 @@
-// TODO[integration]: Oomfi.Prefs worker ports the full prefs registry and
-// section types. This file is a forward declaration of the shapes that
-// Oomfi.Session depends on so WorkspaceSession compiles ahead of the
-// Prefs port. When the Prefs worker lands real types, these stubs should
-// be replaced in place (same namespace + same field names).
-
 using System.Text.Json.Nodes;
 using Oomfi.Platform;
 using Vibekit.Nodes;
@@ -61,29 +55,3 @@ public sealed class WorkflowTabSessionPrefs : IEquatable<WorkflowTabSessionPrefs
     public override int GetHashCode() => HashCode.Combine(TabId, Name, BirthName, NameOrigin, SavePath);
 }
 
-/// <summary>
-/// Active dock-layout preset selection. Stub for WorkspaceSession; actual
-/// section is owned by the real prefs worker.
-/// </summary>
-public sealed class ActiveLayoutPrefs : Prefs
-{
-    // Python default is 'Nodes' — mirrors NODES_LAYOUT_NAME in app_layouts.
-    // Kept as a literal here to avoid a cycle: app_layouts imports this
-    // section for migrate_layout_prefs' signature.
-    //
-    // TODO[integration]: OomfiApp.Layouts assigns this property (CS8852);
-    // the init-only setter needs to become a regular setter when the
-    // layout migration code is folded into the integration pass.
-    public string Value { get; set; } = "Nodes";
-}
-
-/// <summary>
-/// Minimum surface WorkspaceSession needs from the prefs registry.
-/// The real implementation (PrefsRegistry) will ship under Vibekit.Platform
-/// by the prefs worker.
-/// </summary>
-public interface IPrefsRegistry
-{
-    T Get<T>() where T : new();
-    void Save<T>(T value);
-}
