@@ -25,9 +25,9 @@ using KeybindManager = Vibekit.Platform.Keybinds.KeybindManager;
 //
 //     OomfiApp.cs                — composition root (this file): ctor, identity,
 //                                  trace presentation, Prefs, shell keybinds,
-//                                  CreateWindows, clipboard, Quit, and the
-//                                  fields that glue everything else together
-//                                  (_windowset, _dnd, _theme, _keybindStore)
+//                                  clipboard, Quit, and the residual glue
+//                                  fields that don't warrant their own partial
+//                                  (_theme, _keybindStore, _themeChrome)
 //     OomfiApp.EventHandlers.cs  — AppKit lifecycle hooks (OnSetup, OnGui, …)
 //     OomfiApp.Menu.cs           — [MenuCommand] decorated methods + tab strip
 //     OomfiApp.Layouts.cs        — layout blueprint statics + migration
@@ -35,6 +35,8 @@ using KeybindManager = Vibekit.Platform.Keybinds.KeybindManager;
 //                                  rebind + editor rewire (hot reload)
 //     OomfiApp.Workspace.cs      — _workspace, _outputHistory, _fileOps +
 //                                  shell-facing Workflow / ActiveWorkflowId
+//     OomfiApp.WindowSet.cs      — _windowset + CreateWindows construction
+//     OomfiApp.Dnd.cs            — _dnd file-drop router
 //     OomfiApp.Net.cs            — _net, _modelCatalog, _executionChrome
 //     OomfiApp.Media.cs          — _textures, _nodeImages + the IComfyRenderHost
 //                                  image surface (delegates into the two actors)
@@ -84,19 +86,14 @@ public partial class OomfiApp :
     // __init__, but AppKit's OnLoad is the C# equivalent seam).
     //
     // Actor fields are split into dedicated partial files (see
-    // OomfiApp.NodeRender.cs, .Workspace.cs, .Net.cs, .Media.cs). What's
-    // left on the composition root is the DnD router, theme, keybind store,
-    // and the window-set registry — the collaborators that glue everything
-    // else together. The public accessor properties for those fields live
-    // here next to the fields.
-    private AppDndHandlers    _dnd; // TODO make partial class
-    private AppWindowSet      _windowset; // TODO make partial class
+    // OomfiApp.WindowSet.cs, .Dnd.cs, .NodeRender.cs, .Workspace.cs, .Net.cs,
+    // .Media.cs). What's left on the composition root is theme + keybind
+    // store, the collaborators that didn't warrant their own partial. The
+    // public accessor properties for those fields live here next to the fields.
     private OmfiTheme?        _theme;
     private OmfiKeybindStore? _keybindStore;
 
     public LocalStore       Store        => store ?? throw new InvalidOperationException("OomfiApp.Store accessed before OnSetup.");
-    public AppWindowSet     WindowSet    => _windowset ?? throw new InvalidOperationException("OomfiApp.WindowSet accessed before OnSetup.");
-    public AppDndHandlers   Dnd          => _dnd ?? throw new InvalidOperationException("OomfiApp.Dnd accessed before OnSetup.");
     public OmfiTheme        Theme        => _theme ?? throw new InvalidOperationException("OomfiApp.Theme accessed before OnSetup.");
     public OmfiKeybindStore KeybindStore => _keybindStore ?? throw new InvalidOperationException("OomfiApp.KeybindStore accessed before OnSetup.");
 
@@ -205,93 +202,6 @@ public partial class OomfiApp :
 
     public void BuildMenu(MenuBuilder builder) =>
         BuildGeneratedMenu(builder);
-
-    // ════════════════════════════════════════════════════════════════════
-    // Window creation — port of ``OmfiApp._create_windows``
-    // ════════════════════════════════════════════════════════════════════
-
-    /// <summary>
-    /// Build and wire the long-lived window set.
-    ///
-    /// ``AppWindowSet`` owns durable window handles plus the small runtime
-    /// query/update surface other actors need. Construction stays here
-    /// because the app shell already owns the server, workspace, prefs,
-    /// delegate, and workflow ingress actors that windows bind to.
-    /// </summary>
-    private void CreateWindows() {
-        if (_workspace is null || _windowset is null || _net is null ||
-            _outputHistory is null || _modelCatalog is null || _theme is null) {
-            throw new InvalidOperationException(
-                "CreateWindows called before subsystems were constructed.");
-        }
-
-        NodesWindow editor = new(this);
-        _windowset.editor = editor;
-        AddWindow(editor);
-        RewireEditorWindow("startup");
-
-        QueueWindow queue = new(this, _outputHistory, _workspace.GetLabel);
-        queue.BindServer(_net);
-        // QueueWindow.OnRevealPrompt is Action<string>; AppWorkspace.RevealPrompt
-        // takes (string?, string? openWindow = null) and returns bool. Lambda
-        // bridges the shape — the return value is only used by direct callers.
-        queue.OnRevealPrompt = pid => _workspace.RevealPrompt(pid);
-        _windowset.queue     = queue;
-        AddWindow(queue);
-
-        RunnerWindow runner = new(this);
-        runner.BindServer(_net);
-        _windowset.runner = runner;
-        AddWindow(runner);
-
-        _windowset.drawer     = new DrawerWindow(this);
-        _windowset.bench      = new BenchWindow(this);
-        _windowset.preview    = new PreviewWindow(this);
-        _windowset.history    = new HistoryWindow(this);
-        _windowset.console    = new ConsoleWindow(this);
-        _windowset.properties = new PropertiesWindow(this);
-        AddWindow(_windowset.drawer);
-        AddWindow(_windowset.bench);
-        AddWindow(_windowset.preview);
-        AddWindow(_windowset.history);
-        AddWindow(_windowset.console);
-        AddWindow(_windowset.properties);
-
-        GalleryWindow gallery = new(this);
-        // Discard the bool success flag — GalleryWindow.OnLoadWorkflow
-        // expects a (Path) -> void callback; error surfacing happens inside
-        // OpenFromPng via the notifier.
-        gallery.OnLoadWorkflow = p => _fileOps!.OpenFromPng(p);
-        _windowset.gallery     = gallery;
-        AddWindow(gallery);
-
-        ModelBrowserWindow modelBrowser = new(
-            this,
-            _modelCatalog,
-            () => _workspace.Workflow,
-            _windowset.GetSelectedEditorNodeId);
-        _windowset.modelBrowser = modelBrowser;
-        AddWindow(modelBrowser);
-
-        PreferencesWindow prefs = new(
-            this,
-            PreferenceTabs.Build(this),
-            "Preferences",
-            menuPath: "View/Preferences",
-            defaultDockLocation: Vibekit.Platform.Layout.DockSide.Right,
-            windowResizable: false,
-            onReset: () => PreferenceTabs.ResetAll(this));
-        _windowset.prefs = prefs;
-        AddWindow(prefs);
-
-        foreach (BaseWindow wnd in window) {
-            if (wnd is { isPopup: true }) continue;
-            wnd.open = true;
-        }
-        _log.TraceEvent("app.windows.created", $"count={window.Count}");
-    }
-
-    private void AddWindow(BaseWindow w) => OpenWindow(w);
 
     // ════════════════════════════════════════════════════════════════════
     // Clipboard — copy selected nodes (Ctrl+C bug-report scope)

@@ -20,7 +20,11 @@ public sealed class PromptRun
     public          double?      LastOutputAt  { get; set; }
     public          string?      ActiveNodeId  { get; set; }
     public          string?      ErrorMessage  { get; set; }
-    public          List<string> OutputIds     { get; set; } = new();
+    // Pure runtime collection — accumulated as outputs arrive for this
+    // prompt. Not persisted, not in the JSON source-gen context, so it
+    // lives as a field per project convention. See
+    // WorkflowOutputHistory where the list is appended/replaced.
+    public          List<string> outputIds     = new();
 
     private static double UnixNow() => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;
 }
