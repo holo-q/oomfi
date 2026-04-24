@@ -294,13 +294,13 @@ public static class WorkflowIo
         if (value is ComfyValue comfyValue)
             return WidgetValueMatchesInput(inpDef, comfyValue);
 
-        if (inpDef.Combo is not null)
+        if (inpDef.combo is not null)
         {
             return value switch
             {
-                string s => inpDef.Combo.Contains(s),
+                string s => inpDef.combo.Contains(s),
                 bool     => false,
-                int i    => 0 <= i && i < inpDef.Combo.Count,
+                int i    => 0 <= i && i < inpDef.combo.Count,
                 var _    => false
             };
         }
@@ -316,12 +316,12 @@ public static class WorkflowIo
 
     private static bool WidgetValueMatchesInput(NodeInputDef inpDef, ComfyValue value)
     {
-        if (inpDef.Combo is not null)
+        if (inpDef.combo is not null)
         {
             return value switch
             {
-                ComfyValue.Text text                          => inpDef.Combo.Contains(text.Value),
-                ComfyValue.Number number when number.Integral => 0 <= number.Value && number.Value < inpDef.Combo.Count,
+                ComfyValue.Text text                          => inpDef.combo.Contains(text.Value),
+                ComfyValue.Number number when number.Integral => 0 <= number.Value && number.Value < inpDef.combo.Count,
                 var _                                         => false
             };
         }

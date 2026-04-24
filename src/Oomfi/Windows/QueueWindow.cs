@@ -197,10 +197,10 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         Action<string>? onReveal,
         Action<string>? onRemove)
     {
-        ig.PushID(item.PromptId);
+        ig.PushID(item.promptId);
         try
         {
-            PromptRun? run           = _outputHistory.RunForPrompt(item.PromptId);
+            PromptRun? run           = _outputHistory.RunForPrompt(item.promptId);
             string     workflowLabel = "";
             string     statusText    = running ? "running" : "queued";
             if (run is not null)
@@ -211,8 +211,8 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
                 statusText = run.Status;
             }
 
-            string promptShort = item.PromptId.Length > 12 ? item.PromptId[..12] : item.PromptId;
-            ig.Text($"#{item.Number}  {promptShort}");
+            string promptShort = item.promptId.Length > 12 ? item.promptId[..12] : item.promptId;
+            ig.Text($"#{item.number}  {promptShort}");
             if (!string.IsNullOrEmpty(workflowLabel))
             {
                 ig.SameLine();
@@ -227,9 +227,9 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
                 if (ig.SmallButton("Show"))
                 {
                     _log.TraceEvent("queue.item.reveal.clicked",
-                        $"prompt_id={item.PromptId} prompt_number={item.Number} running={running} " +
+                        $"prompt_id={item.promptId} prompt_number={item.number} running={running} " +
                         $"workflow_id={run?.WorkflowId} status={statusText}");
-                    onReveal(item.PromptId);
+                    onReveal(item.promptId);
                 }
             }
 
@@ -239,9 +239,9 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
                 if (ig.SmallButton("Remove"))
                 {
                     _log.TraceEvent("queue.item.remove.clicked",
-                        $"prompt_id={item.PromptId} prompt_number={item.Number} running={running} " +
+                        $"prompt_id={item.promptId} prompt_number={item.number} running={running} " +
                         $"workflow_id={run?.WorkflowId} status={statusText}");
-                    onRemove(item.PromptId);
+                    onRemove(item.promptId);
                 }
             }
         }

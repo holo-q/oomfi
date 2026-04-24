@@ -11,11 +11,16 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class QueueItem
 {
-    public int                  Number        { get; set; }
-    public string               PromptId      { get; set; } = "";
-    public ComfyPromptDocument? Prompt        { get; set; }
-    public JsonObject?          ExtraData     { get; set; }
-    public List<string>         OutputNodeIds { get; set; } = new();
+    // Plain data bag — demoted to fields per the field-for-data-structures
+    // convention. SnakeCaseLower policy on OomfiPlatformJson converts these
+    // lowerCamelCase names to the same wire keys as their previous PascalCase
+    // property spellings (e.g. promptId → prompt_id, outputNodeIds → output_node_ids),
+    // so ComfyUI sees an identical payload.
+    public int                  number;
+    public string               promptId      = "";
+    public ComfyPromptDocument? prompt;
+    public JsonObject?          extraData;
+    public List<string>         outputNodeIds = new();
 
     public static QueueItem FromJson(JsonArray entry)
     {
@@ -37,15 +42,15 @@ public sealed class QueueItem
 
         return new QueueItem
         {
-            Number = entry.Count > 0 && entry[0] is not null
+            number = entry.Count > 0 && entry[0] is not null
                 ? entry[0]!.GetValue<int>()
                 : 0,
-            PromptId = entry.Count > 1 && entry[1] is not null
+            promptId = entry.Count > 1 && entry[1] is not null
                 ? entry[1]!.GetValue<string>()
                 : "",
-            Prompt        = prompt,
-            ExtraData     = extraData,
-            OutputNodeIds = outputNodeIds
+            prompt        = prompt,
+            extraData     = extraData,
+            outputNodeIds = outputNodeIds
         };
     }
 
@@ -58,15 +63,15 @@ public sealed class QueueItem
 
         return new QueueItem
         {
-            Number   = entry.Count > 0 && entry[0] is int n ? n : 0,
-            PromptId = Get(entry, 1, ""),
-            Prompt = entry.Count > 2 && entry[2] is IReadOnlyDictionary<string, object?> p
+            number   = entry.Count > 0 && entry[0] is int n ? n : 0,
+            promptId = Get(entry, 1, ""),
+            prompt = entry.Count > 2 && entry[2] is IReadOnlyDictionary<string, object?> p
                 ? ComfyPromptDocument.FromJson(JsonSerializer.SerializeToNode(p) as JsonObject ?? new JsonObject())
                 : null,
-            ExtraData = entry.Count > 3 && entry[3] is IReadOnlyDictionary<string, object?> ex
+            extraData = entry.Count > 3 && entry[3] is IReadOnlyDictionary<string, object?> ex
                 ? JsonSerializer.SerializeToNode(ex) as JsonObject
                 : null,
-            OutputNodeIds = entry.Count > 4 && entry[4] is IEnumerable<object?> onids
+            outputNodeIds = entry.Count > 4 && entry[4] is IEnumerable<object?> onids
                 ? onids.OfType<string>().ToList()
                 : new List<string>()
         };

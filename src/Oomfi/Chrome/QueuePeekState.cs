@@ -268,10 +268,10 @@ public static class QueuePeek
         Action<string>? onReveal,
         Action<string>? onRemove)
     {
-        ig.PushID(item.PromptId);
+        ig.PushID(item.promptId);
         try
         {
-            IRunLabel? run               = runForPrompt(item.PromptId);
+            IRunLabel? run               = runForPrompt(item.promptId);
             string        workflowLabelText = "";
             string        statusText        = running ? "running" : "queued";
             if (run is not null)
@@ -282,7 +282,7 @@ public static class QueuePeek
                 statusText = run.Status;
             }
 
-            ig.Text($"#{item.Number}  {ShortPrompt(item.PromptId, "")}");
+            ig.Text($"#{item.number}  {ShortPrompt(item.promptId, "")}");
             if (!string.IsNullOrEmpty(workflowLabelText))
             {
                 ig.SameLine();
@@ -298,10 +298,10 @@ public static class QueuePeek
                 {
                     log.TraceEvent(
                         "queue.item.reveal.clicked",
-                        $"prompt_id={item.PromptId} prompt_number={item.Number} running={running} " +
+                        $"prompt_id={item.promptId} prompt_number={item.number} running={running} " +
                         $"workflow_id={run?.WorkflowId} workflow_label={NullIfEmpty(workflowLabelText)} " +
                         $"status={statusText}");
-                    onReveal(item.PromptId);
+                    onReveal(item.promptId);
                 }
             }
 
@@ -312,10 +312,10 @@ public static class QueuePeek
                 {
                     log.TraceEvent(
                         "queue.item.remove.clicked",
-                        $"prompt_id={item.PromptId} prompt_number={item.Number} running={running} " +
+                        $"prompt_id={item.promptId} prompt_number={item.number} running={running} " +
                         $"workflow_id={run?.WorkflowId} workflow_label={NullIfEmpty(workflowLabelText)} " +
                         $"status={statusText}");
-                    onRemove(item.PromptId);
+                    onRemove(item.promptId);
                 }
             }
         }

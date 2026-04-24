@@ -10,20 +10,24 @@ public sealed class NodeInputDef
     public string                                  Name        { get; set; } = "";
     public string                                  Type        { get; set; } = "";
     public bool                                    Required    { get; set; } = true;
-    public List<string>?                           Combo       { get; set; }
-    public IReadOnlyDictionary<string, ComfyValue> Constraints { get; set; } = new Dictionary<string, ComfyValue>();
+    // combo/constraints are pure storage — demoted to fields. NodeInputDef is
+    // not registered on OomfiPlatformJson (it's internal-only, hydrated by
+    // NodeInputParsing), so wire compat isn't at stake here; the rename only
+    // affects the C# API surface.
+    public List<string>?                           combo;
+    public IReadOnlyDictionary<string, ComfyValue> constraints = new Dictionary<string, ComfyValue>();
 
-    /// <summary>Shorthand for Constraints["default"], or null.</summary>
-    public ComfyValue? Default => Constraints.TryGetValue("default", out ComfyValue? v) ? v : null;
+    /// <summary>Shorthand for constraints["default"], or null.</summary>
+    public ComfyValue? Default => constraints.TryGetValue("default", out ComfyValue? v) ? v : null;
 
     /// <summary>Normalized option defs for dynamic combos like COMFY_DYNAMICCOMBO_V3.</summary>
     public ImmutableArray<DynamicComboOptionDef> DynamicComboOptions =>
-        NodeInputParsing.ParseDynamicComboOptions(Constraints);
+        NodeInputParsing.ParseDynamicComboOptions(constraints);
 
     /// <summary>True if this input is a slot connection (not a widget).</summary>
     public bool IsConnection =>
-        Combo is null
-        && Constraints.Count == 0
+        combo is null
+        && constraints.Count == 0
         && Type != "INT" && Type != "FLOAT" && Type != "STRING" && Type != "BOOLEAN";
 }
 
@@ -71,8 +75,8 @@ public static class NodeInputParsing
                 Name        = name,
                 Type        = "COMBO",
                 Required    = required,
-                Combo       = combo,
-                Constraints = spec.Constraints
+                combo       = combo,
+                constraints = spec.Constraints
             };
         }
 
@@ -81,9 +85,9 @@ public static class NodeInputParsing
             Name        = name,
             Type        = spec.TypeSpec as string ?? "",
             Required    = required,
-            Constraints = spec.Constraints
+            constraints = spec.Constraints
         };
-        log.TraceEvent("nodeinput.parse.typed", $"name={name} type={result.Type} constraints={result.Constraints.Count}");
+        log.TraceEvent("nodeinput.parse.typed", $"name={name} type={result.Type} constraints={result.constraints.Count}");
         return result;
     }
 
@@ -144,7 +148,7 @@ public static class NodeInputParsing
     public static ComfyValue? GetResolvedInputDefault(NodeInputDef inp)
     {
         if (inp.Default is not null) return inp.Default;
-        if (inp.Combo is { Count: > 0 }) return new ComfyValue.Text(inp.Combo[0]);
+        if (inp.combo is { Count: > 0 }) return new ComfyValue.Text(inp.combo[0]);
         ImmutableArray<DynamicComboOptionDef> dyn = inp.DynamicComboOptions;
         if (!dyn.IsDefaultOrEmpty) return new ComfyValue.Text(dyn[0].Key);
         return null;

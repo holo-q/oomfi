@@ -68,20 +68,20 @@ public static class TypeConversion
     /// <summary>
     /// Convert a raw input def into a GUI-editable <see cref="PinDef"/>.
     ///
-    /// Promoted PinDef fields are extracted from <c>inp.Constraints</c> directly.
+    /// Promoted PinDef fields are extracted from <c>inp.constraints</c> directly.
     /// Only domain-specific keys (dynamic_combo_options, step, round, required)
     /// remain in the residual metadata dict.
     /// </summary>
     public static PinDef MakePinFromInputDef(NodeInputDef inp)
     {
-        IReadOnlyDictionary<string, ComfyValue> c         = inp.Constraints ?? new Dictionary<string, ComfyValue>();
+        IReadOnlyDictionary<string, ComfyValue> c         = inp.constraints ?? new Dictionary<string, ComfyValue>();
         bool                                     multiline = c.TryGetValue("multiline", out ComfyValue? ml) && ml is ComfyValue.Bool { Value: true };
 
         // Options: static combo list, or dynamic combo branch keys
         List<string>?                         options        = null;
         ImmutableArray<DynamicComboOptionDef> dynamicOptions = inp.DynamicComboOptions;
-        if (inp.Combo is not null)
-            options = [..inp.Combo];
+        if (inp.combo is not null)
+            options = [..inp.combo];
         else if (!dynamicOptions.IsDefaultOrEmpty)
             options = dynamicOptions.Select(o => o.Key).ToList();
 

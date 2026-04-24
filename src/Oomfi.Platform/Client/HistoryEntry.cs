@@ -10,11 +10,15 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class HistoryEntry
 {
-    public string                         PromptId { get; set; } = "";
-    public JsonArray                      Prompt   { get; set; } = new();
-    public Dictionary<string, JsonObject> Outputs  { get; set; } = new();
-    public HistoryStatus                  Status   { get; set; } = new();
-    public JsonObject?                    Extra    { get; set; }
+    // Data-bag fields — SnakeCaseLower on OomfiPlatformJson maps these
+    // lowerCamelCase names back to identical wire keys (promptId → prompt_id,
+    // outputs → outputs, etc.). `Images` / `Succeeded` stay properties because
+    // they are computed control-levers over the underlying state, not storage.
+    public string                         promptId = "";
+    public JsonArray                      prompt   = new();
+    public Dictionary<string, JsonObject> outputs  = new();
+    public HistoryStatus                  status   = new();
+    public JsonObject?                    extra;
 
     /// <summary>Collect all output images across all nodes.</summary>
     public List<ImageRef> Images
@@ -22,7 +26,7 @@ public sealed class HistoryEntry
         get
         {
             List<ImageRef> result = new();
-            foreach (JsonObject nodeOut in Outputs.Values)
+            foreach (JsonObject nodeOut in outputs.Values)
             {
                 if (nodeOut["images"] is JsonArray raw)
                     result.AddRange(ImageRef.FromJson(raw));
@@ -31,7 +35,7 @@ public sealed class HistoryEntry
         }
     }
 
-    public bool Succeeded => Status.StatusStr == "success" && Status.Completed;
+    public bool Succeeded => status.StatusStr == "success" && status.Completed;
 
     public static HistoryEntry FromJson(string pid, JsonObject data)
     {
@@ -47,13 +51,13 @@ public sealed class HistoryEntry
 
         return new HistoryEntry
         {
-            PromptId = pid,
-            Prompt   = ComfyJson.CloneArray(data["prompt"]),
-            Outputs  = outputs,
-            Status = data["status"] is JsonObject status
+            promptId = pid,
+            prompt   = ComfyJson.CloneArray(data["prompt"]),
+            outputs  = outputs,
+            status = data["status"] is JsonObject status
                 ? HistoryStatus.FromJson(status)
                 : new HistoryStatus(),
-            Extra = ComfyJson.ExtraOrNull(data, "prompt", "outputs", "status")
+            extra = ComfyJson.ExtraOrNull(data, "prompt", "outputs", "status")
         };
     }
 
