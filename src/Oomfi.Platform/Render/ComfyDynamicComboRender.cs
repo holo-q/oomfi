@@ -110,12 +110,13 @@ public static class ComfyDynamicComboRender
         float             labelW    = style.widget.labelMinWidth;
         float             inlineGap = MathF.Max(0.0f, style.widget.inlineGap);
 
-        GraphNode? node = widget.Model.GetNode(NodeKey.New(nodeId));
+        NodeKey nodeKey = NodeKey.New(nodeId);
+        GraphNode? node = widget.Model.GetNode(nodeKey);
         if (node is null) return (pinColW, labelW, inlineGap, rowGap);
         NodeTypeDef? tdef = widget.ResolveNodeType(node.typeId);
         if (tdef is null) return (pinColW, labelW, inlineGap, rowGap);
 
-        (List<PinDef> Slot, List<PinDef> Widget) partition = widget.Render.PartitionRenderedInputs(nodeId, tdef.Inputs);
+        (List<PinDef> Slot, List<PinDef> Widget) partition = widget.Render.PartitionRenderedInputs(nodeKey, tdef.Inputs);
         for (int i = 0; i < partition.Widget.Count; i++)
         {
             PinDef p = partition.Widget[i];
