@@ -11,7 +11,7 @@
 //
 // The IComfyRenderHost output-history methods (LatestOutputForNode,
 // RevealOutputEntry) stay here because they reach into workspace-owned
-// workflow output state that lives outside the render delegate.
+// workflow output state that lives outside the node renderer.
 namespace Oomfi;
 
 public partial class OomfiApp {

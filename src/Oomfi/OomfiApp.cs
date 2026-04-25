@@ -150,7 +150,7 @@ public partial class OomfiApp :
 
         // Register oomfi-specific post-reload work. AppKit owns the
         // dispatcher; the handlers themselves stay here since they poke
-        // at ComfyUI-specific actors (render delegate, editor gizmos).
+        // at ComfyUI-specific actors (node renderer, editor gizmos).
         // Keys are Python dotted paths preserved from the original port so
         // a future oomfi-side reload bridge can publish the same events.
         OnModuleReload("oomfi.widgets.nodes.comfy_node_render_delegate", OnNodeRenderReload);

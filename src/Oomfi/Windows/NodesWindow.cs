@@ -1,6 +1,6 @@
 // Port of oomfi/windows/nodes/node_editor_window.py -- the central node graph
 // editing window. Wraps Vibekit.Widgets.Nodes.NodeEditorWidget with an oomfi-specific
-// toolbar, palette sidebar, and ComfyUI render delegate. The Python class name
+// toolbar, palette sidebar, and ComfyUI node renderer. The Python class name
 // was `NodesWindow` and every consumer in OomfiApp / AppWindowSet / the layout
 // registry references it by that exact name, so we keep it as NodesWindow.cs
 // (one class, one file, filename = classname) even though the source module
@@ -88,13 +88,13 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     private CategoryNode? _catTree;
     private NewNodeRequestInfo? _pendingCreationRequest;
 
-    // --- Render delegate + font source --------------------------------------
-    // `_delegate` is the ComfyUI-aware render delegate wired by OomfiApp.
-    // Typed on the INodeRenderDelegate interface (not the abstract base)
-    // because Oomfi.Platform.ComfyNodeRenderDelegate is a lean implementer
-    // (like ComfyParityDelegate) that doesn't inherit NodeRenderDelegate.
+    // --- Renderer + font source ---------------------------------------------
+    // `_renderer` is the ComfyUI-aware node renderer wired by OomfiApp.
+    // Typed on the INodeRenderer interface because Oomfi.Platform.ComfyNodeRenderer
+    // is a lean implementer (like ComfyParityDelegate) that doesn't inherit
+    // NodeRenderer.
     // `_fontSource` is injected so the widget can share the app's font atlas.
-    private INodeRenderer?   _delegate;
+    private INodeRenderer?   _renderer;
     private INodeFontSource? _fontSource;
 
     // --- Layout-owned overrides ---------------------------------------------
@@ -179,12 +179,12 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     public void ActivateTab(
         string tabId,
         WorkflowGraph model,
-        INodeRenderer? @delegate = null,
+        INodeRenderer? renderer = null,
         UndoStack? undo = null,
         EditorSessionState? restoreState = null)
     {
-        if (@delegate is not null)
-            _delegate = @delegate;
+        if (renderer is not null)
+            _renderer = renderer;
 
         string? prevTabId = string.IsNullOrEmpty(_activeTabId) ? null : _activeTabId;
 
@@ -212,14 +212,14 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
         if (_widget is null)
         {
             // Vibekit's NodeEditorWidget ctor is
-            // (editorId, model, renderDelegate?, settingsFile, undo?, fontSource?).
+            // (editorId, model, renderer?, settingsFile, undo?, fontSource?).
             // The editor id scopes per-instance palette window ids etc; we
             // anchor it to the tab so multi-tab hot-reload diagnostics stay
             // legible in traces.
             _widget = new NodeEditorWidget(
                 $"oomfi.nodes.{tabId}",
                 model,
-                _delegate,
+                _renderer,
                 undo: undo,
                 fontSource: _fontSource);
             created = true;
@@ -236,7 +236,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
                 modelReplaced = true;
             }
             _widget.Undo = undo;
-            if (_delegate is not null) _widget.Delegate = _delegate;
+            if (_renderer is not null) _widget.Delegate = _renderer;
             _widget.FontSource = _fontSource;
         }
 
@@ -263,10 +263,10 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     /// code keeps this as a compatibility path; host-side callers should
     /// prefer <see cref="ActivateTab"/>.
     /// </summary>
-    public void SetModel(WorkflowGraph model, INodeRenderer? @delegate = null, UndoStack? undo = null)
+    public void SetModel(WorkflowGraph model, INodeRenderer? renderer = null, UndoStack? undo = null)
     {
         string tabId = string.IsNullOrEmpty(_activeTabId) ? "_default" : _activeTabId;
-        ActivateTab(tabId, model, @delegate, undo);
+        ActivateTab(tabId, model, renderer, undo);
     }
 
     /// <summary>
@@ -289,7 +289,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     /// <summary>Push a refreshed renderer to the live widget.</summary>
     public void SetRenderer(INodeRenderer? renderer)
     {
-        _delegate = renderer;
+        _renderer = renderer;
         if (_widget is not null) _widget.Delegate = renderer;
         _trace.TraceEvent(
             "workflow.window.renderer_set",

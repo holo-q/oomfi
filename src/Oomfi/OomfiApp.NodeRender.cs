@@ -1,6 +1,6 @@
 using Vibekit.Canvas;
 
-// Node-render delegate + the editor rewiring it drives.
+// Node renderer + the editor rewiring it drives.
 //
 // ComfyNodeRenderer is the ComfyUI-specific node render surface (missing-node
 // telegraphy, input widgets, gallery-drop pins, screen-space balloons). It
@@ -8,7 +8,7 @@ using Vibekit.Canvas;
 // so hot-reload can swap the implementing type without tearing down the
 // editor. This partial keeps:
 //
-//   - the registry + delegate fields
+//   - the renderer field
 //   - the editor-facing read surface (ActiveEditorWidget, zoom, shortcut
 //     capture) that the renderer reaches for via IComfyRenderHost
 //   - the renderer refresh / editor rewire operators that run on app start
@@ -45,7 +45,7 @@ public partial class OomfiApp
 
     /// <summary>
     /// Swap in a fresh node renderer and rewire live editor surfaces.
-    /// Port of Python ``_rebind_node_render_delegate``.
+    /// Ported from Python's node-render-delegate refresh path.
     /// </summary>
     private void RefreshNodeRenderer(string reason, string? modulePath = null)
     {
