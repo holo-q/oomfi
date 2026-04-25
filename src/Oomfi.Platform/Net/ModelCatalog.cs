@@ -104,12 +104,13 @@ public sealed class ModelCatalog
 
     public List<ModelAssignmentTarget> QueryTargets(
         WorkflowGraph workflow,
+        NodeCatalog nodeCatalog,
         NodeKey node,
         Func<PinDef, bool> editable)
     {
         GraphNode? graphNode = workflow.GetNodes().FirstOrDefault(n => n.id == node);
         if (graphNode is null) return [];
-        NodeTypeDef? tdef = workflow.GetNodeType(graphNode.typeId);
+        NodeTypeDef? tdef = nodeCatalog.GetNodeType(graphNode.typeId) ?? workflow.GetNodeType(graphNode.typeId);
         if (tdef is null) return [];
         string                      label   = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
         List<ModelAssignmentTarget> targets = [];

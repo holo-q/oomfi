@@ -30,8 +30,7 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
 
     protected override WorkflowTab MakeTab()
     {
-        NodeCatalog catalog = nodeCatalog ?? new NodeCatalog();
-        WorkflowTab tab = new(new WorkflowGraph(catalog))
+        WorkflowTab tab = new(new WorkflowGraph())
         {
             notifier     = _notifier,
             saveWorkflow = SaveWorkflow

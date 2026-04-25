@@ -57,7 +57,7 @@ public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
                     string        nodeId = ordered[i];
                     GraphNode? node   = workflow.GetNode(NodeKey.New(nodeId));
                     if (node is null) continue;
-                    NodeTypeDef? typeDef = workflow.GetNodeType(node.typeId);
+                    NodeTypeDef? typeDef = App.net.nodeCatalog.GetNodeType(node.typeId) ?? workflow.GetNodeType(node.typeId);
                     if (typeDef is null) continue;
 
                     List<PinDef> inputs = new();

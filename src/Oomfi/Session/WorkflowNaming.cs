@@ -129,9 +129,10 @@ public static class WorkflowNaming
         WorkflowGraph workflow,
         string birthName,
         string currentName,
-        IReadOnlyList<string> siblingNames)
+        IReadOnlyList<string> siblingNames,
+        Func<NodeTypeKey, NodeTypeDef?>? typeLookup = null)
     {
-        WorkflowNameSignal? signal = ResolveWorkflowNameSignal(workflow);
+        WorkflowNameSignal? signal = ResolveWorkflowNameSignal(workflow, typeLookup);
         if (signal is null)
         {
             string fallback = !string.IsNullOrWhiteSpace(birthName) ? birthName.Trim() : currentName.Trim();
@@ -141,7 +142,9 @@ public static class WorkflowNaming
         return (name, signal);
     }
 
-    public static WorkflowNameSignal? ResolveWorkflowNameSignal(WorkflowGraph workflow)
+    public static WorkflowNameSignal? ResolveWorkflowNameSignal(
+        WorkflowGraph workflow,
+        Func<NodeTypeKey, NodeTypeDef?>? typeLookup = null)
     {
         Dictionary<string, GraphNode> nodes = workflow.GetNodes().ToDictionary(n => (string)n.id, n => n);
         if (nodes.Count == 0) return null;
@@ -157,12 +160,12 @@ public static class WorkflowNaming
             }
         }
 
-        Dictionary<string, NodeFacts> facts = nodes.Keys.ToDictionary(id => id, id => ComputeNodeFacts(workflow, id));
+        Dictionary<string, NodeFacts> facts = nodes.Keys.ToDictionary(id => id, id => ComputeNodeFacts(workflow, id, typeLookup));
 
         List<string> roots = [];
         foreach ((string id, GraphNode node) in nodes)
         {
-            NodeTypeDef? tdef = workflow.GetNodeType(node.typeId);
+            NodeTypeDef? tdef = ResolveNodeType(workflow, typeLookup, node.typeId);
             if (tdef is not null && tdef.IsOutputNode)
                 roots.Add(id);
         }
@@ -195,10 +198,13 @@ public static class WorkflowNaming
         return best;
     }
 
-    private static NodeFacts ComputeNodeFacts(WorkflowGraph workflow, string nodeId)
+    private static NodeFacts ComputeNodeFacts(
+        WorkflowGraph workflow,
+        string nodeId,
+        Func<NodeTypeKey, NodeTypeDef?>? typeLookup)
     {
         GraphNode       node      = workflow.GetNode(NodeKey.New(nodeId)) ?? throw new InvalidOperationException($"node {nodeId} not found");
-        NodeTypeDef?    tdef      = workflow.GetNodeType(node.typeId);
+        NodeTypeDef?    tdef      = ResolveNodeType(workflow, typeLookup, node.typeId);
         List<string>    textParts = [node.typeId];
         HashSet<string> pinTypes  = new(StringComparer.Ordinal);
         if (tdef is not null)
@@ -216,6 +222,12 @@ public static class WorkflowNaming
             NormalizeText(joined),
             pinTypes.ToImmutableHashSet());
     }
+
+    private static NodeTypeDef? ResolveNodeType(
+        WorkflowGraph workflow,
+        Func<NodeTypeKey, NodeTypeDef?>? typeLookup,
+        NodeTypeKey type) =>
+        typeLookup?.Invoke(type) ?? workflow.GetNodeType(type);
 
     private static WorkflowNameSignal? MatchNode(NodeFacts facts, int distance)
     {

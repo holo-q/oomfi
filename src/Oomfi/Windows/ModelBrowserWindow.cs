@@ -163,6 +163,7 @@ public sealed class ModelBrowserWindow : BaseWindow
         if (workflow is null || node is null) return new List<ModelAssignmentTarget>();
         return ModelCatalog.QueryTargets(
             workflow,
+            _net.nodeCatalog,
             node.Value,
             ComfyParamSurfaceHelpers.IsEditable);
     }

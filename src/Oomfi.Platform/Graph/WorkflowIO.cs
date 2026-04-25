@@ -59,13 +59,13 @@ public static class WorkflowIO
         if (!File.Exists(path))
         {
             _log.TraceWarn("workflow.load.missing", path);
-            return new WorkflowGraph(catalog);
+            return new WorkflowGraph();
         }
 
         using FileStream stream = File.OpenRead(path);
         JsonObject?      data   = JsonNode.Parse(stream) as JsonObject;
         if (data is null)
-            return new WorkflowGraph(catalog);
+            return new WorkflowGraph();
 
         return LoadWorkflowData(data, catalog);
     }
@@ -82,9 +82,9 @@ public static class WorkflowIO
     /// <summary>Hydrate a workflow from already-parsed ComfyUI payload data.</summary>
     public static WorkflowGraph LoadWorkflowData(JsonObject data, NodeCatalog catalog)
     {
-        WorkflowGraph wf = new(catalog);
+        WorkflowGraph wf = new();
         (ComfyPromptDocument document, IReadOnlyDictionary<string, (float X, float Y)>? positions, IReadOnlyDictionary<string, (float W, float H)>? sizes, IReadOnlyDictionary<string, NodeTypeDef> fallbacks) = PrepareLoad(data, catalog);
-        wf.LoadApiFormat(document, positions, sizes, fallbacks);
+        wf.LoadApiFormat(document, catalog, positions, sizes, fallbacks);
         return wf;
     }
 
