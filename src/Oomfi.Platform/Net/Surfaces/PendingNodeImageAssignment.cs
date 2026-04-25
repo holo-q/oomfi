@@ -6,7 +6,7 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed record PendingNodeImageAssignment(
     WorkflowId Workflow,
-    NodeId Node,
+    NodeKey Node,
     string PinName,
     string ImagePath,
     byte[] ImageBytes,

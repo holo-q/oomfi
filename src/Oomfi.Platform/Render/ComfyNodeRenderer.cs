@@ -119,15 +119,15 @@ public sealed class ComfyNodeRenderer : INodeRenderer
     }
 
 
-    private bool AcceptGalleryImageDrop(string nid, string pinName)
+    private bool AcceptGalleryImageDrop(NodeKey node, string pinName)
     {
         if (!ImGui.BeginDragDropTarget()) return false;
         try
         {
             int? dragId = AcceptIntPayload("GALLERY_PNG");
             if (dragId is null) return false;
-            _images.AssignGalleryEntry(nid, pinName, dragId.Value);
-            _log.TraceEvent("comfy.delegate.gallery_drop", $"node={nid} pin={pinName} drag_id={dragId.Value}");
+            _images.AssignGalleryEntry(node, pinName, dragId.Value);
+            _log.TraceEvent("comfy.delegate.gallery_drop", $"node={node} pin={pinName} drag_id={dragId.Value}");
             return true;
         } finally
         {
@@ -677,11 +677,13 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 
     private void RequestPreview(string imagePath, string folderType) => _images.RequestPreview(imagePath, folderType);
 
-    private PreviewRecord? LatestOutputForNode(string nid)
+    private PreviewRecord? LatestOutputForNode(NodeKey node)
     {
         if (WorkflowId.FromNullable(_net.workspace.Active?.ID) is not { } workflow) return null;
 
-        NodeOutput? source = _net.workspace.GetLatestOutput(workflow, NodeId.From(nid));
+        // Output history is protocol/media state keyed by ComfyUI node ids.
+        // Keep the editor graph identity local until this lookup boundary.
+        NodeOutput? source = _net.workspace.GetLatestOutput(workflow, NodeId.From(node));
         if (source?.texture is not { IsDisposed: false } texture) return null;
         return new PreviewRecord(
             source,

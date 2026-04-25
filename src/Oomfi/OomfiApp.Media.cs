@@ -11,17 +11,18 @@
 //
 // The IComfyRenderHost output-history methods (LatestOutputForNode,
 // RevealOutputEntry) stay here because they reach into workspace-owned
-// workflow output state that lives outside the node renderer.
+// workflow output state that lives outside the node renderer. Output history
+// is still protocol/media keyed, so NodeKey crosses to NodeId only at lookup.
 namespace Oomfi;
 
 public partial class OomfiApp {
     private WorkflowOutputImages _outputImages;
 
-    public ComfyRenderImage? LatestOutputForNode(string nodeId) {
+    public ComfyRenderImage? LatestOutputForNode(NodeKey node) {
         WorkflowId? workflow = ActiveWorkflow;
         if (workflow is null) return null;
 
-        NodeOutput? entry = workspace.GetLatestOutput(workflow, NodeId.From(nodeId));
+        NodeOutput? entry = workspace.GetLatestOutput(workflow, NodeId.From(node));
         return entry is null
             ? null
             : new ComfyRenderImage(
