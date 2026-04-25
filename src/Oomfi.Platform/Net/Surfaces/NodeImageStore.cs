@@ -316,6 +316,7 @@ public sealed class NodeImageStore
             if (string.IsNullOrEmpty(name)) name = "Workflow";
             WorkflowTab tab = workspace.AddTab();
             tab.Name = name;
+            workspace.Activate(tab.ID);
             workflow   = tab.graph;
             workflowId = WorkflowId.From(tab.ID);
         }

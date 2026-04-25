@@ -127,9 +127,8 @@ public partial class OomfiApp :
 
     /// <summary>
     /// Active workflow accessor — windows and overlays reach for `app.Workflow`
-    /// to avoid threading the workspace through every callsite. Routed
-    /// through WorkflowTab.graph; once Worker C adds a typed `Workflow`
-    /// property on the tab base, this will collapse to `Active?.Workflow`.
+    /// to avoid threading the workspace through every callsite. The graph lives
+    /// directly on Oomfi's concrete WorkflowTab; the base workspace stays generic.
     /// </summary>
     public WorkflowGraph? Workflow => workspace.Active?.graph;
 

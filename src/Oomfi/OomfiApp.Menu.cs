@@ -92,9 +92,9 @@ public partial class OomfiApp
     public void NewWorkflow()
     {
         TraceMenuAction("file.new_workflow");
-        // `New` was a python alias for AddTab; the C# Workspace<TTab> base
-        // exposes AddTab directly so we use it here.
-        workspace?.AddTab();
+        WorkflowTab? tab = workspace?.AddTab();
+        if (tab is not null)
+            workspace?.Activate(tab.ID);
     }
 
     [MenuCommand("File/Close Tab", Icon = "xmark", EnabledWhen = nameof(HasActiveTab))]

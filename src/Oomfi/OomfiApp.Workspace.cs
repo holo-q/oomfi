@@ -159,14 +159,15 @@ public partial class OomfiApp
         {
             WorkflowGraph graph = WorkflowIO.LoadWorkflow(path, net.nodeCatalog);
             string        stem  = Path.GetFileNameWithoutExtension(path);
-            // TODO(refactor): OomfiWorkspace.Create(name, graph, path) overload
-            // is missing — Worker C owns adding it. For now we add a fresh tab
-            // via the base AddTab; the loaded graph and savePath are dropped
-            // until the Create overload exists. Naming/birth-name fidelity
-            // suffers but workflow ingress doesn't crash.
-            WorkflowTab tab = workspace.AddTab();
-            tab.Name = stem;
-            tab.SavePath = path;
+            WorkflowTab tab = new(graph)
+            {
+                Name         = stem,
+                SavePath     = path,
+                notifier     = notifier,
+                saveWorkflow = workspace.SaveWorkflow
+            };
+            workspace.AddTab(tab);
+            workspace.Activate(tab.ID);
             _log.TraceEvent("workflow.open.loaded", $"path={path} id={tab.ID}");
             notifier?.Push($"Opened: {path}", 3.0);
             return true;
@@ -192,11 +193,14 @@ public partial class OomfiApp
                 return false;
             }
             string stem = Path.GetFileNameWithoutExtension(path);
-            // TODO(refactor): same Create-overload gap as Open above. AddTab
-            // gives a tab; the parsed workflow graph is currently dropped on
-            // the floor.
-            WorkflowTab tab = workspace.AddTab();
-            tab.Name = stem;
+            WorkflowTab tab = new(wf)
+            {
+                Name         = stem,
+                notifier     = notifier,
+                saveWorkflow = workspace.SaveWorkflow
+            };
+            workspace.AddTab(tab);
+            workspace.Activate(tab.ID);
             _log.TraceEvent("workflow.open_png.loaded", $"path={path} id={tab.ID}");
             notifier?.Push($"Loaded workflow from {Path.GetFileName(path)}", 3.0);
             return true;

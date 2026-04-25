@@ -39,7 +39,7 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
         return tab;
     }
 
-    private void SaveWorkflow(WorkflowGraph graph, string path)
+    public void SaveWorkflow(WorkflowGraph graph, string path)
     {
         NodeCatalog catalog = nodeCatalog ?? new NodeCatalog();
         WorkflowIO.SaveWorkflow(graph, path, catalog);
@@ -79,7 +79,8 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
     /// <summary>Open the initial tab set once startup dependencies have settled.</summary>
     public void Bootstrap()
     {
-        AddTab();
+        WorkflowTab tab = AddTab();
+        Activate(tab.ID);
         _log.TraceEvent("workspace.session.bootstrap_blank", "tabs=1");
     }
 
