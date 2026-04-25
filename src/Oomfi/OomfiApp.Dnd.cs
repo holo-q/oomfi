@@ -20,10 +20,10 @@ public partial class OomfiApp
         ".png", ".jpg", ".jpeg", ".webp", ".bmp"
     };
 
-    // private readonly NodeImageStore     _nodeImages;
-    // private readonly Notifier           _notifier;
-    // private readonly Func<EditorPrefs>  _editorPrefs;
-    // private readonly NodeCatalog        _registry;
+    // DnD collaborators reach through the partial-class members directly:
+    //   notifier (AppKit), Prefs.Get<EditorPrefs>(), net.nodeCatalog,
+    //   _nodeRenderer (image routing). Old wrapper-actor fields removed.
+    //
     // Modifier keys sampled each frame so the drop callback (which fires
     // asynchronously) sees what was held.
     private HashSet<string> _dndMods = [];
@@ -58,9 +58,11 @@ public partial class OomfiApp
 
     private bool ModifierActive(string name) => name != "none" && _dndMods.Contains(name);
 
-    private bool PrefersNewTab() => ModifierActive(_editorPrefs().DropNewTabModifier);
-    private bool ForcesMedia() => ModifierActive(_editorPrefs().DropForceMediaModifier);
-    private bool ForcesWorkflow() => ModifierActive(_editorPrefs().DropForceWorkflowModifier);
+    // EditorPrefs reach: typed prefs registry call replaces the python-style
+    // `_editorPrefs` factory closure that lived on the old DnD actor.
+    private bool PrefersNewTab() => ModifierActive(Prefs.Get<EditorPrefs>().DropNewTabModifier);
+    private bool ForcesMedia() => ModifierActive(Prefs.Get<EditorPrefs>().DropForceMediaModifier);
+    private bool ForcesWorkflow() => ModifierActive(Prefs.Get<EditorPrefs>().DropForceWorkflowModifier);
 
     /// <summary>Route a single dropped path to the appropriate handler.</summary>
     private void Classify(string path)
@@ -81,7 +83,9 @@ public partial class OomfiApp
         {
             _log.TraceEvent("workflow.file_drop.classified",
                 $"path={path} kind=workflow_json new_tab={forceNewTab}");
-            _fileOps.Open(path);
+            // Open() lives on the OomfiApp partial (Workspace.cs) — the
+            // python WorkflowSessionOps was inlined into the app shell.
+            Open(path);
             return;
         }
 
@@ -97,20 +101,24 @@ public partial class OomfiApp
             {
                 _log.TraceEvent("workflow.file_drop.classified",
                     $"path={path} kind=workflow_png_forced new_tab={forceNewTab}");
-                _fileOps.OpenFromPng(path, workflow);
+                OpenFromPng(path, workflow);
                 return;
             }
             if (workflow is not null && !forceMedia)
             {
                 _log.TraceEvent("workflow.file_drop.classified",
                     $"path={path} kind=workflow_png new_tab={forceNewTab}");
-                _fileOps.OpenFromPng(path, workflow);
+                OpenFromPng(path, workflow);
                 return;
             }
             _log.TraceEvent("workflow.file_drop.classified",
                 $"path={path} kind=media_image new_tab={forceNewTab} " +
                 $"force_media={forceMedia} force_workflow={forceWorkflow}");
-            _nodeImages.RouteImagePath(path, forceNewTab: forceNewTab);
+            // Renderer owns NodeImageStore now; route the drop through its
+            // typed surface. _nodeRenderer can still be null until a
+            // NodesWindow exists, so the dropped image is silently ignored
+            // pre-editor — workflow ingress (json/png) above is unaffected.
+            _nodeRenderer?.Images.RouteImagePath(path, forceNewTab: forceNewTab);
             return;
         }
 

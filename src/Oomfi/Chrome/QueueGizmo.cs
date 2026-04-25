@@ -42,23 +42,20 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
 
     private ComfyNet?       _server;
     private OomfiWorkspace? _workspace;
-    private WorkflowLabelFn _workflowLabel = _ => "";
-    private int             _maxPending    = 5;
+    private int             _maxPending = 5;
 
     public void Bind(object target)
     {
-        if (target is not GizmoBindArgs args || args.Values.Count < 3) return;
+        if (target is not GizmoBindArgs args || args.Values.Count < 2) return;
         if (args.Values[0] is not ComfyNet server) return;
         if (args.Values[1] is not OomfiWorkspace workspace) return;
-        if (args.Values[2] is not WorkflowLabelFn workflowLabel) return;
-        Bind(server, workspace, workflowLabel);
+        Bind(server, workspace);
     }
 
-    public void Bind(ComfyNet server, OomfiWorkspace workspace, WorkflowLabelFn workflowLabel)
+    public void Bind(ComfyNet server, OomfiWorkspace workspace)
     {
-        _server        = server;
-        _workspace     = workspace;
-        _workflowLabel = workflowLabel;
+        _server    = server;
+        _workspace = workspace;
         log.TraceEvent("queue.gizmo.bound", $"address={server.Address}");
     }
 
@@ -91,14 +88,6 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
         if (state is null) return CARD_HEIGHT_PX;
         int rows = QueuePeek.CalcRowCount(state, _maxPending);
         return Math.Max(CARD_HEIGHT_PX, PADDING_PX + rows * ROW_PX + SECTION_GAP_PX);
-    }
-
-    private static IRunLabel? RunLabelFor(OomfiWorkspace workspace, string? promptId)
-    {
-        PromptRun? run = workspace.GetRun(promptId);
-        return run is null
-            ? null
-            : new QueueRunLabel("", run.workflow.ToString(), run.status);
     }
 
     public override GizmoSize? Measure(GizmoContext ctx)
@@ -153,10 +142,7 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
 
         QueuePeek.GuiQueuePeek(
             state,
-            _workflowLabel,
-            promptId => RunLabelFor(workspace, promptId),
+            workspace,
             maxPending: _maxPending);
     }
 }
-
-public sealed record QueueRunLabel(string WorkflowLabel, string? Wid, string Status) : IRunLabel;

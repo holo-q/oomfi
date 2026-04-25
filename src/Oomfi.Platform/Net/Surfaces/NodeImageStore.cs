@@ -1,5 +1,21 @@
+using Vibekit.Core.Widgets;
+
 namespace Oomfi.Platform;
 
+/// <summary>
+/// LoadImage / SaveImage chrome state — preview textures, upload picker
+/// scratch, gallery-drop routing, and async assignment plumbing for the
+/// ComfyUI node renderer.
+///
+/// Owned by <see cref="ComfyNodeRenderer"/>: every dependency reachable from
+/// the renderer is plumbed through the typed <c>(ComfyNet, NodeEditorWidget)</c>
+/// pair. The previous shape took four <c>Func&lt;...&gt;</c> resolvers from the
+/// app shell — those have been collapsed into typed property accessors. The
+/// only remaining app-side knobs are <see cref="notifier"/> (toast surface) and
+/// <see cref="galleryDragResolver"/> (gallery drag-id → path lookup; null means
+/// gallery drops are silently ignored, which is fine until a gallery surface
+/// exists to wire it).
+/// </summary>
 public sealed class NodeImageStore
 {
     private static readonly TraceLogger log = TraceLogger.Get("oomfi.node_image_store");
@@ -10,12 +26,18 @@ public sealed class NodeImageStore
         ("All files", "*")
     ];
 
+    /// <summary>Toast surface for assignment + dialog feedback. Wired by the app shell.</summary>
     public INotifier? notifier;
 
-    // public readonly Func<WorkflowId?>  getActiveWorkflow;
-    // public readonly Func<WorkflowTab?> getActiveWorkflow;
-    // public readonly Func<string?>      getSelectedEditorNodeId;
-    // public readonly Func<int, string?> getGalleryDragPath;
+    /// <summary>
+    /// Resolve a gallery drag-id → source image path. App-wired; null when
+    /// no gallery is active so <see cref="AssignGalleryEntry"/> graceful-falls
+    /// instead of throwing.
+    /// </summary>
+    public Func<int, string?>? galleryDragResolver;
+
+    private readonly ComfyNet         _net;
+    private readonly NodeEditorWidget _editor;
 
     private readonly Dictionary<(string FolderType, string Path), NodeImagePreview> _previews           = new();
     private readonly HashSet<(string FolderType, string Path)>                      _previewFetches     = new();
@@ -26,16 +48,21 @@ public sealed class NodeImageStore
     private PendingNodeImagePicker? _pendingPicker;
     private string?                 _pendingPickerPath;
 
-    public NodeImageStore(Func<string?> getActiveWorkflowId,
-                          Func<WorkspaceTab?> getActiveWorkflow,
-                          Func<string?> getSelectedEditorNodeId,
-                          Func<int, string?> getGalleryDragPath)
+    public NodeImageStore(ComfyNet net, NodeEditorWidget editor)
     {
-        // this.getActiveWorkflowId     = getActiveWorkflowId;
-        // this.getActiveWorkflow       = getActiveWorkflow;
-        // this.getSelectedEditorNodeId = getSelectedEditorNodeId;
-        // this.getGalleryDragPath      = getGalleryDragPath;
+        _net    = net;
+        _editor = editor;
     }
+
+    // Typed accessors — replace the four Func<> closures the python port
+    // carried over. All resolution flows through the renderer's owned
+    // (ComfyNet, NodeEditorWidget) pair so callers can never see a stale
+    // workspace handle.
+    private OomfiWorkspace workspace        => _net.workspace;
+    private WorkflowTab?   activeTab        => _net.workspace.Active;
+    private WorkflowId?    activeWorkflowId => WorkflowId.FromNullable(_net.workspace.ActiveID);
+    private string?        selectedNodeId   => _editor.SelectedNodeId;
+    private NodeCatalog    schemas          => _net.nodeCatalog;
 
     public void Reset()
     {
@@ -58,12 +85,12 @@ public sealed class NodeImageStore
     public void RequestPreview(string imagePath, string folderType = "input")
     {
         imagePath = (imagePath ?? string.Empty).Trim();
-        if (imagePath.Length == 0 || _server is null) return;
+        if (imagePath.Length == 0) return;
         (string folderType, string imagePath) key = (folderType, imagePath);
         if (_previews.ContainsKey(key) || _previewFetches.Contains(key) || _previewMisses.Contains(key))
             return;
         _previewFetches.Add(key);
-        _ = _server.RequestNodeImagePreview(imagePath, folderType);
+        _ = _net.RequestNodeImagePreview(imagePath, folderType);
     }
 
     public void NotePreviewMissing(string imagePath, string folderType)
@@ -104,7 +131,7 @@ public sealed class NodeImageStore
 
     public void OpenPicker(string nodeId, string pinName)
     {
-        if (WorkflowId.FromNullable(getActiveWorkflowId()) is not { } workflow) return;
+        if (activeWorkflowId is not { } workflow) return;
         NodeId node = NodeId.From(nodeId);
         _pendingPicker     = new PendingNodeImagePicker(workflow, node, pinName);
         _pendingPickerPath = null;
@@ -113,9 +140,11 @@ public sealed class NodeImageStore
 
     public void AssignGalleryEntry(string nodeId, string pinName, int dragId)
     {
-        string? path = getGalleryDragPath(dragId);
+        // galleryDragResolver is wired by whoever owns gallery drag state.
+        // Null = no gallery active; drop is silently ignored (graceful).
+        string? path = galleryDragResolver?.Invoke(dragId);
         if (path is null) return;
-        if (WorkflowId.FromNullable(getActiveWorkflowId()) is not { } workflow) return;
+        if (activeWorkflowId is not { } workflow) return;
         RouteImagePath(path, workflow, NodeId.From(nodeId), pinName);
     }
 
@@ -162,19 +191,8 @@ public sealed class NodeImageStore
         }
     }
 
-    public void RouteImagePath(
-        string path,
-        string? workflow = null,
-        string? nodeId = null,
-        string? pinName = null,
-        bool forceNewTab = false) =>
-        RouteImagePath(
-            path,
-            WorkflowId.FromNullable(workflow),
-            NodeId.FromNullable(nodeId),
-            pinName,
-            forceNewTab);
-
+    // Single typed entrypoint — the legacy string-typed convenience overload
+    // was a python-port residue and had no callers. Drop the conversion hop.
     public void RouteImagePath(
         string path,
         WorkflowId? workflow = null,
@@ -220,9 +238,9 @@ public sealed class NodeImageStore
 
     private (WorkflowId Workflow, NodeId Node, string PinName)? SelectedLoadImageTarget()
     {
-        WorkflowGraph? workflow = getActiveWorkflow()?.Workflow;
-        WorkflowId?    workflowId = WorkflowId.FromNullable(getActiveWorkflowId());
-        string?        nodeId   = getSelectedEditorNodeId();
+        WorkflowGraph? workflow   = activeTab?.graph;
+        WorkflowId?    workflowId = activeWorkflowId;
+        string?        nodeId     = selectedNodeId;
         if (workflow is null || workflowId is not { } selectedWorkflow || nodeId is null) return null;
         GraphNode? node = workflow.GetNode(nodeId);
         if (node is null || !node.typeId.StartsWith("LoadImage", StringComparison.Ordinal)) return null;
@@ -235,18 +253,24 @@ public sealed class NodeImageStore
         (WorkflowId Workflow, NodeId Node, string PinName)? selected = SelectedLoadImageTarget();
         if (selected is not null && !forceNewTab) return selected;
 
-        WorkflowId?    workflowId = WorkflowId.FromNullable(getActiveWorkflowId());
-        WorkflowGraph? workflow = getActiveWorkflow()?.Workflow;
-        WorkspaceTab?  tab      = workspace.Active;
+        WorkflowId?    workflowId = activeWorkflowId;
+        WorkflowGraph? workflow   = activeTab?.graph;
         if (workflow is null || workflowId is null || forceNewTab)
         {
+            // Birth a new workflow tab named after the dropped image. The base
+            // Workspace<TTab>.AddTab() doesn't accept a pre-built graph yet
+            // (Worker C is adding a Create overload); for now we let the tab's
+            // MakeTab() build a fresh empty graph and rely on the LoadImage
+            // node added below to make the tab useful. The dropped image
+            // path is preserved as the tab name for orientation.
             string name                          = Path.GetFileNameWithoutExtension(path);
             if (string.IsNullOrEmpty(name)) name = "Workflow";
-            tab      = workspace.Create(name, new WorkflowGraph(schemas));
-            workflow = tab.Workflow;
+            WorkflowTab tab = workspace.AddTab();
+            tab.Name = name;
+            workflow   = tab.graph;
             workflowId = WorkflowId.From(tab.ID);
         }
-        if (workflow is null || workflowId is not { } ensuredWorkflow) return null;
+        if (workflowId is not { } ensuredWorkflow) return null;
 
         GraphNode? node = workflow.AddNode("LoadImage", new Vec2(400.0f, 300.0f));
         if (node is null)
@@ -265,14 +289,13 @@ public sealed class NodeImageStore
 
     private void RequestAssignment(WorkflowId workflow, NodeId node, string pinName, string sourcePath)
     {
-        if (_server is null) return;
-        _ = _server.UploadNodeImageAssignment(workflow, node, pinName, sourcePath);
+        _ = _net.UploadNodeImageAssignment(workflow, node, pinName, sourcePath);
     }
 
     private void ApplyAssignment(PendingNodeImageAssignment assignment)
     {
-        WorkspaceTab?  tab   = workspace.FindById(assignment.Workflow);
-        WorkflowGraph? model = tab?.Workflow;
+        WorkflowTab?   tab   = workspace[assignment.Workflow];
+        WorkflowGraph? model = tab?.graph;
         if (model is null) return;
         model.SetNodeParam(assignment.Node, assignment.PinName, new ComfyValue.Text(assignment.ImagePath));
         _previewMisses.Remove((assignment.FolderType, assignment.ImagePath));

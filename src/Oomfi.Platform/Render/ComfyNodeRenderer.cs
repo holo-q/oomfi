@@ -30,7 +30,12 @@ public sealed class ComfyNodeRenderer : INodeRenderer
     private readonly Dictionary<string, (NodeTypeDef TypeDef, NodeDragPolicy? Policy)> _dragPolicyCache     = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (NodeTypeDef TypeDef, bool IsMissing)>         _missingTypeCache    = new(StringComparer.Ordinal);
 
-    private NodeImageStore? _images;
+    // Image-side chrome lives on the renderer now. The store's deps
+    // ((ComfyNet, NodeEditorWidget)) match what the renderer already owns,
+    // so it's always present once the renderer exists. App-side knobs
+    // (notifier, galleryDragResolver) are wired through the public
+    // <see cref="Images"/> accessor below.
+    private readonly NodeImageStore _images;
 
     private readonly NodeEditorWidget _editor;
     private readonly ComfyNet         _net;
@@ -41,16 +46,20 @@ public sealed class ComfyNodeRenderer : INodeRenderer
     {
         this._editor = editor;
         _net    = net;
+        _images = new NodeImageStore(_net, _editor);
     }
 
+    /// <summary>App-shell access to the image store (notifier + gallery wiring).</summary>
+    public NodeImageStore Images => _images;
+
     /// <summary>Frame-thread drain for async image-picker dialogs.</summary>
-    public void DrainImageDialogs() => _images?.DrainDialogs();
+    public void DrainImageDialogs() => _images.DrainDialogs();
 
     /// <summary>Frame-thread drain for pending preview/assignment uploads.</summary>
-    public void DrainImages() => _images?.Drain();
+    public void DrainImages() => _images.Drain();
 
     /// <summary>Exit cleanup — release GPU textures and pending state.</summary>
-    public void ClearImageState() => _images?.Reset();
+    public void ClearImageState() => _images.Reset();
 
     public void RefreshPromptShortcutCapture()
     {
@@ -113,7 +122,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         try
         {
             int? dragId = AcceptIntPayload("GALLERY_PNG");
-            if (dragId is null || _images is null) return false;
+            if (dragId is null) return false;
             _images.AssignGalleryEntry(nid, pinName, dragId.Value);
             _log.TraceEvent("comfy.delegate.gallery_drop", $"node={nid} pin={pinName} drag_id={dragId.Value}");
             return true;
@@ -221,7 +230,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         }
 
         if (ImGui.Button($"Upload##load_image_upload_{node.id}"))
-            _images?.OpenPicker(node.id, pin.Name);
+            _images.OpenPicker(node.id, pin.Name);
         if (imagePath.Length > 0)
         {
             ImGui.SameLine();
@@ -651,7 +660,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 
     private PreviewRecord? PreviewInfo(string imagePath, string folderType)
     {
-        NodeImagePreview? preview = _images?.Preview(imagePath, folderType);
+        NodeImagePreview? preview = _images.Preview(imagePath, folderType);
         if (preview is null) return null;
         return new PreviewRecord(
             preview,
@@ -661,7 +670,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
             (IntPtr)preview.TextureId);
     }
 
-    private void RequestPreview(string imagePath, string folderType) => _images?.RequestPreview(imagePath, folderType);
+    private void RequestPreview(string imagePath, string folderType) => _images.RequestPreview(imagePath, folderType);
 
     private PreviewRecord? LatestOutputForNode(string nid)
     {

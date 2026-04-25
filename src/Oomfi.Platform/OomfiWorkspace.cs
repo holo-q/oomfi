@@ -110,6 +110,9 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
     public WorkflowId? WorkflowForPrompt(string? prompt) =>
         TabForPrompt(prompt) is { } tab ? WorkflowId.From(tab.ID) : null;
 
+    public string? GetLabel(string? wid) =>
+        (wid is null ? null : this[wid]) is { } tab ? GetLabel(tab) : null;
+
     public NodeOutput AddOutput(
         WorkflowTab tab,
         TextureId texture,

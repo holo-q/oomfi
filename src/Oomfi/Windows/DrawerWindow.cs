@@ -95,7 +95,7 @@ public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
         int nodeCount = workflow?.GetNodes().Count ?? 0;
         string workflowLabel = workflowId is null
             ? "<none>"
-            : App.Workspace[workflowId]?.Name ?? "<missing>";
+            : App.workspace[workflowId]?.Name ?? "<missing>";
         _log.TraceTransition(
             "drawer.workflow",
             _lastWorkflowTrace ?? "<none>",

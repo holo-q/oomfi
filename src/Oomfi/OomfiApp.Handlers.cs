@@ -24,10 +24,10 @@ public partial class OomfiApp
     /// </summary>
     public override bool OnPersistState()
     {
-        bool changed = workspace.Session.Capture();
-        if (changed && store is not null)
-            store.Flush(Prefs.Get<WorkflowSessionPrefs>());
-        return changed;
+        // TODO: session state not ported yet — workspace.Session was the
+        // python WorkflowSessionPrefs capture/restore actor. Until the C#
+        // session port lands, periodic checkpoint is a no-op.
+        return false;
     }
 
     /// <summary>
@@ -50,7 +50,8 @@ public partial class OomfiApp
     protected override void OnFrameBegin()
     {
         base.OnFrameBegin();
-        _dnd?.CaptureModifiers();
+        // DnD methods are partial members on OomfiApp itself; no wrapper actor.
+        CaptureModifiers();
     }
 
     /// <summary>
@@ -88,18 +89,18 @@ public partial class OomfiApp
     }
 
     /// <summary>File-drop entry point. Port of Python ``on_file_drop``.</summary>
-    public void OnFileDrop(IReadOnlyList<string> paths) => _dnd.Route(paths);
+    public void OnFileDrop(IReadOnlyList<string> paths) => Route(paths);
 
     /// <summary>Port of Python ``on_exit``.</summary>
     public void OnExit()
     {
         _log.TraceEvent("app.lifecycle.exit.begin", "");
-        bool sessionChanged = workspace?.Session.Capture() ?? false;
+        // TODO: session state not ported yet — workspace.Session capture
+        // returns when the C# port lands.
         ClearWorkflowFileState();
         _nodeRenderer?.ClearImageState();
         _textures?.ClearState();
         store?.Prefs.SaveAll();
-        _log.TraceEvent("app.lifecycle.exit.done",
-            $"session_changed={sessionChanged}");
+        _log.TraceEvent("app.lifecycle.exit.done", "session_changed=false");
     }
 }

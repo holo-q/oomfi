@@ -499,10 +499,10 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     private NodeEditorWidget? EnsureActiveWidget(string reason)
     {
         if (_widget is not null) return _widget;
-        string? wid = App.Workspace.ActiveId;
+        string? wid = App.workspace.ActiveID;
         if (wid is null) return null;
         _trace.TraceEvent("workflow.window.rebind", $"reason={reason} workflow_id={wid}");
-        App.Workspace.Activate(wid);
+        App.workspace.Activate(wid);
         return _widget;
     }
 
@@ -698,8 +698,8 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     private void OnNodeInfo(string nodeId)
     {
         _trace.TraceEvent("nodes.info.open", $"node_id={nodeId}");
-        if (App.WindowSet.properties is not null)
-            App.OpenWindow(App.WindowSet.properties);
+        if (App.properties is not null)
+            App.OpenWindow(App.properties);
     }
 
     private void CancelNodeRename(BaseWindow _)

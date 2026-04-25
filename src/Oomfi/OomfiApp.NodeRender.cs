@@ -23,13 +23,23 @@ public partial class OomfiApp
 
     /// <summary>
     /// Build a fresh ComfyNodeRenderer wired to the live editor + server.
+    ///
+    /// The renderer owns NodeImageStore now (see Render/ComfyNodeRenderer.cs).
+    /// The store has two app-scoped knobs that don't belong in its
+    /// (ComfyNet, NodeEditorWidget) constructor pair: a notifier surface
+    /// for toasts, and a gallery drag-id → path resolver. Both are wired
+    /// here so the renderer's image surface is fully live before the
+    /// editor sees it.
     /// </summary>
     private ComfyNodeRenderer? BuildNodeRenderDelegate()
     {
         NodesWindow? ed = LiveEditorWindow();
         NodeEditorWidget? widget = ed?.ActiveWidget;
         if (widget is null) return null;
-        return new ComfyNodeRenderer(widget, net);
+        ComfyNodeRenderer renderer = new(widget, net);
+        renderer.Images.notifier            = notifier;
+        renderer.Images.galleryDragResolver = ResolveGalleryDragPath;
+        return renderer;
     }
 
     /// <summary>
@@ -76,18 +86,10 @@ public partial class OomfiApp
     {
         if (net is null || workspace is null)
             return new Dictionary<string, bool>();
-        // OomfiWorkspace inherits Workspace<TTab>.GetLabel(ITab); the queue
-        // gizmo wants a `wid -> label` lookup, so bridge through the tab map.
-        Func<string?, string> labelByWid = wid =>
-        {
-            if (string.IsNullOrEmpty(wid)) return string.Empty;
-            WorkflowTab? tab = workspace[wid];
-            return tab is null ? wid : workspace.GetLabel(tab);
-        };
         return new Dictionary<string, bool>
         {
             ["runner"]     = editorWnd.BindCanvasGizmo("runner", new GizmoBindArgs(net, editorWnd)),
-            ["queue"]      = editorWnd.BindCanvasGizmo("queue",  new GizmoBindArgs(net, workspace, labelByWid)),
+            ["queue"]      = editorWnd.BindCanvasGizmo("queue",  new GizmoBindArgs(net, workspace)),
             ["node_tools"] = editorWnd.BindCanvasGizmo("node_tools", editorWnd)
         };
     }

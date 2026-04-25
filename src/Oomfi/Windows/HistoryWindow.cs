@@ -55,7 +55,7 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindow.State, OomfiApp>
         // oomfi/src/Oomfi.Platform/Client/Surfaces/HistorySurface.cs. The
         // window now passes the same context/action contract as python
         // history_window.py; the shared surface must finish querying/rendering.
-        HistoryUI.GUI("history_window",
+        App.historyUI.GUI("history_window",
             state.scope,
             state.presentation,
             state.primaryAction,

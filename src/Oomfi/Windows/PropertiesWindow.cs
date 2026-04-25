@@ -42,7 +42,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
         _params.BeginFrame();
         try
         {
-            NodesWindow?      editor = App.WindowSet.editor;
+            NodesWindow?      editor = App.editor;
             NodeEditorWidget? widget = editor?.ActiveWidget;
             if (widget is null)
             {
@@ -135,7 +135,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
 
     private void GuiBrowseButton(PinDef pin)
     {
-        ModelBrowserWindow? browser = App.WindowSet.modelBrowser;
+        ModelBrowserWindow? browser = App.modelBrowser;
         if (browser is null || !ComfyParamSurfaceHelpers.LooksLikeModelParam(pin))
             return;
 

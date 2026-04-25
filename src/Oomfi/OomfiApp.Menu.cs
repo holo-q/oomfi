@@ -66,38 +66,35 @@ public partial class OomfiApp
     public void OpenFile()
     {
         TraceMenuAction("file.open");
-        _fileOps?.OpenPicker();
+        // OpenPicker lives directly on OomfiApp (Workspace.cs) — the WorkflowSessionOps
+        // python actor was inlined into the app partial during the port.
+        OpenPicker();
     }
 
     [MenuCommand("File/Save", Icon = "floppy-disk", EnabledWhen = nameof(IsWorkflowActive))]
     public void SaveFile()
     {
-        TraceMenuAction("file.save", $"save_path={workspace?.LastSavePath ?? ""}");
-        WorkflowGraph? workflow = workspace.Workflow;
-        if (workflow is null) return;
-        string? path = workspace.LastSavePath;
-        if (string.IsNullOrEmpty(path))
-        {
-            _log.TraceEvent("workflow.save.routed", "save_as");
-            SaveAs();
-            return;
-        }
-        _log.TraceEvent("workflow.save.routed", $"save path={path}");
-        SaveTo(path);
+        TraceMenuAction("file.save", $"save_path={workspace.LastSavePath ?? ""}");
+        // WorkflowTab.Save() owns the routing (SaveAs if no path, else WriteTo).
+        // The earlier menu-side branch was a python residue from when file_ops
+        // was a separate actor; the tab now owns the lifecycle.
+        workspace.Active?.Save();
     }
 
     [MenuCommand("File/Save As...", Icon = "file-export", EnabledWhen = nameof(IsWorkflowActive))]
     public void SaveAs()
     {
         TraceMenuAction("file.save_as");
-        _fileOps?.SaveAs();
+        workspace.Active?.SaveAs();
     }
 
     [MenuCommand("File/New Workflow", Icon = "file-circle-plus")]
     public void NewWorkflow()
     {
         TraceMenuAction("file.new_workflow");
-        workspace?.New();
+        // `New` was a python alias for AddTab; the C# Workspace<TTab> base
+        // exposes AddTab directly so we use it here.
+        workspace?.AddTab();
     }
 
     [MenuCommand("File/Close Tab", Icon = "xmark", EnabledWhen = nameof(HasActiveTab))]
@@ -131,12 +128,10 @@ public partial class OomfiApp
         net?.Disconnect();
     }
 
-    [MenuCommand("Server/Refresh Panels", Icon = "rotate", EnabledWhen = nameof(IsConnected))]
-    public void RefreshServerPanels()
-    {
-        TraceMenuAction("server.refresh_panels");
-        net?.RefreshPanels();
-    }
+    // Server/Refresh Panels: deleted. ComfyNet.RefreshPanels was collapsed
+    // away in the god-class refactor — connection bootstrap and onConnect
+    // resubscription now refresh queue/runner gizmos implicitly, so the
+    // explicit menu entry is dead weight.
 
     [MenuCommand("Server/Free Memory", Icon = "memory", EnabledWhen = nameof(IsConnected))]
     public void FreeMemory()
@@ -155,7 +150,9 @@ public partial class OomfiApp
     [MenuCommand("Edit/Preferences", Icon = "gear")]
     public void OpenPreferences()
     {
-        if (new AppWindowSet(w1 => OpenWindow(w1))?.prefs is { } w)
+        // Window slots live directly on OomfiApp now (the AppWindowSet wrapper
+        // was collapsed). `prefs` is the PreferencesWindow handle.
+        if (prefs is { } w)
         {
             TraceMenuAction("edit.open_preferences", "window=Preferences");
             OpenWindow(w);
@@ -214,14 +211,14 @@ public partial class OomfiApp
     public void Undo()
     {
         TraceMenuAction("edit.undo");
-        workspace?.Active.Undo.Undo();
+        workspace?.Active?.Undo.Undo();
     }
 
     [MenuCommand("Edit/Redo", Icon = "rotate-right")]
     public void Redo()
     {
         TraceMenuAction("edit.redo");
-        workspace?.Active.Undo.Redo();
+        workspace?.Active?.Undo.Redo();
     }
 
     // File/Quit menu binding lives on the real Quit() in OomfiApp.cs —

@@ -1,36 +1,35 @@
 using Vibekit.Platform.Layout;
 
-// Window-set actor + window construction.
+// Window construction + long-lived window slots.
 //
-// AppWindowSet owns the app's long-lived window handles plus the small public
-// API other actors reach for at runtime (editor tab activation, executing-node
-// set, model browser refresh, gallery-drag path resolution). The live instance
-// is constructed in OnSetup; CreateWindows runs once after that to build and
-// wire every window, then OpenWindow (via AddWindow) registers them with
+// The former AppWindowSet wrapper has been collapsed into the app shell —
+// window handles live as plain typed fields directly on `OomfiApp`, and
+// `CreateWindows` runs once during OnSetup to build/register them with
 // AppKit's window manager so the base's post-setup scan can menu/layout them.
 //
 // Construction stays on the app because the windows bind to app-scoped
 // collaborators (server, workspace, prefs, theme, renderer, gallery-drag
-// resolver). Moving the whole composition into AppWindowSet would have forced
-// that collaborator graph through the constructor and defeated the point of
-// the partial — the app shell already owns those actors, so the carve-out
-// keeps the full window build block here alongside its backing field.
+// resolver). Routing those through a dedicated WindowSet wrapper added a
+// hop without isolating any of the wiring, so the wrapper is gone.
 namespace Oomfi;
 
 public partial class OomfiApp
 {
-    public NodesWindow        editor;
-    public QueueWindow        queue;
-    public RunnerWindow       runner;
-    public DrawerWindow       drawer;
-    public BenchWindow        bench;
-    public PreviewWindow      preview;
-    public HistoryWindow      history;
-    public ConsoleWindow      console;
-    public PropertiesWindow   properties;
-    public GalleryWindow      gallery;
-    public ModelBrowserWindow modelBrowser;
-    public PreferencesWindow  prefs;
+    // Window slots — initialized in CreateWindows during OnSetup. null!
+    // suppresses CS8618 because the lifecycle, not the analyzer, guarantees
+    // these are populated before any consumer reaches them.
+    public NodesWindow        editor       = null!;
+    public QueueWindow        queue        = null!;
+    public RunnerWindow       runner       = null!;
+    public DrawerWindow       drawer       = null!;
+    public BenchWindow        bench        = null!;
+    public PreviewWindow      preview      = null!;
+    public HistoryWindow      history      = null!;
+    public ConsoleWindow      console      = null!;
+    public PropertiesWindow   properties   = null!;
+    public GalleryWindow      gallery      = null!;
+    public ModelBrowserWindow modelBrowser = null!;
+    public PreferencesWindow  prefs        = null!;
 
     // ════════════════════════════════════════════════════════════════════
     // Window creation — port of ``OmfiApp._create_windows``
@@ -46,7 +45,7 @@ public partial class OomfiApp
     /// </summary>
     private void CreateWindows()
     {
-        NodesWindow editor = new(this);
+        editor = new NodesWindow(this);
         AddWindow(editor);
         RewireEditorWindow("startup");
 
@@ -57,7 +56,7 @@ public partial class OomfiApp
         queue.OnRevealPrompt = pid => workspace.RevealPrompt(pid);
         AddWindow(queue);
 
-        RunnerWindow runner = new(this);
+        runner = new RunnerWindow(this);
         runner.BindServer(net);
         AddWindow(runner);
 
@@ -73,10 +72,10 @@ public partial class OomfiApp
             // Discard the bool success flag — GalleryWindow.OnLoadWorkflow
             // expects a (Path) -> void callback; error surfacing happens inside
             // OpenFromPng via the notifier.
-            OnLoadWorkflow = p => _fileOps!.OpenFromPng(p)
+            OnLoadWorkflow = p => OpenFromPng(p)
         });
 
-        AddWindow(modelBrowser = new ModelBrowserWindow(this, net, () => workspace.Workflow, GetSelectedEditorNodeId));
+        AddWindow(modelBrowser = new ModelBrowserWindow(this, net, () => Workflow, GetSelectedEditorNodeId));
 
         AddWindow(prefs = new PreferencesWindow(
             this,
