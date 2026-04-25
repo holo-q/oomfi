@@ -7,12 +7,12 @@ namespace Oomfi;
 /// </summary>
 public class PromptRun
 {
-    public required string id;
-    public required string wid;
-    public required int    ordinal;
+    public required PromptId   prompt;
+    public required WorkflowId workflow;
+    public required int        ordinal;
 
     public int?    queueNumber;
-    public string? activeNodeID;
+    public NodeId? activeNode;
     public string  status   = "queued";
     public double  queuedAt = UnixNow();
     public double? startedAt;
@@ -25,22 +25,22 @@ public class PromptRun
     // prompt. Not persisted, not in the JSON source-gen context, so it
     // lives as a field per project convention. See
     // WorkflowOutputHistory where the list is appended/replaced.
-    public List<string> outputIds = [];
+    public List<OutputId> outputs = [];
 
     private static double UnixNow() => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;
 
-    public void OnStart(string? nid = null)
+    public void OnStart(string? node = null)
     {
-        this.status       =   "running";
-        this.activeNodeID =   nid;
-        this.startedAt    ??= UnixNow();
-        // TracePromptRun(ppid, "mark_prompt_started");
+        this.status     =   "running";
+        this.activeNode =   NodeId.FromNullable(node);
+        this.startedAt  ??= UnixNow();
+        // TracePromptRun(prompt, "mark_prompt_started");
     }
 
-    public void OnActiveNode(string? nid = null)
+    public void OnActiveNode(string? node = null)
     {
-        this.activeNodeID = nid;
-        // TracePromptRun(ppid, "mark_prompt_node");
+        this.activeNode = NodeId.FromNullable(node);
+        // TracePromptRun(prompt, "mark_prompt_node");
     }
 
     public void OnFinished(string status, string? errorMessage = null)
@@ -48,7 +48,7 @@ public class PromptRun
         this.status       = status;
         this.errorMessage = errorMessage;
         this.finishedAt   = UnixNow();
-        this.activeNodeID = null;
-        // TracePromptRun(ppid, "mark_prompt_finished");
+        this.activeNode = null;
+        // TracePromptRun(prompt, "mark_prompt_finished");
     }
 }

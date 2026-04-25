@@ -43,49 +43,49 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
 
     private NodeOutput? ActiveEntry()
     {
-        string? wid = App.ActiveWorkflowID;
-        return App.net.outputs.GetDisplayEntry(wid);
+        WorkflowId? workflow = App.ActiveWorkflow;
+        return App.net.outputs.DisplayEntry(workflow);
     }
 
 
     private string? GetMediaSignature(NodeOutput? entry)
     {
         _ = entry;
-        string?              wid   = App.ActiveWorkflowId;
-        WorkflowOutputState? state = net.outputs.GetHistory(wid);
+        WorkflowId?                    workflow = App.ActiveWorkflow;
+        NodeOutputStore.WorkflowState? state    = net.outputs[workflow];
         if (state is null) return null;
         if (state.livePreview is not null)
-            return $"preview:{state.ActivePromptId ?? wid ?? ""}";
+            return $"preview:{state.livePreview.prompt ?? workflow ?? ""}";
 
-        NodeOutput? selected = net.outputs.SelectedOutput(wid);
-        return selected is null ? null : $"output:{selected.id}";
+        NodeOutput? selected = App.net.outputs.DisplayEntry(workflow);
+        return selected is null ? null : $"output:{selected.output}";
     }
 
     private void GUI_Toolbar()
     {
         GuiMediaToolbar();
 
-        string?                   wid     = App.ActiveWorkflowId;
-        IReadOnlyList<NodeOutput> entries = net.outputs.GetEntriesForWorkflow(wid);
+        WorkflowId?               workflow = App.ActiveWorkflow;
+        IReadOnlyList<NodeOutput> entries  = net.outputs.EntriesForWorkflow(workflow);
         if (entries.Count == 0) ig.BeginDisabled();
 
         NodeOutput? current   = ActiveEntry();
-        string?     currentId = current?.id;
+        string?     currentId = current?.output;
         if (ig.Button("Prev"))
         {
             _log.TraceEvent(
                 "bench.toolbar.action",
-                $"action=prev workflow_id={wid} current_entry_id={currentId}");
-            App.workspace.ActivateAndFocus()
-            // App.net.outputs.SelectRelativeHistoryEntry(1, wid);
+                $"action=prev workflow={workflow} current_output={currentId}");
+            if (workflow is { } workflowId) App.workspace.Activate(workflowId);
+            // App.net.outputs.SelectRelativeHistoryEntry(1, workflow);
         }
         ig.SameLine();
         if (ig.Button("Next"))
         {
             _log.TraceEvent(
                 "bench.toolbar.action",
-                $"action=next workflow_id={wid} current_entry_id={currentId}");
-            // App.net.outputs.SelectRelativeHistoryEntry(-1, wid);
+                $"action=next workflow={workflow} current_output={currentId}");
+            // App.net.outputs.SelectRelativeHistoryEntry(-1, workflow);
         }
 
         if (entries.Count == 0) ig.EndDisabled();
@@ -95,7 +95,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
         {
             _log.TraceEvent(
                 "bench.toolbar.action",
-                $"action=open_history workflow_id={wid}");
+                $"action=open_history workflow={workflow}");
             App.OpenWindow(App.history);
         }
 
@@ -111,7 +111,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
             _entry = entry;
         }
 
-        public nint TextureId => _entry.textureID;
+        public nint TextureId => _entry.texture.Ptr;
         public int  Width     => _entry.width;
         public int  Height    => _entry.height;
     }
@@ -121,22 +121,25 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
 
     private void TraceMediaTarget()
     {
-        string?              wid       = App.ActiveWorkflowID;
-        WorkflowOutputState? state     = App.net.outputs.GetHistory(wid);
-        NodeOutput?          entry     = ActiveEntry();
-        string?              signature = GetMediaSignature(entry);
-        string?              prev      = _lastMediaSignature;
+        WorkflowId?                    workflow  = App.ActiveWorkflow;
+        NodeOutputStore.WorkflowState? state     = App.net.outputs[workflow];
+        NodeOutput?                    entry     = ActiveEntry();
+        string?                        signature = GetMediaSignature(entry);
+        string?                        prev      = _lastMediaSignature;
         if (prev == signature) return;
 
         _log.TraceTransition(
             "bench.media.target",
             prev ?? "<none>",
             signature ?? "<none>");
+        string workflowLabel = workflow is null
+            ? "<none>"
+            : App.Workspace[workflow]?.Name ?? "<missing>";
         _log.TraceEvent(
             "bench.media.target.detail",
-            $"workflow_id={wid} workflow_label={App.Workspace.GetLabel(wid)} " +
-            $"entry_id={entry?.id} prompt_id={entry?.promptID} node_id={entry?.nodeID} " +
-            $"selected_output_id={state?.SelectedOutputId} live_preview_id={state?.livePreview?.ID}");
+            $"workflow={workflow} workflow_label={workflowLabel} " +
+            $"output={entry?.output} prompt={entry?.prompt} node={entry?.node} " +
+            $"live_preview={state?.livePreview?.output}");
         _lastMediaSignature = signature;
     }
 }

@@ -17,7 +17,10 @@ public partial class OomfiApp {
     private TextureStore _textures;
 
     public ComfyRenderImage? LatestOutputForNode(string nodeId) {
-        NodeOutput? entry = nodeOutputs?.GetLatestOutput(workspace?.ActiveId, nodeId);
+        WorkflowId? workflow = ActiveWorkflow;
+        if (workflow is null) return null;
+
+        NodeOutput? entry = nodeOutputs?.GetLatestOutput(workflow, NodeId.From(nodeId));
         return entry is null
             ? null
             : new ComfyRenderImage(
@@ -25,7 +28,7 @@ public partial class OomfiApp {
                 entry.width,
                 entry.height,
                 entry.filename,
-                (IntPtr)entry.textureID);
+                entry.texture.Ptr);
     }
 
     public void RevealOutputEntry(ComfyRenderImage output, string target) {

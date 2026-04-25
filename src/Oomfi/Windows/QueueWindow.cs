@@ -203,14 +203,14 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         ig.PushID(item.promptId);
         try
         {
-            PromptRun? run           = _net.outputs.GetRun(item.promptId);
+            PromptRun? run           = _net.outputs.GetRun(PromptId.From(item.promptId));
             string     workflowLabel = "";
             string     statusText    = running ? "running" : "queued";
             if (run is not null)
             {
                 workflowLabel = !string.IsNullOrEmpty(run.workflowLabel)
                     ? run.workflowLabel
-                    : _workflowLabel(run.wid);
+                    : _workflowLabel(run.workflow);
                 statusText = run.status;
             }
 
@@ -231,7 +231,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
                 {
                     _log.TraceEvent("queue.item.reveal.clicked",
                         $"prompt_id={item.promptId} prompt_number={item.number} running={running} " +
-                        $"workflow_id={run?.wid} status={statusText}");
+                        $"workflow={run?.workflow} status={statusText}");
                     onReveal(item.promptId);
                 }
             }
@@ -243,7 +243,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
                 {
                     _log.TraceEvent("queue.item.remove.clicked",
                         $"prompt_id={item.promptId} prompt_number={item.number} running={running} " +
-                        $"workflow_id={run?.wid} status={statusText}");
+                        $"workflow={run?.workflow} status={statusText}");
                     onRemove(item.promptId);
                 }
             }

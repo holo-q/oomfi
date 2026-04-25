@@ -32,12 +32,7 @@ public sealed class ComfyNet
     // -- output --
     public SystemStats? systemStats;
 
-    // -- work state --
-    private readonly Dictionary<string, PromptRun> _promptToRun      = new();
-    private readonly Dictionary<string, string>    _promptToWorkflow = new();
-
     private bool _isBound;
-    private int  _nextOrdinal;
 
     public ComfyNet(string address, IWorkspace workspace, TextureStore textures)
     {
@@ -145,38 +140,25 @@ public sealed class ComfyNet
     //     _ = console;
     // }
 
-    public void AddRun(string ppid, string wid, int? queueNumber = null) // TODO directly take PromptRun as arg
+    public void AddRun(string prompt, string workflow, int? queueNumber = null) =>
+        AddRun(PromptId.From(prompt), WorkflowId.From(workflow), queueNumber);
+
+    public void AddRun(PromptId prompt, WorkflowId workflow, int? queueNumber = null) // TODO directly take PromptRun as arg
     {
-        if (string.IsNullOrEmpty(ppid) || string.IsNullOrEmpty(wid)) return;
-        _promptToWorkflow[ppid] = wid;
-        _promptToRun.Add(ppid, new PromptRun
-        {
-            id          = ppid,
-            wid         = wid,
-            ordinal     = _nextOrdinal++,
-            queueNumber = queueNumber
-        });
-        log.TraceEvent("history.prompt.bind", $"prompt_id={ppid} wf={wid}");
-        // TracePromptRun(ppid, "bind_prompt");
+        outputs.AddPrompt(prompt, workflow, queueNumber);
+        log.TraceEvent("history.prompt.bind", $"prompt={prompt} workflow={workflow}");
+        // TracePromptRun(prompt, "bind_prompt");
     }
 
-    public PromptRun? GetRun(string? ppid)
-    {
-        if (ppid is null) return null;
-        return _promptToRun.GetValueOrDefault(ppid);
-    }
+    public PromptRun? GetRun(string? prompt) => GetRun(PromptId.FromNullable(prompt));
 
-    public List<PromptRun> GetRuns(string? wid = null, ISet<string>? statuses = null)
-    {
-        IEnumerable<PromptRun> runs = _promptToRun.Values;
-        if (!string.IsNullOrEmpty(wid))
-            runs = runs.Where(run => run.wid == wid);
-        if (statuses is not null)
-            runs = runs.Where(run => statuses.Contains(run.status));
-        return runs
-            .OrderByDescending(r => r.finishedAt ?? r.lastOutputAt ?? r.startedAt ?? r.queuedAt)
-            .ToList();
-    }
+    public PromptRun? GetRun(PromptId? prompt) => outputs.GetRun(prompt);
+
+    public List<PromptRun> GetRuns(string? workflow = null, ISet<string>? statuses = null) =>
+        outputs.GetRuns(workflow, statuses);
+
+    public List<PromptRun> GetRuns(WorkflowId? workflow, ISet<string>? statuses = null) =>
+        outputs.GetRuns(workflow, statuses);
 
 
     /// <summary>Start the client and let lifecycle events hydrate the app shell.</summary>
@@ -386,8 +368,16 @@ public sealed class ComfyNet
     }
 
     public Task<bool> UploadNodeImageAssignment(
-        string wid,
+        string workflow,
         string nodeId,
+        string pinName,
+        string sourcePath,
+        CancellationToken ct = default) =>
+        UploadNodeImageAssignment(WorkflowId.From(workflow), NodeId.From(nodeId), pinName, sourcePath, ct);
+
+    public Task<bool> UploadNodeImageAssignment(
+        WorkflowId workflow,
+        NodeId node,
         string pinName,
         string sourcePath,
         CancellationToken ct = default)
@@ -398,7 +388,7 @@ public sealed class ComfyNet
             return Task.FromResult(false);
         }
         log.TraceEvent("workflow.media.assign_requested",
-            $"workflow={wid} node={nodeId} pin={pinName} path={sourcePath}");
+            $"workflow={workflow} node={node} pin={pinName} path={sourcePath}");
 
         _ = Task.Run(async () =>
         {
@@ -415,7 +405,7 @@ public sealed class ComfyNet
             if (response is null)
             {
                 log.TraceEvent("workflow.media.upload_failed",
-                    $"workflow={wid} node={nodeId} pin={pinName} path={sourcePath}");
+                    $"workflow={workflow} node={node} pin={pinName} path={sourcePath}");
                 notifier?.Push($"Image upload failed: {uploadName}", 4.0);
                 return;
             }
@@ -424,8 +414,10 @@ public sealed class ComfyNet
             string folderType                   = response.Type.Length > 0 ? response.Type : "input";
             if (subfolder.Length > 0) imagePath = $"{subfolder}/{imagePath}";
             log.TraceEvent("workflow.media.uploaded",
-                $"workflow={wid} node={nodeId} pin={pinName} path={imagePath} folder={folderType}");
-            outputs.StageAssignment(wid, nodeId, pinName, imagePath, data, folderType);
+                $"workflow={workflow} node={node} pin={pinName} path={imagePath} folder={folderType}");
+            // TODO image assignment staging belongs to NodeImageStore, which is
+            // currently owned by the renderer. Keep the typed target here:
+            // _nodeImages.StageAssignment(workflow, node, pinName, imagePath, data, folderType);
         });
         return Task.FromResult(true);
     }
@@ -442,15 +434,17 @@ public sealed class ComfyNet
         });
     }
 
-    public void DeleteHistoryEntry(string ppid)
+    public void DeleteHistoryEntry(string prompt) => DeleteHistoryEntry(PromptId.From(prompt));
+
+    public void DeleteHistoryEntry(PromptId prompt)
     {
-        if (string.IsNullOrEmpty(ppid)) return;
-        log.TraceEvent("server.history.remove.requested", $"prompt={ppid}");
+        if (prompt.IsEmpty) return;
+        log.TraceEvent("server.history.remove.requested", $"prompt={prompt}");
         _ = Task.Run(async () =>
         {
-            await client.DeleteHistoryItemsAsync([ppid]);
-            outputs.RemoveEntriesForPrompt(ppid);
-            log.TraceEvent("server.history.remove.completed", $"prompt={ppid}");
+            await client.DeleteHistoryItemsAsync([prompt.ToString()]);
+            outputs.RemoveEntriesForPrompt(prompt);
+            log.TraceEvent("server.history.remove.completed", $"prompt={prompt}");
             notifier?.Push("Removed server history entry", 2.0);
             // RefreshPanels();
         });
@@ -505,8 +499,8 @@ public sealed class ComfyNet
     /// </summary>
     public void QueuePrompt(WorkflowTab tab, int count, bool front = false)
     {
-        string queueId = Guid.NewGuid().ToString("N")[..12];
-        string wid     = tab.ID;
+        string     queueId  = Guid.NewGuid().ToString("N")[..12];
+        WorkflowId workflow = WorkflowId.From(tab.ID);
 
         List<string> missing = tab.GetMissingNodeTypes().OrderBy(s => s).ToList();
         if (missing.Count > 0)
@@ -523,14 +517,14 @@ public sealed class ComfyNet
         if (prompt.Count == 0)
         {
             log.TraceEvent("workflow.queue.rejected",
-                $"req={queueId} reason=empty_workflow workflow_id={wid}");
+                $"req={queueId} reason=empty_workflow workflow={workflow}");
             this.notifier?.Push("Empty workflow", 3.0);
             return;
         }
 
         int batch = Math.Max(1, count);
         log.TraceEvent("workflow.queue.requested",
-            $"req={queueId} workflow_id={wid} node_count={prompt.Count} batch={batch} front={front}");
+            $"req={queueId} workflow={workflow} node_count={prompt.Count} batch={batch} front={front}");
 
         // ComfyClient client    = this.client;
         // INotifier?  notifier  = this.notifier;
@@ -545,13 +539,10 @@ public sealed class ComfyNet
                 ComfyQueueResponse? result = await client.QueuePromptAsync(prompt, front: front);
                 if (result is { Accepted: true })
                 {
-                    string pid = result.PromptID;
+                    PromptId queuedPrompt = PromptId.From(result.PromptID);
                     accepted++;
-                    if (wid is not null)
-                    {
-                        outputs.AddPrompt(pid, wid, result.Number);
-                    }
-                    log.TraceEvent("workflow.queue.accepted", $"req={queueId} prompt_id={pid}");
+                    outputs.AddPrompt(queuedPrompt, workflow, result.Number);
+                    log.TraceEvent("workflow.queue.accepted", $"req={queueId} prompt={queuedPrompt}");
                 } else if (result is { NodeErrorCount: > 0 })
                 {
                     log.TraceErr("workflow.queue.validation_error", $"req={queueId} errors={result.NodeErrorCount}");

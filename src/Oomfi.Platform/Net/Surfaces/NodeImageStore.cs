@@ -12,7 +12,7 @@ public sealed class NodeImageStore
 
     public INotifier? notifier;
 
-    // public readonly Func<string?>      getActiveWorkflowId;
+    // public readonly Func<WorkflowId?>  getActiveWorkflow;
     // public readonly Func<WorkflowTab?> getActiveWorkflow;
     // public readonly Func<string?>      getSelectedEditorNodeId;
     // public readonly Func<int, string?> getGalleryDragPath;
@@ -82,33 +82,41 @@ public sealed class NodeImageStore
     }
 
     public void StageAssignment(
-        string wid,
+        string workflow,
         string nodeId,
+        string pinName,
+        string imagePath,
+        byte[] imageBytes,
+        string folderType = "input") =>
+        StageAssignment(WorkflowId.From(workflow), NodeId.From(nodeId), pinName, imagePath, imageBytes, folderType);
+
+    public void StageAssignment(
+        WorkflowId workflow,
+        NodeId node,
         string pinName,
         string imagePath,
         byte[] imageBytes,
         string folderType = "input")
     {
         _pendingAssignments.Add(new PendingNodeImageAssignment(
-            wid, nodeId, pinName, imagePath, imageBytes, folderType));
+            workflow, node, pinName, imagePath, imageBytes, folderType));
     }
 
     public void OpenPicker(string nodeId, string pinName)
     {
-        string? wid = getActiveWorkflowId();
-        if (wid is null) return;
-        _pendingPicker     = new PendingNodeImagePicker(wid, nodeId, pinName);
+        if (WorkflowId.FromNullable(getActiveWorkflowId()) is not { } workflow) return;
+        NodeId node = NodeId.From(nodeId);
+        _pendingPicker     = new PendingNodeImagePicker(workflow, node, pinName);
         _pendingPickerPath = null;
-        log.TraceEvent("node_images.picker.open", $"workflow={wid} node={nodeId} pin={pinName}");
+        log.TraceEvent("node_images.picker.open", $"workflow={workflow} node={node} pin={pinName}");
     }
 
     public void AssignGalleryEntry(string nodeId, string pinName, int dragId)
     {
         string? path = getGalleryDragPath(dragId);
         if (path is null) return;
-        string? wid = getActiveWorkflowId();
-        if (wid is null) return;
-        RouteImagePath(path, wid, nodeId, pinName);
+        if (WorkflowId.FromNullable(getActiveWorkflowId()) is not { } workflow) return;
+        RouteImagePath(path, workflow, NodeId.From(nodeId), pinName);
     }
 
     public void Drain()
@@ -150,35 +158,48 @@ public sealed class NodeImageStore
         _pendingPicker     = null;
         if (!string.IsNullOrEmpty(path) && picker is not null)
         {
-            RouteImagePath(path, picker.WorkflowId, picker.NodeId, picker.PinName);
+            RouteImagePath(path, picker.Workflow, picker.Node, picker.PinName);
         }
     }
 
     public void RouteImagePath(
         string path,
-        string? wid = null,
+        string? workflow = null,
         string? nodeId = null,
+        string? pinName = null,
+        bool forceNewTab = false) =>
+        RouteImagePath(
+            path,
+            WorkflowId.FromNullable(workflow),
+            NodeId.FromNullable(nodeId),
+            pinName,
+            forceNewTab);
+
+    public void RouteImagePath(
+        string path,
+        WorkflowId? workflow = null,
+        NodeId? node = null,
         string? pinName = null,
         bool forceNewTab = false)
     {
-        (string WorkflowId, string NodeId, string PinName)? target;
-        if (!string.IsNullOrEmpty(wid) && !string.IsNullOrEmpty(nodeId) && !string.IsNullOrEmpty(pinName))
+        (WorkflowId Workflow, NodeId Node, string PinName)? target;
+        if (workflow is { } workflowId && node is { } nodeId && !string.IsNullOrEmpty(pinName))
         {
-            target = (wid, nodeId, pinName);
+            target = (workflowId, nodeId, pinName);
         } else
         {
             target = EnsureTarget(path, forceNewTab);
         }
-        if (target is null) return;
+        if (target is not { } resolved) return;
 
         log.TraceEvent(
             "workflow.media.routed",
-            $"workflow_id={target.Value.WorkflowId} node_id={target.Value.NodeId} "
-            + $"pin_name={target.Value.PinName} path={path} new_tab={forceNewTab}");
+            $"workflow={resolved.Workflow} node={resolved.Node} "
+            + $"pin_name={resolved.PinName} path={path} new_tab={forceNewTab}");
         RequestAssignment(
-            target.Value.WorkflowId,
-            target.Value.NodeId,
-            target.Value.PinName,
+            resolved.Workflow,
+            resolved.Node,
+            resolved.PinName,
             path);
     }
 
@@ -197,35 +218,35 @@ public sealed class NodeImageStore
         return null;
     }
 
-    private (string WorkflowId, string NodeId, string PinName)? SelectedLoadImageTarget()
+    private (WorkflowId Workflow, NodeId Node, string PinName)? SelectedLoadImageTarget()
     {
         WorkflowGraph? workflow = getActiveWorkflow()?.Workflow;
-        string?        wid      = getActiveWorkflowId();
+        WorkflowId?    workflowId = WorkflowId.FromNullable(getActiveWorkflowId());
         string?        nodeId   = getSelectedEditorNodeId();
-        if (workflow is null || wid is null || nodeId is null) return null;
+        if (workflow is null || workflowId is not { } selectedWorkflow || nodeId is null) return null;
         GraphNode? node = workflow.GetNode(nodeId);
         if (node is null || !node.typeId.StartsWith("LoadImage", StringComparison.Ordinal)) return null;
         string? pinName = ImageInputPinName(workflow, nodeId);
-        return pinName is null ? null : (wid, nodeId, pinName);
+        return pinName is null ? null : (selectedWorkflow, NodeId.From(nodeId), pinName);
     }
 
-    private (string WorkflowId, string NodeId, string PinName)? EnsureTarget(string path, bool forceNewTab)
+    private (WorkflowId Workflow, NodeId Node, string PinName)? EnsureTarget(string path, bool forceNewTab)
     {
-        (string WorkflowId, string NodeId, string PinName)? selected = SelectedLoadImageTarget();
+        (WorkflowId Workflow, NodeId Node, string PinName)? selected = SelectedLoadImageTarget();
         if (selected is not null && !forceNewTab) return selected;
 
-        string?        wid      = getActiveWorkflowId();
+        WorkflowId?    workflowId = WorkflowId.FromNullable(getActiveWorkflowId());
         WorkflowGraph? workflow = getActiveWorkflow()?.Workflow;
         WorkspaceTab?  tab      = workspace.Active;
-        if (workflow is null || wid is null || forceNewTab)
+        if (workflow is null || workflowId is null || forceNewTab)
         {
             string name                          = Path.GetFileNameWithoutExtension(path);
             if (string.IsNullOrEmpty(name)) name = "Workflow";
             tab      = workspace.Create(name, new WorkflowGraph(schemas));
             workflow = tab.Workflow;
-            wid      = tab.ID;
+            workflowId = WorkflowId.From(tab.ID);
         }
-        if (workflow is null || wid is null) return null;
+        if (workflow is null || workflowId is not { } ensuredWorkflow) return null;
 
         GraphNode? node = workflow.AddNode("LoadImage", new Vec2(400.0f, 300.0f));
         if (node is null)
@@ -239,21 +260,21 @@ public sealed class NodeImageStore
             PushNotify("LoadImage node has no assignable image input", 4.0);
             return null;
         }
-        return (wid, node.id, pinName);
+        return (ensuredWorkflow, NodeId.From(node.id), pinName);
     }
 
-    private void RequestAssignment(string wid, string nodeId, string pinName, string sourcePath)
+    private void RequestAssignment(WorkflowId workflow, NodeId node, string pinName, string sourcePath)
     {
         if (_server is null) return;
-        _ = _server.UploadNodeImageAssignment(wid, nodeId, pinName, sourcePath);
+        _ = _server.UploadNodeImageAssignment(workflow, node, pinName, sourcePath);
     }
 
     private void ApplyAssignment(PendingNodeImageAssignment assignment)
     {
-        WorkspaceTab?  tab   = workspace.FindById(assignment.WorkflowId);
+        WorkspaceTab?  tab   = workspace.FindById(assignment.Workflow);
         WorkflowGraph? model = tab?.Workflow;
         if (model is null) return;
-        model.SetNodeParam(assignment.NodeId, assignment.PinName, new ComfyValue.Text(assignment.ImagePath));
+        model.SetNodeParam(assignment.Node, assignment.PinName, new ComfyValue.Text(assignment.ImagePath));
         _previewMisses.Remove((assignment.FolderType, assignment.ImagePath));
         _pendingPreviews.Add(new PendingNodeImagePreview(
             assignment.ImagePath,
@@ -261,7 +282,7 @@ public sealed class NodeImageStore
             assignment.ImageBytes));
         log.TraceEvent(
             "workflow.media.assigned",
-            $"workflow_id={assignment.WorkflowId} node_id={assignment.NodeId} "
+            $"workflow={assignment.Workflow} node={assignment.Node} "
             + $"pin_name={assignment.PinName} image_path={assignment.ImagePath}");
         PushNotify($"Assigned {assignment.ImagePath} to {assignment.PinName}", 2.5);
     }

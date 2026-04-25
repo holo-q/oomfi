@@ -40,7 +40,7 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
     //     // _net.outputs.SetWorkflowLabel(tab.ID, tab.Name);
     //     // Poll version-based auto-name on every tab switch — catches
     //     // mutations that occurred while this tab was inactive.
-    //     // RefreshAutoName(wid, "tab_activated");
+    //     // RefreshAutoName(workflow, "tab_activated");
     //
     //     if (workspaceTab.Workflow is not null)
     //     {
@@ -54,105 +54,119 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
 
     public bool ActivateAndFocus(NodeOutput entry, bool focusWorkflow = false)
     {
-        NodeOutputStore.WorkflowState? selected = _net.outputs[entry.id];
+        NodeOutputStore.WorkflowState? selected = _net.outputs[entry.workflow];
         if (selected is null)
         {
             _log.TraceEvent("workspace.output.select",
-                $"entry={entry.id} result=missing");
+                $"output={entry.output} result=missing");
             return false;
         }
-        if (focusWorkflow) Activate(selected.WorkflowID);
-        _log.TraceEvent("workspace.output.select", $"entry={selected.id} workflow={selected.WorkflowID} result=selected");
+        if (focusWorkflow) Activate(selected.workflow);
+        _log.TraceEvent("workspace.output.select", $"workflow={selected.workflow} result=selected");
         return true;
     }
 
     public bool RevealOutputEntry(NodeOutput entry, string target = "bench")
     {
-        _log.TraceEvent("workspace.output.reveal", $"entry={entry.id} target={target} open={openWindow}");
-        return RevealHistoryEntry(entry.id);
+        _log.TraceEvent("workspace.output.reveal", $"output={entry.output} target={target} open={openWindow}");
+        return RevealHistoryEntry(entry.output);
     }
 
-    public bool RevealHistoryEntry(string entryId)
+    public bool RevealHistoryEntry(string output) => RevealHistoryEntry(OutputId.From(output));
+
+    public bool RevealHistoryEntry(OutputId output)
     {
-        NodeOutput? entry = SelectHistoryEntry(entryId);
+        NodeOutput? entry = SelectHistoryEntry(output);
         if (entry is null)
         {
             _log.TraceEvent("workspace.history.reveal",
-                $"entry={entryId} open={openWindow} result=missing");
+                $"output={output} open={openWindow} result=missing");
             return false;
         }
-        Activate(entry.workflowID);
+        Activate(entry.workflow);
         // if (openWindow is not null) _windowset.OpenNamed(openWindow);
         _log.TraceEvent("workspace.history.reveal",
-            $"entry={entry.id} workflow={entry.workflowID} open={openWindow} result=revealed");
+            $"output={entry.output} workflow={entry.workflow} open={openWindow} result=revealed");
         return true;
     }
 
-    public bool RevealPrompt(string ppid, string? openWindow = null)
+    public bool RevealPrompt(string prompt, string? openWindow = null) =>
+        RevealPrompt(PromptId.From(prompt), openWindow);
+
+    public bool RevealPrompt(PromptId prompt, string? openWindow = null)
     {
-        PromptRun? run = _net.GetRun(ppid);
+        PromptRun? run = _net.GetRun(prompt);
         if (run is null)
         {
-            _log.TraceEvent("workspace.prompt.reveal", $"prompt={ppid} open={openWindow} result=missing");
+            _log.TraceEvent("workspace.prompt.reveal", $"prompt={prompt} open={openWindow} result=missing");
             return false;
         }
-        Activate(run.wid);
-        if (run.outputIds.Count > 0)
+        Activate(run.workflow);
+        if (run.outputs.Count > 0)
         {
             _log.TraceEvent("workspace.prompt.reveal",
-                $"prompt={ppid} workflow={run.wid} open={openWindow} " +
-                $"outputs={run.outputIds.Count} result=history_entry");
-            return RevealHistoryEntry(run.outputIds[^1]);
+                $"prompt={prompt} workflow={run.workflow} open={openWindow} " +
+                $"outputs={run.outputs.Count} result=history_entry");
+            return RevealHistoryEntry(run.outputs[^1]);
         }
         // if (openWindow is not null) _windowset.OpenNamed(openWindow);
-        _log.TraceEvent("workspace.prompt.reveal", $"prompt={ppid} workflow={run.wid} open={openWindow} result=window_only");
+        _log.TraceEvent("workspace.prompt.reveal", $"prompt={prompt} workflow={run.workflow} open={openWindow} result=window_only");
         return true;
     }
 
-    public NodeOutputStore.WorkflowState? GetSelectedHistoryEntry(string? wid = null)
+    public NodeOutput? GetSelectedHistoryEntry(WorkflowId? workflow = null)
     {
-        if (!string.IsNullOrEmpty(wid))
-            return SelectedOutput(wid);
-
-        NodeOutputStore.WorkflowState? hit = GetEntryById(_selectedGlobalOutputId);
-        if (hit is not null) return hit;
-        if (_globalOutputIds.Count > 0) return GetEntryById(_globalOutputIds[^1]);
-        return null;
+        // TODO selection state is being collapsed into NodeOutputStore. Until
+        // the old global-selection fields return, display entry is the
+        // smallest faithful "selected" surface.
+        return _net.outputs.DisplayEntry(workflow);
     }
 
-    public NodeOutputStore.WorkflowState? SelectHistoryEntry(string? eid)
+    public NodeOutput? GetSelectedHistoryEntry(string? workflow) =>
+        GetSelectedHistoryEntry(WorkflowId.FromNullable(workflow));
+
+    public NodeOutput? SelectHistoryEntry(string? output) =>
+        SelectHistoryEntry(OutputId.FromNullable(output));
+
+    public NodeOutput? SelectHistoryEntry(OutputId? output)
     {
-        NodeOutputStore.WorkflowState? entry = GetEntryById(eid);
+        NodeOutput? entry = _net.outputs.GetOutput(output);
         if (entry is null) return null;
-        SelectOutput(entry.WorkflowID, entry.ID);
-        _selectedGlobalOutputId = entry.ID;
+        Activate(entry.workflow);
+        // _selectedGlobalOutput = entry.output;
         return entry;
     }
 
-    public NodeOutputStore.WorkflowState? SelectRelativeHistoryEntry(int step, string? wid = null)
+    public NodeOutput? SelectRelativeHistoryEntry(int step, WorkflowId? workflow = null)
     {
-        List<NodeOutputStore.WorkflowState> entries = GetOrderedEntries(wid);
+        List<NodeOutput> entries = _net.outputs
+            .EntriesForWorkflow(workflow)
+            .OrderByDescending(entry => entry.ordinal)
+            .ToList();
         if (entries.Count == 0) return null;
-        NodeOutputStore.WorkflowState? current = GetSelectedHistoryEntry(wid);
-        if (current is null) return SelectHistoryEntry(entries[0].ID);
-        int index = entries.FindIndex(e => e.ID == current.ID);
-        if (index < 0) return SelectHistoryEntry(entries[0].ID);
-        NodeOutputStore.WorkflowState target = entries[Math.Max(0, Math.Min(entries.Count - 1, index + step))];
-        return SelectHistoryEntry(target.ID);
+        NodeOutput? current = GetSelectedHistoryEntry(workflow);
+        if (current is null) return SelectHistoryEntry(entries[0].output);
+        int index = entries.FindIndex(entry => entry.output == current.output);
+        if (index < 0) return SelectHistoryEntry(entries[0].output);
+        NodeOutput target = entries[Math.Max(0, Math.Min(entries.Count - 1, index + step))];
+        return SelectHistoryEntry(target.output);
     }
 
-    public NodeOutputStore.WorkflowState? GetDisplayEntry(string? wid)
+    public NodeOutput? SelectRelativeHistoryEntry(int step, string? workflow) =>
+        SelectRelativeHistoryEntry(step, WorkflowId.FromNullable(workflow));
+
+    public NodeOutput? GetDisplayEntry(WorkflowId? workflow)
     {
-        WorkflowHistory? state = this[wid];
-        if (state is null) return null;
-        if (state.livePreview is not null) return state.livePreview;
-        return SelectedOutput(wid);
+        return _net.outputs.DisplayEntry(workflow);
     }
 
-    private void Release(int texid)
+    public NodeOutput? GetDisplayEntry(string? workflow) =>
+        GetDisplayEntry(WorkflowId.FromNullable(workflow));
+
+    private void Release(TextureId texture)
     {
-        if (_onReleaseTexture is null || texid == 0) return;
-        _onReleaseTexture(texid);
+        if (_onReleaseTexture is null || texture.IsNone) return;
+        _onReleaseTexture(texture);
     }
 
     // private void SyncGlobalSelection()

@@ -5,8 +5,8 @@ namespace Oomfi.Platform;
 /// are uploaded and the workflow/node are available on the GUI thread.
 /// </summary>
 public sealed record PendingNodeImageAssignment(
-    string WorkflowId,
-    string NodeId,
+    WorkflowId Workflow,
+    NodeId Node,
     string PinName,
     string ImagePath,
     byte[] ImageBytes,

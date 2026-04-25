@@ -665,14 +665,16 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 
     private PreviewRecord? LatestOutputForNode(string nid)
     {
-        ComfyRenderImage? source = _net.outputs.GetLatestOutput(nid);
+        if (WorkflowId.FromNullable(_net.workspace.Active?.ID) is not { } workflow) return null;
+
+        NodeOutput? source = _net.outputs.GetLatestOutput(workflow, NodeId.From(nid));
         if (source is null) return null;
         return new PreviewRecord(
-            source.Source,
-            source.Width,
-            source.Height,
-            source.Filename,
-            source.TextureId);
+            source,
+            source.width,
+            source.height,
+            source.filename,
+            source.texture.Ptr);
     }
 
     private void RevealOutputEntry(object entry, string target)

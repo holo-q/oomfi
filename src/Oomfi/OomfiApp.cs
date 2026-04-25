@@ -112,8 +112,15 @@ public partial class OomfiApp :
 
     public new OomfiWorkspace workspace => (OomfiWorkspace)base.workspace;
 
-    public WorkflowTab? ActiveTab        => workspace.Active;
-    public string?      ActiveWorkflowID => workspace.Active?.ID;
+    public WorkflowTab? ActiveTab => workspace.Active;
+
+    public WorkflowId? ActiveWorkflow => WorkflowId.FromNullable(workspace.Active?.ID);
+
+    public string? ActiveWorkflowId => ActiveWorkflow?.ToString();
+
+    // Back-compat for old call sites while the root shell migrates to
+    // ActiveWorkflow / ActiveWorkflowId.
+    public string? ActiveWorkflowID => ActiveWorkflowId;
 
     protected override IWorkspace CreateWorkspace()
     {
