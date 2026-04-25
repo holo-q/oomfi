@@ -311,21 +311,21 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
         return states;
     }
 
-    // ── Canvas gizmo binding — used by OomfiApp.BindEditorGizmos ───────────
+    // ── Canvas gizmo attachment — used by OomfiApp.AttachEditorGizmos ─────
 
     /// <summary>
-    /// Bind a named canvas gizmo if it exposes a bind(...) seam. Used by
+    /// Attach a named canvas gizmo if it exposes an attach(...) seam. Used by
     /// <see cref="OomfiApp"/> to wire the runner / queue / node-tools floating
     /// gizmos into the shared canvas chrome actor.
     /// </summary>
-    public bool BindCanvasGizmo(string gizmoId, object target)
+    public bool AttachCanvasGizmo(string gizmoId, object target)
     {
         if (!_canvasGizmos.TryGetValue(gizmoId, out ICanvasGizmoActor? gizmo))
         {
             return false;
         }
-        if (gizmo is not IBindableCanvasGizmo bindable) return false;
-        bindable.Bind(target);
+        if (gizmo is not IAttachableCanvasGizmo attachable) return false;
+        attachable.Attach(target);
         return true;
     }
 

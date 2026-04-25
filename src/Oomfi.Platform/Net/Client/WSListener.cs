@@ -99,10 +99,10 @@ public sealed class WsListener
     // event -> list[callback]. Callbacks receive a ListenerEventArgs bag.
     private readonly Dictionary<ListenerEvent, List<Action<ListenerEventArgs>>> _cbs = new();
 
-    // Bound client reference (for unbind).
+    // Attached client reference (for detach).
     private ComfyClient? _client;
 
-    // Held delegate refs so Off() removes the exact instances added in Bind().
+    // Held delegate refs so Off() removes the exact instances added in AttachClient().
     private Action<ComfyWsMessage>? _hStatus;
     private Action<ComfyWsMessage>? _hServerConn;
     private Action<ComfyWsMessage>? _hServerRecon;
@@ -134,12 +134,12 @@ public sealed class WsListener
     }
 
     // ════════════════════════════════════════════════════════════════════════
-    // Binding -- wire to a ComfyClient
+    // Client attachment
     // ════════════════════════════════════════════════════════════════════════
 
-    public void Bind(ComfyClient client)
+    public void AttachClient(ComfyClient client)
     {
-        if (_client is not null) Unbind();
+        if (_client is not null) DetachClient();
         _client = client;
 
         _hStatus          = OnStatus;
@@ -173,7 +173,7 @@ public sealed class WsListener
         client.OnPreview(_hPreview);
     }
 
-    public void Unbind()
+    public void DetachClient()
     {
         ComfyClient? c = _client;
         if (c is null) return;
@@ -462,7 +462,7 @@ public sealed class WsListener
     {
         int nCbs  = _cbs.Values.Sum(v => v.Count);
         string state = isExecuting ? "executing" : "idle";
-        string bound = _client is not null ? $" bound={_client}" : "";
-        return $"<WSListener [{state}] {nCbs} callbacks{bound}>";
+        string attached = _client is not null ? $" attached={_client}" : "";
+        return $"<WSListener [{state}] {nCbs} callbacks{attached}>";
     }
 }

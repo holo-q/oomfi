@@ -82,15 +82,15 @@ public partial class OomfiApp
         return null;
     }
 
-    private Dictionary<string, bool> BindEditorGizmos(NodesWindow editorWnd)
+    private Dictionary<string, bool> AttachEditorGizmos(NodesWindow editorWnd)
     {
         if (net is null || workspace is null)
             return new Dictionary<string, bool>();
         return new Dictionary<string, bool>
         {
-            ["runner"]     = editorWnd.BindCanvasGizmo("runner", new GizmoBindArgs(net, editorWnd)),
-            ["queue"]      = editorWnd.BindCanvasGizmo("queue",  new GizmoBindArgs(net, workspace)),
-            ["node_tools"] = editorWnd.BindCanvasGizmo("node_tools", editorWnd)
+            ["runner"]     = editorWnd.AttachCanvasGizmo("runner", new GizmoAttachArgs(net, editorWnd)),
+            ["queue"]      = editorWnd.AttachCanvasGizmo("queue",  new GizmoAttachArgs(net, workspace)),
+            ["node_tools"] = editorWnd.AttachCanvasGizmo("node_tools", editorWnd)
         };
     }
 
@@ -113,15 +113,15 @@ public partial class OomfiApp
         bool replacedHandle = !ReferenceEquals(prior, current);
         current.OnGalleryDrop = OnGalleryDrop;
         if (_nodeRenderer is not null) current.RebindDelegate(_nodeRenderer);
-        Dictionary<string, bool> bound   = BindEditorGizmos(current);
+        Dictionary<string, bool> attached = AttachEditorGizmos(current);
         CanvasChromeRouting      routing = current.GetCanvasChromeRouting();
         _log.TraceEvent(
             "editor.window.rewire",
             $"reason={reason} module={modulePath ?? ""} replaced={replacedHandle} " +
             $"top_toolbar={routing.TopToolbarMode} queue_placement={routing.QueuePlacement} " +
-            $"runner_bound={bound.GetValueOrDefault("runner")} " +
-            $"queue_bound={bound.GetValueOrDefault("queue")} " +
-            $"node_tools_bound={bound.GetValueOrDefault("node_tools")}");
+            $"runner_attached={attached.GetValueOrDefault("runner")} " +
+            $"queue_attached={attached.GetValueOrDefault("queue")} " +
+            $"node_tools_attached={attached.GetValueOrDefault("node_tools")}");
     }
 
     private void OnEditorGizmoReload(ReloadResult result) =>

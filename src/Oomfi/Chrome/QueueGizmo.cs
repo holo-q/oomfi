@@ -19,7 +19,7 @@ namespace Oomfi;
 /// label/icon contract and the measured height includes the chrome.
 ///
 /// </summary>
-public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
+public sealed class QueueGizmo : Gizmo, IAttachableCanvasGizmo
 {
     private static readonly TraceLogger log = TraceLogger.Get("oomfi.queue.gizmo");
 
@@ -44,19 +44,19 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
     private OomfiWorkspace? _workspace;
     private int             _maxPending = 5;
 
-    public void Bind(object target)
+    public void Attach(object target)
     {
-        if (target is not GizmoBindArgs args || args.Values.Count < 2) return;
+        if (target is not GizmoAttachArgs args || args.Values.Count < 2) return;
         if (args.Values[0] is not ComfyNet server) return;
         if (args.Values[1] is not OomfiWorkspace workspace) return;
-        Bind(server, workspace);
+        SetServer(server, workspace);
     }
 
-    public void Bind(ComfyNet server, OomfiWorkspace workspace)
+    public void SetServer(ComfyNet server, OomfiWorkspace workspace)
     {
         _server    = server;
         _workspace = workspace;
-        log.TraceEvent("queue.gizmo.bound", $"address={server.Address}");
+        log.TraceEvent("queue.gizmo.server_set", $"address={server.Address}");
     }
 
     private QueuePeekState? PeekState()

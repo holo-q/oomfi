@@ -28,7 +28,7 @@ public sealed class ComfyNet
     // -- output --
     public SystemStats? systemStats;
 
-    private bool _isBound;
+    private bool _isListening;
 
     public delegate void LivePreviewReceivedHandler(PromptId? prompt, NodeId? node, byte[] data);
     public delegate void OutputImageLoadedHandler(PromptId prompt, NodeId node, string filename, byte[] data);
@@ -90,7 +90,7 @@ public sealed class ComfyNet
     }
 
     /// <summary>
-    /// Bind the listener once and wire all server event routes.
+    /// Start the listener once and wire all server event routes.
     ///
     /// WSListener delivers a single <see cref="ListenerEventArgs"/> kwargs-bag
     /// per event — the private handlers below destructure it. This mirrors the
@@ -98,10 +98,10 @@ public sealed class ComfyNet
     /// original per-event argument names (prompt_id, node_id, …) by reading
     /// them off the args struct.
     /// </summary>
-    public void Bind()
+    public void StartListening()
     {
-        if (_isBound) return;
-        listener.Bind(client);
+        if (_isListening) return;
+        listener.AttachClient(client);
         listener.On(ListenerEvent.NodeStart, OnNodeStart);
         listener.On(ListenerEvent.ExecutionComplete, OnExecutionComplete);
         listener.On(ListenerEvent.ExecutionError, OnExecutionError);
@@ -112,7 +112,7 @@ public sealed class ComfyNet
         listener.On(ListenerEvent.Reconnecting, OnServerReconnecting);
         listener.On(ListenerEvent.Preview, OnPreview);
         listener.On(ListenerEvent.NodeComplete, OnNodeComplete);
-        _isBound = true;
+        _isListening = true;
     }
 
     // TODO this becomes external plumbing over events; console window is far out of ComfyNet concerns.
@@ -122,7 +122,7 @@ public sealed class ComfyNet
     //     // use the legacy (promptId, nodeId, …) positional signatures. WSListener
     //     // dispatches Action<ListenerEventArgs> now. Wiring is commented out
     //     // until δ4 rewires ConsoleWindow; the listener continues to track
-    //     // state through other subscribers (AppNet.Bind above). Restore as:
+    //     // state through other subscribers (StartListening above). Restore as:
     //     //   Listener.On(ListenerEvent.ExecutionStart, console.OnExecutionStart);
     //     //   ... etc
     //     _ = console;

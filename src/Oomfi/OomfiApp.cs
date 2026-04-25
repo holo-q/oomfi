@@ -203,7 +203,7 @@ public partial class OomfiApp :
 
         ReloadKeybinds();
 
-        net.Bind();
+        net.StartListening();
 
         // TODO this should be a feature of AppKit
         // if (_lifeSeconds is { } life)
