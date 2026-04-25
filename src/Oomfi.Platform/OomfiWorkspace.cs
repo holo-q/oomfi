@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 
 using Oomfi.Platform;
+using Vibekit.Core.Render;
 
 using Vibekit.Platform.Storage;
 
@@ -122,7 +123,7 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
 
     public NodeOutput AddOutput(
         WorkflowTab tab,
-        TextureId texture,
+        TextureRef texture,
         int width,
         int height,
         string filename,
@@ -143,7 +144,7 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
 
     public NodeOutput SetLivePreview(
         WorkflowTab tab,
-        TextureId texture,
+        TextureRef texture,
         int width,
         int height,
         PromptId? prompt = null,
@@ -194,19 +195,19 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
     public NodeOutput? GetLatestOutput(WorkflowId? workflow, NodeId node) =>
         workflow is { } workflowId ? this[workflowId]?.LatestOutputForNode(node) : null;
 
-    public List<NodeOutput> RemoveEntriesForPrompt(PromptId prompt)
+    public void RemoveEntriesForPrompt(PromptId prompt)
     {
         WorkflowTab? tab = TabForPrompt(prompt);
-        if (tab is null) return [];
+        if (tab is null) return;
         List<NodeOutput> removed = tab.RemoveEntriesForPrompt(prompt);
         foreach (NodeOutput entry in removed)
         {
             _outputToTab.Remove(entry.output);
             _globalOutputIds.Remove(entry.output);
+            entry.Dispose();
         }
         _promptToTab.Remove(prompt);
         SyncGlobalSelection();
-        return removed;
     }
 
     /// <summary>

@@ -9,7 +9,7 @@ namespace Oomfi;
 /// selection, sort toolbar, filename toggle, and drop-into-canvas to load
 /// a workflow from PNG metadata.
 ///
-/// TODO[integration]: full port needed — depends on TextureStore (Oomfi.Gui.GuiSurfaces.TextureStore below),
+/// TODO[integration]: full port needed — depends on workflow output image surfaces,
 /// OomfiApp (W14) for .Prefs / .Workspace / .WindowSet, and vibekit's
 /// BaseWindow docking/layout machinery.
 /// </summary>

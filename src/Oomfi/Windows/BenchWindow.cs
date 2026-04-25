@@ -111,7 +111,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
             _entry = entry;
         }
 
-        public nint TextureId => _entry.texture.Ptr;
+        public nint TextureId => _entry.texture?.ImGuiId ?? 0;
         public int  Width     => _entry.width;
         public int  Height    => _entry.height;
     }

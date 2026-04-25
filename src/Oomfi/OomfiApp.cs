@@ -38,7 +38,7 @@ using KeybindManager = Vibekit.Platform.Keybinds.KeybindManager;
 //     OomfiApp.WindowSet.cs      — _windowset + CreateWindows construction
 //     OomfiApp.Dnd.cs            — _dnd file-drop router
 //     OomfiApp.Net.cs            — _net, _modelCatalog, _executionChrome
-//     OomfiApp.Media.cs          — _textures, _nodeImages + the IComfyRenderHost
+//     OomfiApp.Media.cs          — workflow output images + the IComfyRenderHost
 //                                  image surface (delegates into the two actors)
 namespace Oomfi;
 
@@ -114,9 +114,9 @@ public partial class OomfiApp :
     {
         _serverAddress = serverAddress;
         _loadPath      = loadPath;
-        // _textures lives on OomfiApp.Media.cs; the analyzer cannot prove
+        // _outputImages lives on OomfiApp.Media.cs; the analyzer cannot prove
         // OnSetup runs before any consumer, so we suppress the CS8618 here.
-        _textures      = null!;
+        _outputImages  = null!;
     }
 
     public new OomfiWorkspace workspace => (OomfiWorkspace)base.workspace;
@@ -168,12 +168,14 @@ public partial class OomfiApp :
 
         // ── Live workspace ───────────────────────────────────────────
 
-        _textures = new TextureStore(workspace);
+        _outputImages = new WorkflowOutputImages(workspace, Textures);
 
         net = new ComfyNet(
             Prefs.Get<ServerConfig>().Address,
-            workspace,
-            _textures);
+            workspace);
+        net.LivePreviewReceived += _outputImages.StageLivePreview;
+        net.OutputImageLoaded   += _outputImages.StageResultImage;
+        net.HistoryPromptRemoved += _outputImages.StagePromptRemoval;
         net.notifier = notifier;
         workspace.nodeCatalog = net.nodeCatalog;
 
@@ -240,7 +242,7 @@ public partial class OomfiApp :
                 // plus oomfi's per-frame drains; whitelist via
                 // VTR_TRACE_PLANES when investigating a specific plane.
                 "oomfi.frame",
-                "oomfi.textures",
+                "oomfi.workflow_images",
                 "nodes.editor",
                 "canvas",
                 "frame",

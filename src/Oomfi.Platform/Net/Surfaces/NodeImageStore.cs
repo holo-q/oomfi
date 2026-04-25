@@ -1,4 +1,5 @@
 using Vibekit.Core.Widgets;
+using Vibekit.Core.Render;
 
 namespace Oomfi.Platform;
 
@@ -38,6 +39,8 @@ public sealed class NodeImageStore
 
     private readonly ComfyNet         _net;
     private readonly NodeEditorWidget _editor;
+    private readonly TextureManager   _textures;
+    private readonly object           _pendingLock = new();
 
     private readonly Dictionary<(string FolderType, string Path), NodeImagePreview> _previews           = new();
     private readonly HashSet<(string FolderType, string Path)>                      _previewFetches     = new();
@@ -48,10 +51,11 @@ public sealed class NodeImageStore
     private PendingNodeImagePicker? _pendingPicker;
     private string?                 _pendingPickerPath;
 
-    public NodeImageStore(ComfyNet net, NodeEditorWidget editor)
+    public NodeImageStore(ComfyNet net, NodeEditorWidget editor, TextureManager textures)
     {
-        _net    = net;
-        _editor = editor;
+        _net      = net;
+        _editor   = editor;
+        _textures = textures;
     }
 
     // Typed accessors — replace the four Func<> closures the python port
@@ -66,17 +70,18 @@ public sealed class NodeImageStore
 
     public void Reset()
     {
-        _pendingPreviews.Clear();
-        _pendingAssignments.Clear();
+        lock (_pendingLock)
+        {
+            _pendingPreviews.Clear();
+            _pendingAssignments.Clear();
+            _previewFetches.Clear();
+            _previewMisses.Clear();
+        }
         _pendingPicker     = null;
         _pendingPickerPath = null;
         foreach (NodeImagePreview preview in _previews.Values)
-        {
-            TextureLoading.ReleaseTexture(checked((int)preview.TextureId));
-        }
+            preview.Dispose();
         _previews.Clear();
-        _previewFetches.Clear();
-        _previewMisses.Clear();
     }
 
     public NodeImagePreview? Preview(string imagePath, string folderType = "input") =>
@@ -87,25 +92,49 @@ public sealed class NodeImageStore
         imagePath = (imagePath ?? string.Empty).Trim();
         if (imagePath.Length == 0) return;
         (string folderType, string imagePath) key = (folderType, imagePath);
-        if (_previews.ContainsKey(key) || _previewFetches.Contains(key) || _previewMisses.Contains(key))
-            return;
-        _previewFetches.Add(key);
-        _ = _net.RequestNodeImagePreview(imagePath, folderType);
+        lock (_pendingLock)
+        {
+            if (_previews.ContainsKey(key) || _previewFetches.Contains(key) || _previewMisses.Contains(key))
+                return;
+            _previewFetches.Add(key);
+        }
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                byte[]? data = await _net.FetchNodeImagePreview(imagePath, folderType);
+                if (data is { Length: > 0 })
+                    StagePreview(imagePath, folderType, data);
+                else
+                    NotePreviewMissing(imagePath, folderType);
+            } catch (Exception e)
+            {
+                log.TraceEvent("workflow.media.preview.failed",
+                    $"path={imagePath} folder={folderType} error={e.GetType().Name}");
+                NotePreviewMissing(imagePath, folderType);
+            }
+        });
     }
 
     public void NotePreviewMissing(string imagePath, string folderType)
     {
         (string folderType, string imagePath) key = (folderType, imagePath);
-        _previewMisses.Add(key);
-        _previewFetches.Remove(key);
+        lock (_pendingLock)
+        {
+            _previewMisses.Add(key);
+            _previewFetches.Remove(key);
+        }
     }
 
     public void StagePreview(string imagePath, string folderType, byte[] imageBytes)
     {
         (string folderType, string imagePath) key = (folderType, imagePath);
-        _pendingPreviews.Add(new PendingNodeImagePreview(imagePath, folderType, imageBytes));
-        _previewMisses.Remove(key);
-        _previewFetches.Remove(key);
+        lock (_pendingLock)
+        {
+            _pendingPreviews.Add(new PendingNodeImagePreview(imagePath, folderType, imageBytes));
+            _previewMisses.Remove(key);
+            _previewFetches.Remove(key);
+        }
     }
 
     public void StageAssignment(
@@ -125,8 +154,11 @@ public sealed class NodeImageStore
         byte[] imageBytes,
         string folderType = "input")
     {
-        _pendingAssignments.Add(new PendingNodeImageAssignment(
-            workflow, node, pinName, imagePath, imageBytes, folderType));
+        lock (_pendingLock)
+        {
+            _pendingAssignments.Add(new PendingNodeImageAssignment(
+                workflow, node, pinName, imagePath, imageBytes, folderType));
+        }
     }
 
     public void OpenPicker(string nodeId, string pinName)
@@ -150,32 +182,51 @@ public sealed class NodeImageStore
 
     public void Drain()
     {
-        while (_pendingAssignments.Count > 0)
+        while (TakeAssignment() is { } assignment)
         {
-            PendingNodeImageAssignment assignment = _pendingAssignments[0];
-            _pendingAssignments.RemoveAt(0);
             ApplyAssignment(assignment);
         }
 
-        while (_pendingPreviews.Count > 0)
+        while (TakePreview() is { } pending)
         {
-            PendingNodeImagePreview pending = _pendingPreviews[0];
-            _pendingPreviews.RemoveAt(0);
-            (int textureId, int width, int height) = TextureLoading.ConvertJpegToTexture(pending.ImageBytes);
+            TextureRef texture = _textures.CreateImage(pending.ImageBytes, pending.ImagePath);
             (string FolderType, string ImagePath) key = (pending.FolderType, pending.ImagePath);
-            if (_previews.TryGetValue(key, out NodeImagePreview? existing) && existing.TextureId != textureId)
-            {
-                TextureLoading.ReleaseTexture(checked((int)existing.TextureId));
-            }
+            if (_previews.TryGetValue(key, out NodeImagePreview? existing))
+                existing.Dispose();
             _previews[key] = new NodeImagePreview
             {
-                TextureId  = checked((uint)textureId),
-                Width      = width,
-                Height     = height,
+                Texture    = texture,
+                Width      = texture.Width,
+                Height     = texture.Height,
                 ImagePath  = pending.ImagePath,
                 FolderType = pending.FolderType
             };
-            _previewMisses.Remove(key);
+            lock (_pendingLock)
+                _previewMisses.Remove(key);
+        }
+    }
+
+    private PendingNodeImageAssignment? TakeAssignment()
+    {
+        lock (_pendingLock)
+        {
+            if (_pendingAssignments.Count == 0)
+                return null;
+            PendingNodeImageAssignment assignment = _pendingAssignments[0];
+            _pendingAssignments.RemoveAt(0);
+            return assignment;
+        }
+    }
+
+    private PendingNodeImagePreview? TakePreview()
+    {
+        lock (_pendingLock)
+        {
+            if (_pendingPreviews.Count == 0)
+                return null;
+            PendingNodeImagePreview preview = _pendingPreviews[0];
+            _pendingPreviews.RemoveAt(0);
+            return preview;
         }
     }
 
@@ -258,12 +309,9 @@ public sealed class NodeImageStore
         WorkflowGraph? workflow   = activeTab?.graph;
         if (workflow is null || workflowId is null || forceNewTab)
         {
-            // Birth a new workflow tab named after the dropped image. The base
-            // Workspace<TTab>.AddTab() doesn't accept a pre-built graph yet
-            // (Worker C is adding a Create overload); for now we let the tab's
-            // MakeTab() build a fresh empty graph and rely on the LoadImage
-            // node added below to make the tab useful. The dropped image
-            // path is preserved as the tab name for orientation.
+            // Birth a new workflow tab named after the dropped image. The tab
+            // owns its graph; this surface only adds the LoadImage node and
+            // keeps the image path visible through the tab name.
             string name                          = Path.GetFileNameWithoutExtension(path);
             if (string.IsNullOrEmpty(name)) name = "Workflow";
             WorkflowTab tab = workspace.AddTab();
@@ -290,7 +338,19 @@ public sealed class NodeImageStore
 
     private void RequestAssignment(WorkflowId workflow, NodeId node, string pinName, string sourcePath)
     {
-        _ = _net.UploadNodeImageAssignment(workflow, node, pinName, sourcePath);
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                (string ImagePath, string FolderType, byte[] ImageBytes)? result = await _net.UploadNodeImage(sourcePath);
+                if (result is not { } upload) return;
+                StageAssignment(workflow, node, pinName, upload.ImagePath, upload.ImageBytes, upload.FolderType);
+            } catch (Exception e)
+            {
+                log.TraceEvent("workflow.media.upload_task_failed",
+                    $"workflow={workflow} node={node} pin={pinName} path={sourcePath} error={e.GetType().Name}");
+            }
+        });
     }
 
     private void ApplyAssignment(PendingNodeImageAssignment assignment)
@@ -299,11 +359,10 @@ public sealed class NodeImageStore
         WorkflowGraph? model = tab?.graph;
         if (model is null) return;
         model.SetNodeParam(NodeKey.New(assignment.Node), assignment.PinName, new ComfyValue.Text(assignment.ImagePath));
-        _previewMisses.Remove((assignment.FolderType, assignment.ImagePath));
-        _pendingPreviews.Add(new PendingNodeImagePreview(
+        StagePreview(
             assignment.ImagePath,
             assignment.FolderType,
-            assignment.ImageBytes));
+            assignment.ImageBytes);
         log.TraceEvent(
             "workflow.media.assigned",
             $"workflow={assignment.Workflow} node={assignment.Node} "

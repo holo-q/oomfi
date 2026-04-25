@@ -1,4 +1,5 @@
 using Oomfi.Platform;
+using Vibekit.Core.Render;
 
 
 namespace Oomfi;
@@ -13,9 +14,10 @@ public class WorkflowTab : WorkspaceTab
     public Action<WorkflowGraph, string>? saveWorkflow;
 
     // Workflow-local output/run timeline. Cross-tab routing lives on
-    // OomfiWorkspace; texture custody lives on TextureStore. Keeping this
-    // state on the tab makes the tab the owner of its own generated history
-    // instead of mirroring workflow IDs through a second workspace-shaped store.
+    // OomfiWorkspace; renderer texture lifetime is held by each NodeOutput.
+    // Keeping this state on the tab makes the tab the owner of its own generated
+    // history instead of mirroring workflow IDs through a second workspace-shaped
+    // store.
     public readonly List<NodeOutput>                outputs = [];
     public readonly Dictionary<PromptId, PromptRun> runs    = new();
 
@@ -62,7 +64,7 @@ public class WorkflowTab : WorkspaceTab
         prompt is not { } promptId ? null : runs.GetValueOrDefault(promptId);
 
     public NodeOutput AddOutput(
-        TextureId texture,
+        TextureRef texture,
         int width,
         int height,
         string filename,
@@ -93,13 +95,14 @@ public class WorkflowTab : WorkspaceTab
             run.lastOutputAt = entry.createdAt;
         }
 
+        livePreview?.Dispose();
         livePreview = null;
         _log.TraceEvent("workflow.output.added", $"workflow={ID} output={entry.output}");
         return entry;
     }
 
     public NodeOutput SetLivePreview(
-        TextureId texture,
+        TextureRef texture,
         int width,
         int height,
         PromptId? prompt = null,
@@ -118,6 +121,7 @@ public class WorkflowTab : WorkspaceTab
             filename   = "preview.jpg",
             imageBytes = imageBytes
         };
+        livePreview?.Dispose();
         livePreview = entry;
         outputVersion++;
 
@@ -171,7 +175,7 @@ public class WorkflowTab : WorkspaceTab
         return null;
     }
 
-    public List<NodeOutput> RemoveEntriesForPrompt(PromptId prompt)
+    internal List<NodeOutput> RemoveEntriesForPrompt(PromptId prompt)
     {
         List<NodeOutput> removed = outputs.Where(entry => entry.prompt == prompt).ToList();
         if (removed.Count == 0)
@@ -185,7 +189,10 @@ public class WorkflowTab : WorkspaceTab
         if (selectedOutput is { } selected && doomed.Contains(selected))
             selectedOutput = outputs.Count > 0 ? outputs[^1].output : null;
         if (livePreview?.prompt == prompt)
+        {
+            livePreview.Dispose();
             livePreview = null;
+        }
         runs.Remove(prompt);
         outputVersion++;
         _log.TraceEvent("workflow.prompt.outputs.removed", $"workflow={ID} prompt={prompt} count={removed.Count}");

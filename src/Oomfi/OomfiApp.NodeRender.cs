@@ -36,7 +36,7 @@ public partial class OomfiApp
         NodesWindow? ed = LiveEditorWindow();
         NodeEditorWidget? widget = ed?.ActiveWidget;
         if (widget is null) return null;
-        ComfyNodeRenderer renderer = new(widget, net);
+        ComfyNodeRenderer renderer = new(widget, net, Textures);
         renderer.Images.notifier            = notifier;
         renderer.Images.galleryDragResolver = ResolveGalleryDragPath;
         return renderer;

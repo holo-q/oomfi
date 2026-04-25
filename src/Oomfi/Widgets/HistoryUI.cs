@@ -149,14 +149,14 @@ public class HistoryUI
         for (int i = 0; i < entries.Count; i++)
         {
             NodeOutput entry = entries[i];
-            if (entry.texture.IsNone || entry.height <= 0) continue;
+            if (entry.texture is null || entry.texture.IsDisposed || entry.height <= 0) continue;
             if (i > 0) ImGui.SameLine();
             float thumbW     = STRIP_THUMB_H * (entry.width / Math.Max(1.0f, entry.height));
             bool  isSelected = selectedId == entry.output;
             if (isSelected) ImGui.PushStyleColor(ImGuiCol.Button, new Vec4(1.0f, 1.0f, 1.0f, 0.18f));
             if (ImGui.ImageButton(
                     $"##{surfaceId}_strip_{entry.output}",
-                    entry.texture.Ptr,
+                    entry.texture.ImGuiId,
                     new Vec2(thumbW, STRIP_THUMB_H)))
                 DispatchEntryAction(entry, primaryAction, shiftAction, surfaceId, "primary_click");
             if (isSelected) ImGui.PopStyleColor();
@@ -206,12 +206,12 @@ public class HistoryUI
 
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
-            if (!entry.texture.IsNone && entry.height > 0)
+            if (entry.texture is { IsDisposed: false } texture && entry.height > 0)
             {
                 float thumbW = TABLE_THUMB_H * (entry.width / Math.Max(1.0f, entry.height));
                 if (ImGui.ImageButton(
                         $"##{surfaceId}_thumb_{entryId}",
-                        entry.texture.Ptr,
+                        texture.ImGuiId,
                         new Vec2(Math.Min(64.0f, thumbW), TABLE_THUMB_H)))
                     DispatchEntryAction(entry, primaryAction, shiftAction, surfaceId, "primary_click");
             } else

@@ -16,7 +16,6 @@ public sealed class ComfyNet
 
     // -- modules --
     public readonly OomfiWorkspace  workspace;
-    public readonly TextureStore    textures;
     public readonly ComfyClient     client;
     public readonly WsListener      listener;
     public readonly ModelCatalog    modelCatalog;
@@ -33,10 +32,17 @@ public sealed class ComfyNet
 
     private bool _isBound;
 
-    public ComfyNet(string address, OomfiWorkspace workspace, TextureStore textures)
+    public delegate void LivePreviewReceivedHandler(PromptId? prompt, NodeId? node, byte[] data);
+    public delegate void OutputImageLoadedHandler(PromptId prompt, NodeId node, string filename, byte[] data);
+    public delegate void HistoryPromptRemovedHandler(PromptId prompt);
+
+    public event LivePreviewReceivedHandler? LivePreviewReceived;
+    public event OutputImageLoadedHandler?  OutputImageLoaded;
+    public event HistoryPromptRemovedHandler? HistoryPromptRemoved;
+
+    public ComfyNet(string address, OomfiWorkspace workspace)
     {
         this.workspace = workspace;
-        this.textures  = textures;
 
         // NodeImageStore lives on the render delegate — the app still
         // constructs because the store's deps (workspace, registry, gallery
@@ -94,7 +100,6 @@ public sealed class ComfyNet
     public void Clear()
     {
         SetStatus(null, null);
-        textures.ClearState();
         // ClearExecutionVisuals(null);
         // _nodeImages.Reset();
     }
@@ -294,8 +299,12 @@ public sealed class ComfyNet
 
     private void OnPreview(ListenerEventArgs e)
     {
-        // if (e.data is not null)
-        //     textures.StageLivePreview(listener.currentPromptId, e.data);
+        if (e.data is not { Length: > 0 } data) return;
+        PromptId? prompt = global::Oomfi.PromptId.FromNullable(listener.currentPromptId);
+        NodeId?   node   = global::Oomfi.NodeId.FromNullable(listener.currentNode);
+        log.TraceEvent("workflow.preview.received",
+            $"prompt={prompt} node={node} bytes={data.Length}");
+        LivePreviewReceived?.Invoke(prompt, node, data);
     }
 
     private void OnNodeComplete(ListenerEventArgs e)
@@ -308,7 +317,11 @@ public sealed class ComfyNet
                 imgRef.Type);
             if (data is not null && data.Length > 0)
             {
-                textures.StageResultImage(promptId, nodeId, imgRef.Filename, data);
+                PromptId prompt = global::Oomfi.PromptId.From(promptId);
+                NodeId   node   = global::Oomfi.NodeId.From(nodeId);
+                log.TraceEvent("workflow.output_image.loaded",
+                    $"prompt={prompt} node={node} filename={imgRef.Filename} bytes={data.Length}");
+                OutputImageLoaded?.Invoke(prompt, node, imgRef.Filename, data);
             }
         }
 
@@ -328,100 +341,75 @@ public sealed class ComfyNet
         return (imagePath[..idx], imagePath[(idx + 1)..]);
     }
 
-    public Task<string?> RequestNodeImagePreview(
+    public async Task<byte[]?> FetchNodeImagePreview(
         string imagePath,
         string folderType = "input",
         CancellationToken ct = default)
     {
-        // imagePath = (imagePath ?? "").Trim();
-        // if (imagePath.Length == 0 || !IsConnected)
-        // {
-        //     log.TraceEvent("workflow.media.preview.aborted",
-        //         $"path={imagePath} folder={folderType} connected={IsConnected}");
-        //     return Task.FromResult<string?>(null);
-        // }
-        // (string subfolder, string filename) = SplitServerImagePath(imagePath);
-        // if (filename.Length == 0)
-        // {
-        //     log.TraceEvent("workflow.media.preview.aborted",
-        //         $"path={imagePath} folder={folderType} reason=no_filename");
-        //     return Task.FromResult<string?>(null);
-        // }
-        // log.TraceEvent("workflow.media.preview.requested",
-        //     $"path={imagePath} folder={folderType}");
-        //
-        // _ = Task.Run(async () =>
-        // {
-        //     byte[]? data = await client.GetImageAsync(filename, subfolder, folderType, ct);
-        //     if (data is not null && data.Length > 0)
-        //     {
-        //         log.TraceEvent("workflow.media.preview.loaded",
-        //             $"path={imagePath} folder={folderType} bytes={data.Length}");
-        //         outputImages.StagePreview(imagePath, folderType, data);
-        //     } else
-        //     {
-        //         log.TraceEvent("workflow.media.preview.missing",
-        //             $"path={imagePath} folder={folderType}");
-        //         outputImages.NotePreviewMissing(imagePath, folderType);
-        //     }
-        // });
-        // return Task.FromResult<string?>(imagePath);
-        throw new NotImplementedException(); // TODO
+        imagePath = (imagePath ?? "").Trim();
+        if (imagePath.Length == 0 || !IsConnected)
+        {
+            log.TraceEvent("workflow.media.preview.aborted",
+                $"path={imagePath} folder={folderType} connected={IsConnected}");
+            return null;
+        }
+        (string subfolder, string filename) = SplitServerImagePath(imagePath);
+        if (filename.Length == 0)
+        {
+            log.TraceEvent("workflow.media.preview.aborted",
+                $"path={imagePath} folder={folderType} reason=no_filename");
+            return null;
+        }
+        log.TraceEvent("workflow.media.preview.requested",
+            $"path={imagePath} folder={folderType}");
+
+        byte[]? data = await client.GetImageAsync(filename, subfolder, folderType, ct);
+        if (data is not null && data.Length > 0)
+        {
+            log.TraceEvent("workflow.media.preview.loaded",
+                $"path={imagePath} folder={folderType} bytes={data.Length}");
+            return data;
+        }
+
+        log.TraceEvent("workflow.media.preview.missing",
+            $"path={imagePath} folder={folderType}");
+        return null;
     }
 
-    public Task<bool> UploadNodeImageAssignment(
-        string workflow,
-        string nodeId,
-        string pinName,
-        string sourcePath,
-        CancellationToken ct = default) =>
-        UploadNodeImageAssignment(global::Oomfi.WorkflowId.From(workflow), global::Oomfi.NodeId.From(nodeId), pinName, sourcePath, ct);
-
-    public Task<bool> UploadNodeImageAssignment(
-        WorkflowId workflow,
-        NodeId node,
-        string pinName,
+    public async Task<(string ImagePath, string FolderType, byte[] ImageBytes)?> UploadNodeImage(
         string sourcePath,
         CancellationToken ct = default)
     {
         if (!IsConnected)
         {
             notifier?.Push("Connect to ComfyUI before assigning images", 4.0);
-            return Task.FromResult(false);
+            return null;
         }
-        log.TraceEvent("workflow.media.assign_requested",
-            $"workflow={workflow} node={node} pin={pinName} path={sourcePath}");
+        log.TraceEvent("workflow.media.upload_requested", $"path={sourcePath}");
 
-        _ = Task.Run(async () =>
+        byte[] data;
+        try { data = await File.ReadAllBytesAsync(sourcePath, ct); } catch (IOException e)
         {
-            byte[] data;
-            try { data = await File.ReadAllBytesAsync(sourcePath, ct); } catch (IOException e)
-            {
-                log.TraceEvent("workflow.media.read_failed",
-                    $"path={sourcePath} error={e.GetType().Name}");
-                notifier?.Push($"Image read failed: {Path.GetFileName(sourcePath)}", 4.0);
-                return;
-            }
-            string                    uploadName = Path.GetFileName(sourcePath);
-            ComfyUploadImageResponse? response   = await client.UploadImageAsync(uploadName, data, ct: ct);
-            if (response is null)
-            {
-                log.TraceEvent("workflow.media.upload_failed",
-                    $"workflow={workflow} node={node} pin={pinName} path={sourcePath}");
-                notifier?.Push($"Image upload failed: {uploadName}", 4.0);
-                return;
-            }
-            string imagePath                    = response.Name.Length > 0 ? response.Name : uploadName;
-            string subfolder                    = response.Subfolder;
-            string folderType                   = response.Type.Length > 0 ? response.Type : "input";
-            if (subfolder.Length > 0) imagePath = $"{subfolder}/{imagePath}";
-            log.TraceEvent("workflow.media.uploaded",
-                $"workflow={workflow} node={node} pin={pinName} path={imagePath} folder={folderType}");
-            // TODO image assignment staging belongs to NodeImageStore, which is
-            // currently owned by the renderer. Keep the typed target here:
-            // _nodeImages.StageAssignment(workflow, node, pinName, imagePath, data, folderType);
-        });
-        return Task.FromResult(true);
+            log.TraceEvent("workflow.media.read_failed",
+                $"path={sourcePath} error={e.GetType().Name}");
+            notifier?.Push($"Image read failed: {Path.GetFileName(sourcePath)}", 4.0);
+            return null;
+        }
+        string                    uploadName = Path.GetFileName(sourcePath);
+        ComfyUploadImageResponse? response   = await client.UploadImageAsync(uploadName, data, ct: ct);
+        if (response is null)
+        {
+            log.TraceEvent("workflow.media.upload_failed", $"path={sourcePath}");
+            notifier?.Push($"Image upload failed: {uploadName}", 4.0);
+            return null;
+        }
+        string imagePath                    = response.Name.Length > 0 ? response.Name : uploadName;
+        string subfolder                    = response.Subfolder;
+        string folderType                   = response.Type.Length > 0 ? response.Type : "input";
+        if (subfolder.Length > 0) imagePath = $"{subfolder}/{imagePath}";
+        log.TraceEvent("workflow.media.uploaded",
+            $"path={imagePath} folder={folderType}");
+        return (imagePath, folderType, data);
     }
 
     public void ClearHistory()
@@ -445,7 +433,7 @@ public sealed class ComfyNet
         _ = Task.Run(async () =>
         {
             await client.DeleteHistoryItemsAsync([prompt.ToString()]);
-            textures.Release(workspace.RemoveEntriesForPrompt(prompt));
+            HistoryPromptRemoved?.Invoke(prompt);
             log.TraceEvent("server.history.remove.completed", $"prompt={prompt}");
             notifier?.Push("Removed server history entry", 2.0);
             // RefreshPanels();

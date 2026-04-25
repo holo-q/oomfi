@@ -1,6 +1,7 @@
-// TextureStore — GUI-thread texture staging for live previews and workflow
-// outputs. The live instance is owned here on the app because it's fed
-// asynchronously by AppNet and drained every frame from OnGui.
+// WorkflowOutputImages — GUI-thread image staging for live previews and
+// workflow outputs. The live instance is owned here on the app because it's
+// fed asynchronously by ComfyNet media events and drained every frame from
+// OnGui.
 //
 // NodeImageStore (LoadImage previews, upload picker, gallery-drop routing)
 // used to live here too — it now belongs to ComfyNodeRenderer, which binds
@@ -14,7 +15,7 @@
 namespace Oomfi;
 
 public partial class OomfiApp {
-    private TextureStore _textures;
+    private WorkflowOutputImages _outputImages;
 
     public ComfyRenderImage? LatestOutputForNode(string nodeId) {
         WorkflowId? workflow = ActiveWorkflow;
@@ -28,7 +29,7 @@ public partial class OomfiApp {
                 entry.width,
                 entry.height,
                 entry.filename,
-                entry.texture.Ptr);
+                entry.texture?.ImGuiId ?? 0);
     }
 
     public void RevealOutputEntry(ComfyRenderImage output, string target) {

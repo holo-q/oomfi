@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using Vibekit.Canvas;
 using Vibekit.Core.Util;
 using Vibekit.Core.Widgets;
+using Vibekit.Core.Render;
 
 namespace Oomfi.Platform;
 
@@ -39,14 +40,16 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 
     private readonly NodeEditorWidget _editor;
     private readonly ComfyNet         _net;
+    private readonly TextureManager   _textures;
 
     private sealed record PreviewRecord(object Source, int Width, int Height, string Filename, IntPtr TextureId);
 
-    public ComfyNodeRenderer(NodeEditorWidget editor, ComfyNet net)
+    public ComfyNodeRenderer(NodeEditorWidget editor, ComfyNet net, TextureManager textures)
     {
         this._editor = editor;
-        _net    = net;
-        _images = new NodeImageStore(_net, _editor);
+        _net      = net;
+        _textures = textures;
+        _images   = new NodeImageStore(_net, _editor, _textures);
     }
 
     /// <summary>App-shell access to the image store (notifier + gallery wiring).</summary>
@@ -669,7 +672,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
             preview.Width,
             preview.Height,
             preview.ImagePath,
-            (IntPtr)preview.TextureId);
+            preview.TextureId);
     }
 
     private void RequestPreview(string imagePath, string folderType) => _images.RequestPreview(imagePath, folderType);
@@ -679,13 +682,13 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         if (WorkflowId.FromNullable(_net.workspace.Active?.ID) is not { } workflow) return null;
 
         NodeOutput? source = _net.workspace.GetLatestOutput(workflow, NodeId.From(nid));
-        if (source is null) return null;
+        if (source?.texture is not { IsDisposed: false } texture) return null;
         return new PreviewRecord(
             source,
             source.width,
             source.height,
             source.filename,
-            source.texture.Ptr);
+            texture.ImGuiId);
     }
 
     private void RevealOutputEntry(object entry, string target)
