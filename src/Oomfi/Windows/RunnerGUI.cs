@@ -7,7 +7,7 @@ namespace Oomfi;
 /// ComfyRunButton.vue): a split Run button with a mode dropdown, a batch
 /// count spinner, an Interrupt button, and an active-jobs chip, stacked
 /// over two inline progress rails. Hosts (<see cref="RunnerWindow"/>,
-/// <see cref="RunnerGizmo"/>) bind one live <see cref="ComfyNet"/> and the
+/// <see cref="RunnerGizmo"/>) hold one live <see cref="ComfyNet"/> and the
 /// panel reads the current execution facts from that net actor each frame.
 ///
 /// Run modes (stored on the server as <c>run_mode</c>):

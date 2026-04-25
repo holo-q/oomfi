@@ -26,11 +26,11 @@ public sealed class RunnerWindow : BaseWindow<OomfiApp>
 
     public RunnerWindow(OomfiApp app) : base(app) { }
 
-    public void BindServer(ComfyNet server)
+    public void SetServer(ComfyNet server)
     {
         _net    = server;
         _runner = new RunnerGUI(server);
-        _log.TraceEvent("runner.window.bound", $"address={server.Address}");
+        _log.TraceEvent("runner.window.server_set", $"address={server.Address}");
     }
 
     public override void GUI_Inside()
@@ -38,7 +38,7 @@ public sealed class RunnerWindow : BaseWindow<OomfiApp>
         RunnerGUI? runner = _runner;
         if (runner is null)
         {
-            ig.TextDisabled("Runner: server not bound");
+            ig.TextDisabled("Runner: server not set");
             return;
         }
         runner.GUI();

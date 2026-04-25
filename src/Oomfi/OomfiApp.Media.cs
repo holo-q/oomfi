@@ -4,10 +4,10 @@
 // OnGui.
 //
 // NodeImageStore (LoadImage previews, upload picker, gallery-drop routing)
-// used to live here too — it now belongs to ComfyNodeRenderer, which binds
-// to the app-constructed instance via ComfyNodeRenderer.BindImages. Drains
-// reach it through _nodeRenderer.DrainImages / DrainImageDialogs so the app
-// shell no longer forwards image-picker operations.
+// used to live here too — it now belongs to ComfyNodeRenderer, where it can
+// use the concrete node editor and texture manager directly. Drains reach it
+// through _nodeRenderer.DrainImages / DrainImageDialogs so the app shell no
+// longer forwards image-picker operations.
 //
 // The IComfyRenderHost output-history methods (LatestOutputForNode,
 // RevealOutputEntry) stay here because they reach into workspace-owned

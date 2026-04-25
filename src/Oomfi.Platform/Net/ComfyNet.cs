@@ -22,8 +22,6 @@ public sealed class ComfyNet
     public readonly NodeCatalog     nodeCatalog;
     public readonly QueueController queue;
 
-    // private readonly NodeImageStore  _nodeImages;
-
     // -- revolving door --
     public Notifier? notifier;
 
@@ -43,17 +41,6 @@ public sealed class ComfyNet
     public ComfyNet(string address, OomfiWorkspace workspace)
     {
         this.workspace = workspace;
-
-        // NodeImageStore lives on the render delegate — the app still
-        // constructs because the store's deps (workspace, registry, gallery
-        // drag resolver) are app-scoped, but ownership moves to the
-        // renderer via BindImages below. _dnd and _net still receive the
-        // same instance for their own image-side integration.
-        // _nodeImages = new(
-        //     workspace,
-        //     windowset.GetSelectedEditorNode,
-        //     windowset.ResolveGalleryDragPath,
-        //     null);
 
         client       = new ComfyClient(address);
         listener     = new WsListener();
@@ -100,8 +87,6 @@ public sealed class ComfyNet
     public void Clear()
     {
         SetStatus(null, null);
-        // ClearExecutionVisuals(null);
-        // _nodeImages.Reset();
     }
 
     /// <summary>
@@ -130,8 +115,8 @@ public sealed class ComfyNet
         _isBound = true;
     }
 
-    // TODO this becomes external plumbing over events; console window is far out of ComfyNet concerns
-    // public void BindConsole(ConsoleWindow console)
+    // TODO this becomes external plumbing over events; console window is far out of ComfyNet concerns.
+    // public void AddConsole(ConsoleWindow console)
     // {
     //     // TODO[integration]: ConsoleWindow's per-event handlers (δ4 scope) still
     //     // use the legacy (promptId, nodeId, …) positional signatures. WSListener

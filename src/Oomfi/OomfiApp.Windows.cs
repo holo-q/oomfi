@@ -7,7 +7,7 @@ using Vibekit.Platform.Layout;
 // `CreateWindows` runs once during OnSetup to build/register them with
 // AppKit's window manager so the base's post-setup scan can menu/layout them.
 //
-// Construction stays on the app because the windows bind to app-scoped
+// Construction stays on the app because the windows use app-scoped
 // collaborators (server, workspace, prefs, theme, renderer, gallery-drag
 // resolver). Routing those through a dedicated WindowSet wrapper added a
 // hop without isolating any of the wiring, so the wrapper is gone.
@@ -41,7 +41,7 @@ public partial class OomfiApp
     /// ``AppWindowSet`` owns durable window handles plus the small runtime
     /// query/update surface other actors need. Construction stays here
     /// because the app shell already owns the server, workspace, prefs,
-    /// delegate, and workflow ingress actors that windows bind to.
+    /// delegate, and workflow ingress actors that windows need.
     /// </summary>
     private void CreateWindows()
     {
@@ -57,7 +57,7 @@ public partial class OomfiApp
         AddWindow(queue);
 
         runner = new RunnerWindow(this);
-        runner.BindServer(net);
+        runner.SetServer(net);
         AddWindow(runner);
 
         AddWindow(drawer     = new DrawerWindow(this));
