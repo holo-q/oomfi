@@ -444,7 +444,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         if (hasMissing && overlayHost.IsNodeHovered())
         {
             GraphNode?   node = overlayHost.Widget.Model.GetNode(nid);
-            NodeTypeDef? tdef = node is null ? null : overlayHost.Widget.Model.GetNodeType(node.typeId);
+            NodeTypeDef? tdef = node is null ? null : overlayHost.Widget.ResolveNodeType(node.typeId);
             if (tdef is not null && IsMissing(tdef))
                 DrawAnchoredBalloon(overlayHost, "Missing node type", MissingNodeOverlayDetail(tdef), BalloonVariant.Danger, bodyClip, canvasClip, $"##balloon_missing:{nid}");
         }
@@ -620,7 +620,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         GraphNode? node    = _editor?.Model.GetNode(nodeId);
         if (node is null || _editor is null)
             return null;
-        NodeTypeDef? tdef = _editor.Model.GetNodeType(node.typeId);
+        NodeTypeDef? tdef = _editor.ResolveNodeType(node.typeId);
         if (tdef is null) return null;
         for (int i = 0; i < tdef.Inputs.Count; i++)
             if (tdef.Inputs[i].Name == pinName)

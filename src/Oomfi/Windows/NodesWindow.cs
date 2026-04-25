@@ -697,7 +697,22 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
             EnableInternalNodePalette = false,
             EnableNodeHoverFeedback = false
         };
+        widget.NodeTypeLookup = ResolveNodeType;
+        widget.NodeTypeList = () => App.net.nodeCatalog.GetAllTypes();
+        widget.NodeMinBodySizeLookup = ResolveNodeMinBodySize;
         widget.OnNodeCreationRequested = OnNodeCreationRequested;
+    }
+
+    private NodeTypeDef? ResolveNodeType(string typeId) =>
+        App.net.nodeCatalog.GetNodeType(typeId) ??
+        (_widget?.Model as WorkflowGraph)?.GetNodeType(typeId);
+
+    private Vec2? ResolveNodeMinBodySize(string nodeId, string typeId, string? title)
+    {
+        NodeTypeDef? tdef = ResolveNodeType(typeId);
+        if (tdef is null) return null;
+        string resolvedTitle = title ?? typeId;
+        return NodeSizing.CalcNodeBodySize(tdef, resolvedTitle);
     }
 
     private void OnNodeCreationRequested(NewNodeRequestInfo request)
