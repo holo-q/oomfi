@@ -698,18 +698,8 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
             EnableInternalNodePalette = false,
             EnableNodeHoverFeedback = false
         };
-        widget.NodeProvider = new OomfiNodeProvider(this);
+        widget.NodeProvider = App.net.nodeCatalog;
         widget.OnNodeCreationRequested = OnNodeCreationRequested;
-    }
-
-    private sealed class OomfiNodeProvider(NodesWindow owner) : INodeProvider
-    {
-        public NodeDef? GetNodeDef(NodeTypeKey type) =>
-            owner.App.net.nodeCatalog.GetNodeDef(type) ??
-            (owner._widget?.Model as WorkflowGraph)?.GetNodeDef(type);
-
-        public IReadOnlyList<NodeDef> GetNodeDefs() =>
-            owner.App.net.nodeCatalog.GetNodeDefs();
     }
 
     private void OnNodeCreationRequested(NewNodeRequestInfo request)
