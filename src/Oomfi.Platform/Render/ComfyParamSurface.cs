@@ -25,10 +25,10 @@ public class ComfyParamSurface
     private readonly Dictionary<string, string> _multilineEditors = new(StringComparer.Ordinal);
     private readonly HashSet<string>            _seenEditorKeys   = new(StringComparer.Ordinal);
 
-    public string        SurfaceID       { get; }
-    public Func<string?> WorkflowScopeFn { get; }
+    public string            SurfaceID       { get; }
+    public Func<WorkflowId?> WorkflowScopeFn { get; }
 
-    public ComfyParamSurface(string surfaceId, Func<string?> workflowScopeFn)
+    public ComfyParamSurface(string surfaceId, Func<WorkflowId?> workflowScopeFn)
     {
         SurfaceID       = surfaceId;
         WorkflowScopeFn = workflowScopeFn;
@@ -112,7 +112,7 @@ public class ComfyParamSurface
 
     private string MultilineEditorKey(ParamEditContext ctx, string key)
     {
-        string workflowScope = WorkflowScopeFn() ?? $"host:{ctx.Host.GetHashCode():x}";
+        string workflowScope = WorkflowScopeFn()?.ToString() ?? $"host:{ctx.Host.GetHashCode():x}";
         return $"{SurfaceID}:{workflowScope}:{ctx.NodeId}:{key}";
     }
 
@@ -281,7 +281,7 @@ public class ComfyParamSurface
 /// <summary>Back-compat alias — module name was <c>ParamSurface</c>.</summary>
 public sealed class ParamSurface : ComfyParamSurface
 {
-    public ParamSurface(string surfaceId, Func<string?> workflowScopeFn)
+    public ParamSurface(string surfaceId, Func<WorkflowId?> workflowScopeFn)
         : base(surfaceId, workflowScopeFn) { }
 }
 

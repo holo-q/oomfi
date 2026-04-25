@@ -34,7 +34,7 @@ using KeybindManager = Vibekit.Platform.Keybinds.KeybindManager;
 //     OomfiApp.NodeRender.cs     — _nodeRegistry, _nodeRenderer + delegate
 //                                  rebind + editor rewire (hot reload)
 //     OomfiApp.Workspace.cs      — _workspace, _outputHistory, _fileOps +
-//                                  shell-facing Workflow / ActiveWorkflowId
+//                                  shell-facing Workflow / ActiveWorkflow
 //     OomfiApp.WindowSet.cs      — _windowset + CreateWindows construction
 //     OomfiApp.Dnd.cs            — _dnd file-drop router
 //     OomfiApp.Net.cs            — _net, _modelCatalog, _executionChrome
@@ -115,12 +115,6 @@ public partial class OomfiApp :
     public WorkflowTab? ActiveTab => workspace.Active;
 
     public WorkflowId? ActiveWorkflow => WorkflowId.FromNullable(workspace.Active?.ID);
-
-    public string? ActiveWorkflowId => ActiveWorkflow?.ToString();
-
-    // Back-compat for old call sites while the root shell migrates to
-    // ActiveWorkflow / ActiveWorkflowId.
-    public string? ActiveWorkflowID => ActiveWorkflowId;
 
     protected override IWorkspace CreateWorkspace()
     {

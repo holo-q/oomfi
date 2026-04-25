@@ -4,7 +4,7 @@
 // file dialogs, save/open, startup load; WorkflowOutputHistory is the
 // per-workflow output surface that Media/Net reach into.
 //
-// Shell-facing workflow properties (Workflow / ActiveWorkflowId) live here
+// Shell-facing workflow properties (Workflow / ActiveWorkflow) live here
 // because callers (menus, keybinds, gallery) ask at the app level — the
 // actor-level API is narrower.
 
@@ -33,7 +33,7 @@ public partial class OomfiApp
     //     }
     // }
 
-    // public string? ActiveWorkflowId => workspace?.ActiveId;
+    // public WorkflowId? ActiveWorkflow => WorkflowId.FromNullable(workspace?.ActiveId);
 
     private string? _startupLoadPath;
     private string? _pendingOpenPath;

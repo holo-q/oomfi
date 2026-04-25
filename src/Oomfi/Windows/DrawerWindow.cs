@@ -29,7 +29,7 @@ public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
     public DrawerWindow(OomfiApp app) : base(app)
     {
         _params = new ParamSurface("Drawer",
-            () => app.ActiveWorkflowId);
+            () => app.ActiveWorkflow);
     }
 
     public override void GUI_Inside()

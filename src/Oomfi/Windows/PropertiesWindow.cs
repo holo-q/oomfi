@@ -34,7 +34,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
     public PropertiesWindow(OomfiApp app) : base(app)
     {
         _params = new ParamSurface("Properties",
-            () => app.ActiveWorkflowId);
+            () => app.ActiveWorkflow);
     }
 
     public override void GUI_Inside()
