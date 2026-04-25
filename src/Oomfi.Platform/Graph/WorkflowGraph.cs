@@ -1,6 +1,4 @@
 using Vibekit.Core.Util;
-using Vibekit.Nodes.Ops;
-
 using System.Text.Json.Nodes;
 
 namespace Oomfi.Platform;
@@ -34,7 +32,6 @@ namespace Oomfi.Platform;
 /// </summary>
 public sealed class WorkflowGraph : NodeGraph, INodeParamHost
 {
-    private static readonly TraceLogger _log         = TraceLogger.Get("oomfi.workflow_graph");
     private static readonly TraceLogger _bridgeTrace = TraceLogger.Get("oomfi.comfy.bridge");
 
     private readonly NodeCatalog                                       _catalog;
@@ -243,38 +240,16 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
 
     public override GraphNode? AddNode(string typeId, Vec2 position)
     {
-        ComfyNodeDef? cdef = _catalog.Get(typeId);
-        if (cdef is null)
-        {
-            _log.TraceWarn("workflow.add_node.unknown_type", typeId);
-            return null;
-        }
-
         string nid = nextId.ToString();
         nextId += 1;
-
-        // Build default inputs from the node def
-        Dictionary<string, ComfyValue> comfyParameters = new(StringComparer.Ordinal);
-        foreach (NodeInputDef inp in cdef.Inputs)
-        {
-            ComfyValue? dflt = NodeInputDefs.GetResolvedInputDefault(inp);
-            if (dflt is not null)
-                comfyParameters[inp.Name] = ToComfyValue(dflt);
-        }
-        ComboHelpers.NormalizeInputs(comfyParameters, cdef.Inputs);
-
-        string      title    = !string.IsNullOrEmpty(cdef.DisplayName) ? cdef.DisplayName : typeId;
-        NodeTypeDef tdef     = TypeConversion.ConvertComfyToTypeDef(cdef);
-        Vec2        bodySize = NodeSizing.CalcNodeBodySize(tdef, title);
-        _nodeParams[nid] = comfyParameters;
 
         GraphNode node = new(
             nid,
             typeId,
             position,
-            ToGraphParams(comfyParameters),
-            new Size2(bodySize.X, bodySize.Y),
-            title,
+            new Dictionary<string, NodeValue>(),
+            null,
+            typeId,
             new NodeFlags());
         graphNodes[nid] =  node;
         version         += 1;
@@ -282,96 +257,8 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
     }
 
     // ────────────────────────────────────────────────────────────────────
-    // Serialization — to/from ComfyUI API format
+    // Loading — from ComfyUI API format
     // ────────────────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// Rebuild ComfyUI API prompt format on demand.
-    ///
-    /// Links are re-inlined as <c>[src_node_id, output_index]</c> tuples.
-    /// This is the cold path — only called for execution and save.
-    /// </summary>
-    public ComfyPromptDocument ToPromptDocument()
-    {
-        Dictionary<string, ComfyPromptNode> nodes = new(StringComparer.Ordinal);
-        foreach ((string nid, GraphNode node) in graphNodes)
-        {
-            Dictionary<string, ComfyValue> inputs = GetComfyParams(nid);
-            foreach (GraphEdge edge in edges.Values)
-            {
-                if (edge.dstNode == nid)
-                {
-                    int? srcIdx = OutputPinIndex(edge.srcNode, edge.srcPin);
-                    if (srcIdx is { } idx)
-                        inputs[edge.dstPin] = new ComfyValue.Link(edge.srcNode, idx);
-                }
-            }
-            ComfyNodeDef? cdef = _catalog.Get(node.typeId);
-            if (cdef is not null)
-                ComboHelpers.NormalizeInputs(inputs, cdef.Inputs);
-
-            // GraphNode.Flags is the Vibekit NodeFlags; project to the
-            // sparse-bool shape the comfy JSON expects via the Nodes helper.
-            JsonObject? flags = null;
-            if (node.flags is not null)
-            {
-                IReadOnlyDictionary<string, bool> flagsDict = OpsHelpers.FlagsToSparseBools(node.flags);
-                if (flagsDict.Count > 0)
-                {
-                    flags = new JsonObject();
-                    foreach ((string key, bool value) in flagsDict)
-                        flags[key] = value;
-                }
-            }
-
-            nodes[nid] = new ComfyPromptNode(
-                node.typeId,
-                inputs,
-                string.IsNullOrEmpty(node.title) ? null : node.title,
-                flags);
-        }
-        return new ComfyPromptDocument(nodes);
-    }
-
-    public JsonObject ToApiJson() => ToPromptDocument().ToJson();
-
-    public Dictionary<string, object?> ToApiFormat()
-    {
-        JsonObject json = ToApiJson();
-        return JsonHelpers.JsonObjectToLegacyDictionary(json);
-    }
-
-    /// <summary>Restart-stable JSON payload with positions and sizes.</summary>
-    public JsonObject Serialize()
-    {
-        JsonObject data    = ToApiJson();
-        JsonObject posData = new();
-        JsonObject szData  = new();
-        foreach ((string nid, GraphNode node) in graphNodes)
-        {
-            posData[nid] = new JsonArray(node.position.X, node.position.Y);
-            // GraphNode.Size is Vec2? (pixels); serialize as [w, h] pair.
-            if (node.size is { } sz)
-                szData[nid] = new JsonArray(sz.X, sz.Y);
-        }
-        data["_positions"] = posData;
-        if (szData.Count > 0) data["_sizes"] = szData;
-        return data;
-    }
-
-    public Dictionary<string, object?> SerializeLegacy() =>
-        JsonHelpers.JsonObjectToLegacyDictionary(Serialize());
-
-    public HashSet<string> GetMissingNodeTypes()
-    {
-        HashSet<string> missing = new(StringComparer.Ordinal);
-        foreach (GraphNode node in graphNodes.Values)
-        {
-            if (!string.IsNullOrEmpty(node.typeId) && _catalog.Get(node.typeId) is null)
-                missing.Add(node.typeId);
-        }
-        return missing;
-    }
 
     /// <summary>
     /// Load from ComfyUI's API prompt format.
@@ -512,37 +399,6 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
         }
 
         return $"output_{index}";
-    }
-
-    private int? OutputPinIndex(string nodeId, string pinName)
-    {
-        if (!graphNodes.TryGetValue(nodeId, out GraphNode? node))
-            return null;
-        string ct = node.typeId;
-
-        // Registry path
-        ComfyNodeDef? cdef = _catalog.Get(ct);
-        if (cdef is not null)
-        {
-            for (int i = 0; i < cdef.OutputName.Count; i++)
-                if (cdef.OutputName[i] == pinName)
-                    return i;
-            // Fallback: try output type names
-            for (int i = 0; i < cdef.Output.Count; i++)
-                if (cdef.Output[i] == pinName)
-                    return i;
-            return null;
-        }
-
-        // Fallback type path
-        if (_fallbackTypes.TryGetValue(ct, out NodeTypeDef? fb))
-        {
-            List<PinDef> outPins = fb.Outputs.Where(p => p.Direction == PinDirection.Output).ToList();
-            for (int i = 0; i < outPins.Count; i++)
-                if (outPins[i].Name == pinName)
-                    return i;
-        }
-        return null;
     }
 
     public override string ToString() =>

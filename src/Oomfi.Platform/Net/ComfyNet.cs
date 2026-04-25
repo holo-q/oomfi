@@ -504,7 +504,7 @@ public sealed class ComfyNet
         string     queueId  = Guid.NewGuid().ToString("N")[..12];
         WorkflowId workflow = global::Oomfi.WorkflowId.From(tab.ID);
 
-        List<string> missing = tab.GetMissingNodeTypes().OrderBy(s => s).ToList();
+        List<string> missing = tab.GetMissingNodeTypes(nodeCatalog).OrderBy(s => s).ToList();
         if (missing.Count > 0)
         {
             string sample = string.Join(", ", missing.Take(3));
@@ -515,7 +515,7 @@ public sealed class ComfyNet
             return;
         }
 
-        Dictionary<string, object?> prompt = tab.ToFormatAPI();
+        Dictionary<string, object?> prompt = tab.ToFormatAPI(nodeCatalog);
         if (prompt.Count == 0)
         {
             log.TraceEvent("workflow.queue.rejected",

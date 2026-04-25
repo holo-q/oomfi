@@ -8,6 +8,7 @@ using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Formats.Png.Chunks;
 
 using Vibekit.Core.Util;
+using Vibekit.Nodes.Ops;
 
 namespace Oomfi.Platform;
 
@@ -119,8 +120,8 @@ public static class WorkflowIO
     }
 
     /// <summary>Return the restart-stable JSON payload used for file and session saves.</summary>
-    public static Dictionary<string, object?> SerializeWorkflowData(WorkflowGraph wf) =>
-        wf.SerializeLegacy();
+    public static Dictionary<string, object?> SerializeWorkflowData(WorkflowGraph wf, NodeCatalog catalog) =>
+        SerializeLegacy(wf, catalog);
 
     /// <summary>
     /// Load the web/frontend format into a <see cref="WorkflowGraph"/>.
@@ -588,14 +589,14 @@ public static class WorkflowIO
     /// Positions are stored in a sibling <c>_positions</c> key for
     /// round-tripping.
     /// </summary>
-    public static void SaveWorkflow(WorkflowGraph wf, string path)
+    public static void SaveWorkflow(WorkflowGraph wf, string path, NodeCatalog catalog)
     {
         using IDisposable span = _log.TraceSpan("workflow.save");
 
         string? dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
-        JsonObject           data   = wf.Serialize();
+        JsonObject           data   = Serialize(wf, catalog);
         using FileStream     stream = File.Create(path);
         using Utf8JsonWriter writer = new(stream, new JsonWriterOptions { Indented = true });
         data.WriteTo(writer, OomfiPlatformJson.Default.Options);
@@ -682,8 +683,95 @@ public static class WorkflowIO
     /// Convert a <see cref="WorkflowGraph"/> to ComfyUI API prompt format.
     /// Convenience function for POST /prompt submission.
     /// </summary>
-    public static Dictionary<string, object?> WorkflowToApiFormat(WorkflowGraph wf) =>
-        wf.ToApiFormat();
+    public static Dictionary<string, object?> WorkflowToApiFormat(WorkflowGraph wf, NodeCatalog catalog) =>
+        ToApiFormat(wf, catalog);
+
+    /// <summary>
+    /// Rebuild ComfyUI API prompt format at the serialization boundary.
+    ///
+    /// The graph stores editor-friendly pin names. ComfyUI's API wants output
+    /// slot indexes for links, so the catalog lookup lives here with the
+    /// Comfy serializer instead of leaking into WorkflowGraph state.
+    /// </summary>
+    public static ComfyPromptDocument ToPromptDocument(WorkflowGraph wf, NodeCatalog catalog)
+    {
+        Dictionary<string, ComfyPromptNode> nodes = new(StringComparer.Ordinal);
+        List<GraphEdge> edges = wf.GetEdges();
+        foreach (GraphNode node in wf.GetNodes())
+        {
+            Dictionary<string, ComfyValue> inputs = new(StringComparer.Ordinal);
+            foreach ((string key, NodeValue value) in node.@params)
+                inputs[key] = WorkflowGraph.ToComfyValue(value);
+
+            foreach (GraphEdge edge in edges)
+            {
+                if (edge.dstNode != node.id) continue;
+                int? srcIdx = OutputPinIndex(wf, catalog, edge.srcNode, edge.srcPin);
+                if (srcIdx is { } idx)
+                    inputs[edge.dstPin] = new ComfyValue.Link(edge.srcNode, idx);
+            }
+
+            ComfyNodeDef? cdef = catalog.Get(node.typeId);
+            if (cdef is not null)
+                ComboHelpers.NormalizeInputs(inputs, cdef.Inputs);
+
+            JsonObject? flags = null;
+            if (node.flags is not null)
+            {
+                IReadOnlyDictionary<string, bool> flagsDict = OpsHelpers.FlagsToSparseBools(node.flags);
+                if (flagsDict.Count > 0)
+                {
+                    flags = new JsonObject();
+                    foreach ((string key, bool value) in flagsDict)
+                        flags[key] = value;
+                }
+            }
+
+            nodes[node.id] = new ComfyPromptNode(
+                node.typeId,
+                inputs,
+                string.IsNullOrEmpty(node.title) ? null : node.title,
+                flags);
+        }
+        return new ComfyPromptDocument(nodes);
+    }
+
+    public static JsonObject ToApiJson(WorkflowGraph wf, NodeCatalog catalog) =>
+        ToPromptDocument(wf, catalog).ToJson();
+
+    public static Dictionary<string, object?> ToApiFormat(WorkflowGraph wf, NodeCatalog catalog) =>
+        JsonHelpers.JsonObjectToLegacyDictionary(ToApiJson(wf, catalog));
+
+    /// <summary>Restart-stable JSON payload with positions and sizes.</summary>
+    public static JsonObject Serialize(WorkflowGraph wf, NodeCatalog catalog)
+    {
+        JsonObject data    = ToApiJson(wf, catalog);
+        JsonObject posData = new();
+        JsonObject szData  = new();
+        foreach (GraphNode node in wf.GetNodes())
+        {
+            posData[node.id] = new JsonArray(node.position.X, node.position.Y);
+            if (node.size is { } sz)
+                szData[node.id] = new JsonArray(sz.X, sz.Y);
+        }
+        data["_positions"] = posData;
+        if (szData.Count > 0) data["_sizes"] = szData;
+        return data;
+    }
+
+    public static Dictionary<string, object?> SerializeLegacy(WorkflowGraph wf, NodeCatalog catalog) =>
+        JsonHelpers.JsonObjectToLegacyDictionary(Serialize(wf, catalog));
+
+    public static HashSet<string> GetMissingNodeTypes(WorkflowGraph wf, NodeCatalog catalog)
+    {
+        HashSet<string> missing = new(StringComparer.Ordinal);
+        foreach (GraphNode node in wf.GetNodes())
+        {
+            if (!string.IsNullOrEmpty(node.typeId) && catalog.Get(node.typeId) is null)
+                missing.Add(node.typeId);
+        }
+        return missing;
+    }
 
     // ═══════════════════════════════════════════════════════════════════
     // Helpers
@@ -691,6 +779,34 @@ public static class WorkflowIO
 
     private static bool IsWebFormat(JsonObject data) =>
         data["nodes"] is JsonArray && data["links"] is JsonArray;
+
+    private static int? OutputPinIndex(WorkflowGraph wf, NodeCatalog catalog, string nodeId, string pinName)
+    {
+        GraphNode? node = wf.GetNode(nodeId);
+        if (node is null) return null;
+        string ct = node.typeId;
+
+        ComfyNodeDef? cdef = catalog.Get(ct);
+        if (cdef is not null)
+        {
+            for (int i = 0; i < cdef.OutputName.Count; i++)
+                if (cdef.OutputName[i] == pinName)
+                    return i;
+            for (int i = 0; i < cdef.Output.Count; i++)
+                if (cdef.Output[i] == pinName)
+                    return i;
+            return null;
+        }
+
+        if (wf.FallbackTypes.TryGetValue(ct, out NodeTypeDef? fb))
+        {
+            List<PinDef> outPins = fb.Outputs.Where(p => p.Direction == PinDirection.Output).ToList();
+            for (int i = 0; i < outPins.Count; i++)
+                if (outPins[i].Name == pinName)
+                    return i;
+        }
+        return null;
+    }
 
     private static JsonObject ConvertWebFormatToDocument(JsonObject data, NodeCatalog? registry)
     {

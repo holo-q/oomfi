@@ -9,14 +9,8 @@ namespace Oomfi.Platform;
 /// Used by the node editor to know what nodes exist, their
 /// inputs/outputs, and how to render widget UIs.
 /// Port of <c>client/node_registry.py:NodeRegistry</c>.
-///
-/// Implements <see cref="INodeTypeProvider"/> so WorkflowGraph / any
-/// embedder can consume the type catalog through the abstract SPI seam
-/// rather than binding to the concrete ComfyUI registry. A custom embed
-/// could plug a frozen snapshot, a testing stub, or a merged multi-server
-/// catalog without touching graph ser/de code.
 /// </summary>
-public sealed class NodeCatalog : INodeTypeProvider
+public sealed class NodeCatalog
 {
     private static readonly TraceLogger log = TraceLogger.Get("oomfi.node_registry");
 
@@ -74,9 +68,7 @@ public sealed class NodeCatalog : INodeTypeProvider
     public List<string> Categories()
         => Defs.Values.Select(d => d.Category).Distinct().OrderBy(s => s).ToList();
 
-    // INodeTypeProvider — translate ComfyUI defs to vibekit NodeTypeDefs on
-    // demand via TypeConversion. Cache lives on WorkflowGraph today; keeping
-    // this stateless matches NodeRegistry's role as the raw catalog.
+    /// <summary>Translate a raw ComfyUI node def into the editor type shape.</summary>
     public NodeTypeDef? GetNodeType(string typeId)
     {
         ComfyNodeDef? cdef = Get(typeId);

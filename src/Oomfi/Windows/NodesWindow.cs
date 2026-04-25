@@ -249,7 +249,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
         ConfigureWidgetInteraction(_widget);
         _widget.OnNodeRenameReq = OnNodeRename;
         _widget.OnNodeInfoReq   = OnNodeInfo;
-        _catTree                = BuildCategoryTree(model);
+        _catTree                = BuildCategoryTree(App.net.nodeCatalog);
 
         _trace.TraceEvent(
             "workspace.tab",
@@ -473,10 +473,10 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     /// Categories like 'sampling/custom' create nested nodes: sampling > custom.
     /// Types with empty category land at the root.
     /// </summary>
-    private static CategoryNode BuildCategoryTree(WorkflowGraph model)
+    private static CategoryNode BuildCategoryTree(NodeCatalog catalog)
     {
         CategoryNode root = new();
-        foreach (NodeTypeDef tdef in model.GetAllTypes())
+        foreach (NodeTypeDef tdef in catalog.GetAllTypes())
         {
             CategoryNode node = root;
             if (!string.IsNullOrEmpty(tdef.Category))
@@ -625,15 +625,15 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
             return;
         }
 
-        if (!string.IsNullOrEmpty(_searchText)) GuiPaletteSearch(widget.Model);
+        if (!string.IsNullOrEmpty(_searchText)) GuiPaletteSearch(App.net.nodeCatalog);
         else GuiPaletteTree();
     }
 
-    private void GuiPaletteSearch(INodeGraph model)
+    private void GuiPaletteSearch(NodeCatalog catalog)
     {
         string query = _searchText.ToLowerInvariant();
         int count = 0;
-        foreach (NodeTypeDef tdef in model.GetAllTypes())
+        foreach (NodeTypeDef tdef in catalog.GetAllTypes())
         {
             string label = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
             if (!label.ToLowerInvariant().Contains(query) && !tdef.TypeId.ToLowerInvariant().Contains(query))
@@ -680,7 +680,9 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
         if (model is null) return;
         NewNodeRequestInfo? request = _pendingCreationRequest;
         Vec2 position = request?.CanvasPos ?? new Vec2(400.0f, 300.0f);
-        GraphNode? created = model.AddNode(typeId, position);
+        GraphNode? created = model is WorkflowGraph workflow
+            ? WorkflowNodeFactory.AddNode(workflow, App.net.nodeCatalog, typeId, position)
+            : model.AddNode(typeId, position);
         if (created is not null && request is not null)
         {
             widget?.Creation.CompleteNewNode(created.id, request);

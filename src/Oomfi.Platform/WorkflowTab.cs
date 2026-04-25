@@ -10,16 +10,18 @@ public class WorkflowTab : WorkspaceTab
     public readonly WorkflowGraph graph;
 
     public INotifier? notifier;
+    public Action<WorkflowGraph, string>? saveWorkflow;
 
     // Workflow-local output/run timeline. Cross-tab routing lives on
     // OomfiWorkspace; texture custody lives on TextureStore. Keeping this
     // state on the tab makes the tab the owner of its own generated history
     // instead of mirroring workflow IDs through a second workspace-shaped store.
-    public readonly List<NodeOutput>              outputs = [];
-    public readonly Dictionary<PromptId, PromptRun> runs  = new();
-    public          NodeOutput?                   livePreview;
-    public          OutputId?                     selectedOutput;
-    public          int                           outputVersion;
+    public readonly List<NodeOutput>                outputs = [];
+    public readonly Dictionary<PromptId, PromptRun> runs    = new();
+
+    public NodeOutput? livePreview;
+    public OutputId?   selectedOutput;
+    public int         outputVersion;
 
     private string? _pendingSavePath;
     private int     _nextOutputOrdinal;
@@ -31,7 +33,8 @@ public class WorkflowTab : WorkspaceTab
         this.graph = graph;
     }
 
-    public HashSet<string> GetMissingNodeTypes() => graph.GetMissingNodeTypes();
+    public HashSet<string> GetMissingNodeTypes(NodeCatalog catalog) =>
+        WorkflowIO.GetMissingNodeTypes(graph, catalog);
 
     public PromptRun AddPrompt(PromptId prompt, int? queueNumber = null)
     {
@@ -189,10 +192,8 @@ public class WorkflowTab : WorkspaceTab
         return removed;
     }
 
-    public Dictionary<string, object?> ToFormatAPI()
-    {
-        throw new NotImplementedException();
-    }
+    public Dictionary<string, object?> ToFormatAPI(NodeCatalog catalog) =>
+        WorkflowIO.WorkflowToApiFormat(graph, catalog);
 
     /// <summary>Save to current path, or fall through to save_as if no path set.</summary>
     public void Save()
@@ -263,7 +264,13 @@ public class WorkflowTab : WorkspaceTab
     {
         try
         {
-            WorkflowIO.SaveWorkflow(graph, path);
+            if (saveWorkflow is null)
+            {
+                _log.TraceWarn("workflow.save.not_connected", path);
+                notifier?.Push("Save is not connected", 3.0);
+                return;
+            }
+            saveWorkflow(graph, path);
             savePath = path;
             _log.TraceEvent("workflow.save.completed", path);
             notifier?.Push($"Saved: {path}", 3.0);

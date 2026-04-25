@@ -32,9 +32,16 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
         NodeCatalog catalog = nodeCatalog ?? new NodeCatalog();
         WorkflowTab tab = new(new WorkflowGraph(catalog))
         {
-            notifier = _notifier
+            notifier     = _notifier,
+            saveWorkflow = SaveWorkflow
         };
         return tab;
+    }
+
+    private void SaveWorkflow(WorkflowGraph graph, string path)
+    {
+        NodeCatalog catalog = nodeCatalog ?? new NodeCatalog();
+        WorkflowIO.SaveWorkflow(graph, path, catalog);
     }
 
     protected override void OnActivated(WorkflowTab tab)

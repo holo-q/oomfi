@@ -272,7 +272,7 @@ public sealed class NodeImageStore
         }
         if (workflowId is not { } ensuredWorkflow) return null;
 
-        GraphNode? node = workflow.AddNode("LoadImage", new Vec2(400.0f, 300.0f));
+        GraphNode? node = WorkflowNodeFactory.AddNode(workflow, schemas, "LoadImage", new Vec2(400.0f, 300.0f));
         if (node is null)
         {
             PushNotify("LoadImage node is unavailable on this server", 4.0);
