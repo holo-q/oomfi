@@ -45,7 +45,7 @@ public sealed class ComfyNet
         // same instance for their own image-side integration.
         // _nodeImages = new(
         //     workspace,
-        //     windowset.GetSelectedEditorNodeId,
+        //     windowset.GetSelectedEditorNode,
         //     windowset.ResolveGalleryDragPath,
         //     null);
 

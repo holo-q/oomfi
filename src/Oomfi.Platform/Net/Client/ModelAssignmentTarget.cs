@@ -5,7 +5,7 @@ namespace Oomfi.Platform;
 /// Port of <c>client/model_assignment_target.py:ModelAssignmentTarget</c>.
 /// </summary>
 public sealed record ModelAssignmentTarget(
-    string NodeId,
+    NodeKey Node,
     string NodeLabel,
     string PinName,
     string CurrentValue,

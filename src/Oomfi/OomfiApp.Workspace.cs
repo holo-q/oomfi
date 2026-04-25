@@ -38,7 +38,7 @@ public partial class OomfiApp
     //     return editor.CaptureTabStates();
     // }
 
-    public string? GetSelectedEditorNodeId()
+    public NodeKey? GetSelectedEditorNode()
     {
         NodeEditorWidget? widget = editor?.ActiveWidget;
         if (widget is null || widget.SelectedNodes.Count == 0) return null;

@@ -12,7 +12,7 @@ public sealed class ModelBrowserWindow : BaseWindow
     private readonly ComfyNet                           _net;
     private readonly Dictionary<string, List<string>> _models = new();
     private readonly Func<WorkflowGraph?>             _getActiveWorkflow;
-    private readonly Func<string?>                    _getSelectedNodeId;
+    private readonly Func<NodeKey?>                   _getSelectedNode;
 
     public string filterText = "";
 
@@ -28,12 +28,12 @@ public sealed class ModelBrowserWindow : BaseWindow
         AppKit app,
         ComfyNet net,
         Func<WorkflowGraph?> getActiveWorkflow,
-        Func<string?> getSelectedNodeId)
+        Func<NodeKey?> getSelectedNode)
         : base(app)
     {
         _net               = net;
         _getActiveWorkflow = getActiveWorkflow;
-        _getSelectedNodeId = getSelectedNodeId;
+        _getSelectedNode   = getSelectedNode;
 
         ImmutableArray<ModelCatalog.Section> sections = ModelCatalog.GetSections();
         _selectedFolder = sections.Length > 0 ? sections[0].Name : "";
@@ -136,7 +136,7 @@ public sealed class ModelBrowserWindow : BaseWindow
 
             bool canAssign = !string.IsNullOrEmpty(model);
             if (!canAssign) ig.BeginDisabled();
-            if (ig.Button($"Assign##{target.NodeId}:{target.PinName}") && model is not null)
+            if (ig.Button($"Assign##{target.Node}:{target.PinName}") && model is not null)
                 AssignModel(target, model);
             if (!canAssign) ig.EndDisabled();
         }
@@ -159,11 +159,11 @@ public sealed class ModelBrowserWindow : BaseWindow
     private List<ModelAssignmentTarget> GetAssignableTargets()
     {
         WorkflowGraph? workflow = _getActiveWorkflow();
-        string?        nodeId   = _getSelectedNodeId();
-        if (workflow is null || nodeId is null) return new List<ModelAssignmentTarget>();
+        NodeKey?       node     = _getSelectedNode();
+        if (workflow is null || node is null) return new List<ModelAssignmentTarget>();
         return ModelCatalog.QueryTargets(
             workflow,
-            nodeId,
+            node.Value,
             ComfyParamSurfaceHelpers.IsEditable);
     }
 
@@ -173,7 +173,7 @@ public sealed class ModelBrowserWindow : BaseWindow
         if (workflow is null) return;
         ModelCatalog.Assign(
             workflow,
-            target.NodeId,
+            target.Node,
             target.PinName,
             modelName);
     }

@@ -104,12 +104,12 @@ public sealed class ModelCatalog
 
     public List<ModelAssignmentTarget> QueryTargets(
         WorkflowGraph workflow,
-        string nodeId,
+        NodeKey node,
         Func<PinDef, bool> editable)
     {
-        GraphNode? node = workflow.GetNodes().FirstOrDefault(n => n.id == nodeId);
-        if (node is null) return [];
-        NodeTypeDef? tdef = workflow.GetNodeType(node.typeId);
+        GraphNode? graphNode = workflow.GetNodes().FirstOrDefault(n => n.id == node);
+        if (graphNode is null) return [];
+        NodeTypeDef? tdef = workflow.GetNodeType(graphNode.typeId);
         if (tdef is null) return [];
         string                      label   = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
         List<ModelAssignmentTarget> targets = [];
@@ -118,9 +118,9 @@ public sealed class ModelCatalog
             if (!editable(pin)) continue;
             string? hint = GetPinFolderHint(pin);
             if (hint is null) continue;
-            string val = (node.@params.TryGetValue(pin.Name, out NodeValue? pv) ? pv : pin.Default)?.ToString() ?? "";
+            string val = (graphNode.@params.TryGetValue(pin.Name, out NodeValue? pv) ? pv : pin.Default)?.ToString() ?? "";
             targets.Add(new ModelAssignmentTarget(
-                node.id,
+                graphNode.id,
                 label,
                 pin.Name,
                 val,
@@ -129,9 +129,9 @@ public sealed class ModelCatalog
         return targets;
     }
 
-    public void Assign(WorkflowGraph workflow, string nid, string pinName, string modelName)
+    public void Assign(WorkflowGraph workflow, NodeKey node, string pinName, string modelName)
     {
-        workflow.SetNodeParam(NodeKey.New(nid), pinName, new ComfyValue.Text(modelName));
+        workflow.SetNodeParam(node, pinName, new ComfyValue.Text(modelName));
         // _notifier?.Push($"Assigned {modelName} -> {pinName}", 2.5);
     }
 

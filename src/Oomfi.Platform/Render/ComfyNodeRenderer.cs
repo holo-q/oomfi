@@ -419,19 +419,20 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 
     public void GUI_ScreenOverlays(CanvasOverlayHost overlayHost)
     {
-        if (overlayHost.NodeId is null)
+        if (overlayHost.Node is null)
         {
             _missingNodeIds.Clear();
             _hoveredBodyBalloons.Clear();
             return;
         }
 
-        if (overlayHost.NodeId is not { } nid) return;
+        if (overlayHost.Node is not { } node) return;
+        string nid = node;
         bool    hasMissing     = _missingNodeIds.Contains(nid);
         bool    hasBodyBalloon = _hoveredBodyBalloons.ContainsKey(nid);
         if (!hasMissing && !hasBodyBalloon) return;
 
-        NodeState? state = overlayHost.Scene.Node(NodeKey.New(nid));
+        NodeState? state = overlayHost.Scene.Node(node);
         if (state is null || state.bodyBounds.w <= 0.0f || state.bodyBounds.h <= 0.0f)
             return;
         Rect canvasClip = overlayHost.Canvas.View.GetScreenViewportRect();
@@ -444,8 +445,8 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 
         if (hasMissing && overlayHost.IsNodeHovered())
         {
-            GraphNode?   node = overlayHost.Widget.Model.GetNode(NodeKey.New(nid));
-            NodeTypeDef? tdef = node is null ? null : overlayHost.Widget.ResolveNodeType(node.typeId);
+            GraphNode?   graphNode = overlayHost.Widget.Model.GetNode(node);
+            NodeTypeDef? tdef      = graphNode is null ? null : overlayHost.Widget.ResolveNodeType(graphNode.typeId);
             if (tdef is not null && IsMissing(tdef))
                 DrawAnchoredBalloon(overlayHost, "Missing node type", MissingNodeOverlayDetail(tdef), BalloonVariant.Danger, bodyClip, canvasClip, $"##balloon_missing:{nid}");
         }
@@ -531,7 +532,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
                     return;
                 ParamEditContext ctx = ComfyParamSurfaceHelpers.CreateEditContext(
                     paramHost,
-                    NodeKey.New(state.NodeId),
+                    state.Node,
                     state.Params);
                 state.CaptureActive = ComfyDynamicComboRender.GuiDynamicCombo(
                     ctx,
