@@ -12,8 +12,7 @@ namespace Oomfi;
 ///   Gray:   progress updates
 ///
 /// The log is bounded to prevent unbounded memory growth (circular buffer).
-/// Handlers match WSListener's semantic event kwargs exactly (see
-/// ws_listener.py ListenerEvent docstrings for the contract).
+    /// Handlers match WsListener's typed semantic event delegates.
 /// </summary>
 public sealed class ConsoleWindow : BaseWindow<OomfiApp>
 {

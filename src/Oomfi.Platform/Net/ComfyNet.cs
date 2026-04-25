@@ -89,42 +89,29 @@ public sealed class ComfyNet
         SetStatus(null, null);
     }
 
-    /// <summary>
-    /// Start the listener once and wire all server event routes.
-    ///
-    /// WSListener delivers a single <see cref="ListenerEventArgs"/> kwargs-bag
-    /// per event — the private handlers below destructure it. This mirrors the
-    /// Python port where the callbacks take <c>**kwargs</c>; we kept the
-    /// original per-event argument names (prompt_id, node_id, …) by reading
-    /// them off the args struct.
-    /// </summary>
+    /// <summary>Start the listener once and wire all server event routes.</summary>
     public void StartListening()
     {
         if (_isListening) return;
         listener.AttachClient(client);
-        listener.On(ListenerEvent.NodeStart, OnNodeStart);
-        listener.On(ListenerEvent.ExecutionComplete, OnExecutionComplete);
-        listener.On(ListenerEvent.ExecutionError, OnExecutionError);
-        listener.On(ListenerEvent.ExecutionInterrupted, OnExecutionInterrupted);
-        listener.On(ListenerEvent.Connected, OnServerConnected);
-        listener.On(ListenerEvent.Reconnected, OnServerReconnected);
-        listener.On(ListenerEvent.Disconnected, OnServerDisconnected);
-        listener.On(ListenerEvent.Reconnecting, OnServerReconnecting);
-        listener.On(ListenerEvent.Preview, OnPreview);
-        listener.On(ListenerEvent.NodeComplete, OnNodeComplete);
+        listener.NodeStarted += OnNodeStart;
+        listener.ExecutionCompleted += OnExecutionComplete;
+        listener.ExecutionFailed += OnExecutionError;
+        listener.ExecutionInterrupted += OnExecutionInterrupted;
+        listener.Connected += OnServerConnected;
+        listener.Reconnected += OnServerReconnected;
+        listener.Disconnected += OnServerDisconnected;
+        listener.Reconnecting += OnServerReconnecting;
+        listener.PreviewReceived += OnPreview;
+        listener.NodeCompleted += OnNodeComplete;
         _isListening = true;
     }
 
     // TODO this becomes external plumbing over events; console window is far out of ComfyNet concerns.
     // public void AddConsole(ConsoleWindow console)
     // {
-    //     // TODO[integration]: ConsoleWindow's per-event handlers (δ4 scope) still
-    //     // use the legacy (promptId, nodeId, …) positional signatures. WSListener
-    //     // dispatches Action<ListenerEventArgs> now. Wiring is commented out
-    //     // until δ4 rewires ConsoleWindow; the listener continues to track
-    //     // state through other subscribers (StartListening above). Restore as:
-    //     //   Listener.On(ListenerEvent.ExecutionStart, console.OnExecutionStart);
-    //     //   ... etc
+    //     // TODO[integration]: wire ConsoleWindow's positional handlers directly
+    //     // to WsListener's typed events once console ownership is settled.
     //     _ = console;
     // }
 
@@ -215,8 +202,9 @@ public sealed class ComfyNet
     }
 
 
-    private void OnServerConnected(ListenerEventArgs args)
+    private void OnServerConnected(string? source)
     {
+        _ = source;
         // Task.Run's return-type inference picks the lambda's last expression;
         // INotifier.Push returns string, so we discard it explicitly to keep
         // the lambda Func<Task> (not Func<Task<string?>>) which in turn keeps
@@ -229,8 +217,9 @@ public sealed class ComfyNet
         });
     }
 
-    private void OnServerReconnected(ListenerEventArgs args)
+    private void OnServerReconnected(string? source)
     {
+        _ = source;
         _ = Task.Run(async () =>
         {
             await Hydrate(true);
@@ -238,23 +227,24 @@ public sealed class ComfyNet
         });
     }
 
-    private void OnServerDisconnected(ListenerEventArgs args)
+    private void OnServerDisconnected(string? reason)
     {
+        _ = reason;
         Clear();
         notifier?.Push("Disconnected from ComfyUI", 4.0);
     }
 
-    private void OnServerReconnecting(ListenerEventArgs args)
+    private void OnServerReconnecting(string? reason)
     {
+        _ = reason;
         Clear();
         notifier?.Push("Reconnecting to ComfyUI…", 3.0);
     }
 
-    private void OnNodeStart(ListenerEventArgs e)
+    private void OnNodeStart(string promptId, string nodeId)
     {
-        string nodeId = e.nodeId ?? "";
         // _windowset.SetExecutingNodes([nodeId]);
-        GetRun(e.promptId)?.OnStart(nodeId);
+        GetRun(promptId)?.OnStart(nodeId);
     }
 
     // public void ClearExecutionVisuals(string? promptId)
@@ -263,28 +253,27 @@ public sealed class ComfyNet
     //     // outputs.ClearLivePreviewForPrompt(promptId);
     // }
 
-    private void OnExecutionComplete(ListenerEventArgs e)
+    private void OnExecutionComplete(string promptId)
     {
         // ClearExecutionVisuals(promptId);
-        GetRun(e.promptId)?.OnFinished("success");
+        GetRun(promptId)?.OnFinished("success");
     }
 
-    private void OnExecutionError(ListenerEventArgs e)
+    private void OnExecutionError(string promptId, RunError error)
     {
         // ClearExecutionVisuals(promptId);
-        GetRun(e.promptId)?.OnFinished("error",
-            e.error?.ExceptionMessage);
+        GetRun(promptId)?.OnFinished("error", error.ExceptionMessage);
     }
 
-    private void OnExecutionInterrupted(ListenerEventArgs e)
+    private void OnExecutionInterrupted(string promptId)
     {
         // ClearExecutionVisuals(promptId);
-        GetRun(e.promptId)?.OnFinished("interrupted");
+        GetRun(promptId)?.OnFinished("interrupted");
     }
 
-    private void OnPreview(ListenerEventArgs e)
+    private void OnPreview(byte[] data)
     {
-        if (e.data is not { Length: > 0 } data) return;
+        if (data.Length == 0) return;
         PromptId? prompt = global::Oomfi.PromptId.FromNullable(listener.currentPromptId);
         NodeId?   node   = global::Oomfi.NodeId.FromNullable(listener.currentNode);
         log.TraceEvent("workflow.preview.received",
@@ -292,7 +281,7 @@ public sealed class ComfyNet
         LivePreviewReceived?.Invoke(prompt, node, data);
     }
 
-    private void OnNodeComplete(ListenerEventArgs e)
+    private void OnNodeComplete(string promptId, string nodeId, IReadOnlyList<ImageRef> images)
     {
         async Task FetchResultImageAsync(string promptId, string nodeId, ImageRef imgRef)
         {
@@ -310,10 +299,8 @@ public sealed class ComfyNet
             }
         }
 
-        string promptId = e.promptId ?? "";
-        string nodeId   = e.nodeId ?? "";
-        if (e.images is null) return;
-        foreach (ImageRef imgRef in e.images)
+        if (images.Count == 0) return;
+        foreach (ImageRef imgRef in images)
             _ = Task.Run(() => FetchResultImageAsync(promptId, nodeId, imgRef));
     }
 
