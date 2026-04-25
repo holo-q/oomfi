@@ -15,13 +15,12 @@ public sealed class ComfyNet
     private static readonly TraceLogger log = TraceLogger.Get("oomfi.app_net");
 
     // -- modules --
-    public readonly IWorkspace      workspace;
+    public readonly OomfiWorkspace  workspace;
     public readonly TextureStore    textures;
     public readonly ComfyClient     client;
     public readonly WsListener      listener;
     public readonly ModelCatalog    modelCatalog;
     public readonly NodeCatalog     nodeCatalog;
-    public readonly NodeOutputStore outputs;
     public readonly QueueController queue;
 
     // private readonly NodeImageStore  _nodeImages;
@@ -34,7 +33,7 @@ public sealed class ComfyNet
 
     private bool _isBound;
 
-    public ComfyNet(string address, IWorkspace workspace, TextureStore textures)
+    public ComfyNet(string address, OomfiWorkspace workspace, TextureStore textures)
     {
         this.workspace = workspace;
         this.textures  = textures;
@@ -50,7 +49,6 @@ public sealed class ComfyNet
         //     windowset.ResolveGalleryDragPath,
         //     null);
 
-        outputs      = new NodeOutputStore();
         client       = new ComfyClient(address);
         listener     = new WsListener();
         modelCatalog = new ModelCatalog(client);
@@ -140,25 +138,29 @@ public sealed class ComfyNet
     //     _ = console;
     // }
 
-    public void AddRun(string prompt, string workflow, int? queueNumber = null) =>
-        AddRun(PromptId.From(prompt), WorkflowId.From(workflow), queueNumber);
+    public void AddPrompt(string prompt, string workflow, int? queueNumber = null) =>
+        AddPrompt(global::Oomfi.PromptId.From(prompt), global::Oomfi.WorkflowId.From(workflow), queueNumber);
 
-    public void AddRun(PromptId prompt, WorkflowId workflow, int? queueNumber = null) // TODO directly take PromptRun as arg
+    public void AddPrompt(PromptId prompt, WorkflowId workflow, int? queueNumber = null)
     {
-        outputs.AddPrompt(prompt, workflow, queueNumber);
-        log.TraceEvent("history.prompt.bind", $"prompt={prompt} workflow={workflow}");
-        // TracePromptRun(prompt, "bind_prompt");
+        if (workspace[workflow] is not { } tab)
+        {
+            log.TraceWarn("history.prompt.add.missing_workflow", $"prompt={prompt} workflow={workflow}");
+            return;
+        }
+        workspace.AddPrompt(prompt, tab, queueNumber);
+        log.TraceEvent("history.prompt.added", $"prompt={prompt} workflow={workflow}");
     }
 
-    public PromptRun? GetRun(string? prompt) => GetRun(PromptId.FromNullable(prompt));
+    public PromptRun? GetRun(string? prompt) => GetRun(global::Oomfi.PromptId.FromNullable(prompt));
 
-    public PromptRun? GetRun(PromptId? prompt) => outputs.GetRun(prompt);
+    public PromptRun? GetRun(PromptId? prompt) => workspace.GetRun(prompt);
 
     public List<PromptRun> GetRuns(string? workflow = null, ISet<string>? statuses = null) =>
-        outputs.GetRuns(workflow, statuses);
+        workspace.GetRuns(workflow, statuses);
 
     public List<PromptRun> GetRuns(WorkflowId? workflow, ISet<string>? statuses = null) =>
-        outputs.GetRuns(workflow, statuses);
+        workspace.GetRuns(workflow, statuses);
 
 
     /// <summary>Start the client and let lifecycle events hydrate the app shell.</summary>
@@ -262,7 +264,7 @@ public sealed class ComfyNet
     {
         string nodeId = e.nodeId ?? "";
         // _windowset.SetExecutingNodes([nodeId]);
-        GetRun(e.promptId)!.OnStart(nodeId);
+        GetRun(e.promptId)?.OnStart(nodeId);
     }
 
     // public void ClearExecutionVisuals(string? promptId)
@@ -274,20 +276,20 @@ public sealed class ComfyNet
     private void OnExecutionComplete(ListenerEventArgs e)
     {
         // ClearExecutionVisuals(promptId);
-        GetRun(e.promptId)!.OnFinished("success");
+        GetRun(e.promptId)?.OnFinished("success");
     }
 
     private void OnExecutionError(ListenerEventArgs e)
     {
         // ClearExecutionVisuals(promptId);
-        GetRun(e.promptId)!.OnFinished("error",
+        GetRun(e.promptId)?.OnFinished("error",
             e.error?.ExceptionMessage);
     }
 
     private void OnExecutionInterrupted(ListenerEventArgs e)
     {
         // ClearExecutionVisuals(promptId);
-        GetRun(e.promptId)!.OnFinished("interrupted");
+        GetRun(e.promptId)?.OnFinished("interrupted");
     }
 
     private void OnPreview(ListenerEventArgs e)
@@ -373,7 +375,7 @@ public sealed class ComfyNet
         string pinName,
         string sourcePath,
         CancellationToken ct = default) =>
-        UploadNodeImageAssignment(WorkflowId.From(workflow), NodeId.From(nodeId), pinName, sourcePath, ct);
+        UploadNodeImageAssignment(global::Oomfi.WorkflowId.From(workflow), global::Oomfi.NodeId.From(nodeId), pinName, sourcePath, ct);
 
     public Task<bool> UploadNodeImageAssignment(
         WorkflowId workflow,
@@ -434,7 +436,7 @@ public sealed class ComfyNet
         });
     }
 
-    public void DeleteHistoryEntry(string prompt) => DeleteHistoryEntry(PromptId.From(prompt));
+    public void DeleteHistoryEntry(string prompt) => DeleteHistoryEntry(global::Oomfi.PromptId.From(prompt));
 
     public void DeleteHistoryEntry(PromptId prompt)
     {
@@ -443,7 +445,7 @@ public sealed class ComfyNet
         _ = Task.Run(async () =>
         {
             await client.DeleteHistoryItemsAsync([prompt.ToString()]);
-            outputs.RemoveEntriesForPrompt(prompt);
+            textures.Release(workspace.RemoveEntriesForPrompt(prompt));
             log.TraceEvent("server.history.remove.completed", $"prompt={prompt}");
             notifier?.Push("Removed server history entry", 2.0);
             // RefreshPanels();
@@ -500,7 +502,7 @@ public sealed class ComfyNet
     public void QueuePrompt(WorkflowTab tab, int count, bool front = false)
     {
         string     queueId  = Guid.NewGuid().ToString("N")[..12];
-        WorkflowId workflow = WorkflowId.From(tab.ID);
+        WorkflowId workflow = global::Oomfi.WorkflowId.From(tab.ID);
 
         List<string> missing = tab.GetMissingNodeTypes().OrderBy(s => s).ToList();
         if (missing.Count > 0)
@@ -539,9 +541,9 @@ public sealed class ComfyNet
                 ComfyQueueResponse? result = await client.QueuePromptAsync(prompt, front: front);
                 if (result is { Accepted: true })
                 {
-                    PromptId queuedPrompt = PromptId.From(result.PromptID);
+                    PromptId queuedPrompt = global::Oomfi.PromptId.From(result.PromptID);
                     accepted++;
-                    outputs.AddPrompt(queuedPrompt, workflow, result.Number);
+                    workspace.AddPrompt(queuedPrompt, tab, result.Number);
                     log.TraceEvent("workflow.queue.accepted", $"req={queueId} prompt={queuedPrompt}");
                 } else if (result is { NodeErrorCount: > 0 })
                 {

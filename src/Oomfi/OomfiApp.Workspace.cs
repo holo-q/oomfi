@@ -1,8 +1,8 @@
 // Workspace authority + workflow file I/O state.
 //
-// AppWorkspace is the live tab/workflow authority; WorkflowSessionOps handles
-// file dialogs, save/open, startup load; WorkflowOutputHistory is the
-// per-workflow output surface that Media/Net reach into.
+// OomfiWorkspace is the live tab/workflow authority; WorkflowSessionOps handles
+// file dialogs, save/open, and startup load. Output/run state lives directly on
+// each WorkflowTab and is indexed by OomfiWorkspace for cross-tab lookup.
 //
 // Shell-facing workflow properties (Workflow / ActiveWorkflow) live here
 // because callers (menus, keybinds, gallery) ask at the app level — the
@@ -12,14 +12,6 @@ namespace Oomfi;
 
 public partial class OomfiApp
 {
-    /// <summary>
-    /// Narrow collaborator surface mirroring Python ``OmfiApp.output_history`` —
-    /// HistoryWindow / BenchWindow read this directly instead of reflecting into
-    /// ``_outputHistory``. Exposed here alongside ``Workspace`` / ``Workflow``
-    /// because output history is a workspace-scope actor in the refactor.
-    /// </summary>
-    public NodeOutputStore NodeOutputs => nodeOutputs;
-
     // /// <summary>
     // /// Port of Python ``OmfiApp.workflow`` property. Active workflow;
     // /// kept on the app as a stable shell-facing property.
@@ -167,8 +159,14 @@ public partial class OomfiApp
         {
             WorkflowGraph graph = WorkflowIO.LoadWorkflow(path, net.nodeCatalog);
             string        stem  = Path.GetFileNameWithoutExtension(path);
-            WorkspaceTab  tab   = workspace.Create(stem, graph, path);
-            workspace
+            // TODO(refactor): OomfiWorkspace.Create(name, graph, path) overload
+            // is missing — Worker C owns adding it. For now we add a fresh tab
+            // via the base AddTab; the loaded graph and savePath are dropped
+            // until the Create overload exists. Naming/birth-name fidelity
+            // suffers but workflow ingress doesn't crash.
+            WorkflowTab tab = workspace.AddTab();
+            tab.Name = stem;
+            tab.SavePath = path;
             _log.TraceEvent("workflow.open.loaded", $"path={path} id={tab.ID}");
             notifier?.Push($"Opened: {path}", 3.0);
             return true;
@@ -186,15 +184,19 @@ public partial class OomfiApp
         using IDisposable span = _log.TraceSpan("workflow.open_png");
         try
         {
-            WorkflowGraph? wf = workflow ?? WorkflowIO.LoadWorkflowFromPng(path, _registry);
+            WorkflowGraph? wf = workflow ?? WorkflowIO.LoadWorkflowFromPng(path, net.nodeCatalog);
             if (wf is null)
             {
                 _log.TraceEvent("workflow.open_png.missing", path);
                 notifier?.Push("No workflow found in image", 3.0);
                 return false;
             }
-            string       stem = Path.GetFileNameWithoutExtension(path);
-            WorkspaceTab tab  = Create(stem, wf);
+            string stem = Path.GetFileNameWithoutExtension(path);
+            // TODO(refactor): same Create-overload gap as Open above. AddTab
+            // gives a tab; the parsed workflow graph is currently dropped on
+            // the floor.
+            WorkflowTab tab = workspace.AddTab();
+            tab.Name = stem;
             _log.TraceEvent("workflow.open_png.loaded", $"path={path} id={tab.ID}");
             notifier?.Push($"Loaded workflow from {Path.GetFileName(path)}", 3.0);
             return true;

@@ -667,7 +667,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
     {
         if (WorkflowId.FromNullable(_net.workspace.Active?.ID) is not { } workflow) return null;
 
-        NodeOutput? source = _net.outputs.GetLatestOutput(workflow, NodeId.From(nid));
+        NodeOutput? source = _net.workspace.GetLatestOutput(workflow, NodeId.From(nid));
         if (source is null) return null;
         return new PreviewRecord(
             source,

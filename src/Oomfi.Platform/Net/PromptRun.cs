@@ -22,9 +22,8 @@ public class PromptRun
     public string? errorMessage;
 
     // Pure runtime collection — accumulated as outputs arrive for this
-    // prompt. Not persisted, not in the JSON source-gen context, so it
-    // lives as a field per project convention. See
-    // WorkflowOutputHistory where the list is appended/replaced.
+    // prompt. Not persisted, not in the JSON source-gen context; WorkflowTab
+    // owns the entries and appends these ids as result images arrive.
     public List<OutputId> outputs = [];
 
     private static double UnixNow() => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;

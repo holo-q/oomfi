@@ -16,8 +16,21 @@ namespace Oomfi;
 
 public partial class OomfiApp
 {
-    // private ComfyNodeRenderer _nodeRenderer = new();
+    // ComfyNodeRenderer needs (NodeEditorWidget, ComfyNet) — instantiation
+    // is therefore deferred until the editor is alive. We build it inside
+    // RewireEditorWindow once a NodesWindow appears.
+    private ComfyNodeRenderer? _nodeRenderer;
 
+    /// <summary>
+    /// Build a fresh ComfyNodeRenderer wired to the live editor + server.
+    /// </summary>
+    private ComfyNodeRenderer? BuildNodeRenderDelegate()
+    {
+        NodesWindow? ed = LiveEditorWindow();
+        NodeEditorWidget? widget = ed?.ActiveWidget;
+        if (widget is null) return null;
+        return new ComfyNodeRenderer(widget, net);
+    }
 
     /// <summary>
     /// Swap in a fresh node-render delegate and rewire live editor surfaces.
@@ -25,15 +38,13 @@ public partial class OomfiApp
     /// </summary>
     private void RebindNodeRenderDelegate(string reason, string? modulePath = null)
     {
-        // TODO this is sus, shouldn't be needed
-        ComfyNodeRenderer? old = _nodeRenderer;
-        // Python: `release_prompt_shortcut_capture` opportunistically called.
-        old.ReleasePromptShortcutCapture();
-        ComfyNodeRenderer d = BuildNodeRenderDelegate();
-        _nodeRenderer = d;
+        // Release any prior shortcut capture; the renderer is the only
+        // collaborator that can hold an editor-overlay shortcut handle.
+        _nodeRenderer?.ReleasePromptShortcutCapture();
+        _nodeRenderer = BuildNodeRenderDelegate();
 
         // Devtools register — skipped in C# port until a DevBridge lands.
-        int tabs = windowset?.editor is { } ed && ed.Widgets is { } w ? w.Count : 0;
+        int tabs = editor is { Widgets: { } w } ed ? w.Count : 0;
         _log.TraceEvent(
             "workflow.delegate.rebound",
             $"reason={reason} module={modulePath ?? ""} editor_tabs={tabs}");
@@ -48,29 +59,36 @@ public partial class OomfiApp
     /// </summary>
     private NodesWindow? LiveEditorWindow()
     {
-        NodesWindow? editor = windowset?.editor;
+        // Window slots live directly on OomfiApp (no AppWindowSet wrapper).
         if (editor is not null && window.Contains(editor)) return editor;
         foreach (BaseWindow wnd in window)
         {
             if (wnd is NodesWindow nw && nw.ImId == "Nodes")
             {
-                if (windowset is not null) windowset.editor = nw;
+                editor = nw;
                 return nw;
             }
         }
         return null;
     }
 
-    private Dictionary<string, bool> BindEditorGizmos(NodesWindow editor)
+    private Dictionary<string, bool> BindEditorGizmos(NodesWindow editorWnd)
     {
-        if (net is null || nodeOutputs is null || workspace is null)
+        if (net is null || workspace is null)
             return new Dictionary<string, bool>();
+        // OomfiWorkspace inherits Workspace<TTab>.GetLabel(ITab); the queue
+        // gizmo wants a `wid -> label` lookup, so bridge through the tab map.
+        Func<string?, string> labelByWid = wid =>
+        {
+            if (string.IsNullOrEmpty(wid)) return string.Empty;
+            WorkflowTab? tab = workspace[wid];
+            return tab is null ? wid : workspace.GetLabel(tab);
+        };
         return new Dictionary<string, bool>
         {
-            ["runner"] = editor.BindCanvasGizmo("runner", new GizmoBindArgs(net, editor)),
-            ["queue"] = editor.BindCanvasGizmo(
-                "queue", new GizmoBindArgs(net, nodeOutputs, (Func<string?, string>)workspace.GetLabel)),
-            ["node_tools"] = editor.BindCanvasGizmo("node_tools", editor)
+            ["runner"]     = editorWnd.BindCanvasGizmo("runner", new GizmoBindArgs(net, editorWnd)),
+            ["queue"]      = editorWnd.BindCanvasGizmo("queue",  new GizmoBindArgs(net, workspace, labelByWid)),
+            ["node_tools"] = editorWnd.BindCanvasGizmo("node_tools", editorWnd)
         };
     }
 
@@ -82,19 +100,19 @@ public partial class OomfiApp
     /// </summary>
     private void RewireEditorWindow(string reason, string? modulePath = null)
     {
-        NodesWindow? prior  = new AppWindowSet(w => OpenWindow(w))?.editor;
-        NodesWindow? editor = LiveEditorWindow();
-        if (editor is null)
+        NodesWindow? prior   = editor;
+        NodesWindow? current = LiveEditorWindow();
+        if (current is null)
         {
             _log.TraceEvent("editor.window.rewire",
                 $"reason={reason} status=missing_editor");
             return;
         }
-        bool replacedHandle = !ReferenceEquals(prior, editor);
-        editor.OnGalleryDrop = OnGalleryDrop;
-        if (_nodeRenderer is not null) editor.RebindDelegate(_nodeRenderer);
-        Dictionary<string, bool> bound   = BindEditorGizmos(editor);
-        CanvasChromeRouting      routing = editor.GetCanvasChromeRouting();
+        bool replacedHandle = !ReferenceEquals(prior, current);
+        current.OnGalleryDrop = OnGalleryDrop;
+        if (_nodeRenderer is not null) current.RebindDelegate(_nodeRenderer);
+        Dictionary<string, bool> bound   = BindEditorGizmos(current);
+        CanvasChromeRouting      routing = current.GetCanvasChromeRouting();
         _log.TraceEvent(
             "editor.window.rewire",
             $"reason={reason} module={modulePath ?? ""} replaced={replacedHandle} " +

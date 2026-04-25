@@ -44,20 +44,20 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
     private NodeOutput? ActiveEntry()
     {
         WorkflowId? workflow = App.ActiveWorkflow;
-        return App.net.outputs.DisplayEntry(workflow);
+        return App.workspace.GetDisplayEntry(workflow);
     }
 
 
     private string? GetMediaSignature(NodeOutput? entry)
     {
         _ = entry;
-        WorkflowId?                    workflow = App.ActiveWorkflow;
-        NodeOutputStore.WorkflowState? state    = net.outputs[workflow];
-        if (state is null) return null;
-        if (state.livePreview is not null)
-            return $"preview:{state.livePreview.prompt ?? workflow ?? ""}";
+        WorkflowId?  workflow = App.ActiveWorkflow;
+        WorkflowTab? tab      = workflow is { } workflowId ? App.workspace[workflowId] : null;
+        if (tab is null) return null;
+        if (tab.livePreview is not null)
+            return $"preview:{tab.livePreview.prompt?.ToString() ?? workflow?.ToString() ?? ""}";
 
-        NodeOutput? selected = App.net.outputs.DisplayEntry(workflow);
+        NodeOutput? selected = App.workspace.GetDisplayEntry(workflow);
         return selected is null ? null : $"output:{selected.output}";
     }
 
@@ -66,7 +66,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
         GuiMediaToolbar();
 
         WorkflowId?               workflow = App.ActiveWorkflow;
-        IReadOnlyList<NodeOutput> entries  = net.outputs.EntriesForWorkflow(workflow);
+        IReadOnlyList<NodeOutput> entries  = App.workspace.EntriesForWorkflow(workflow);
         if (entries.Count == 0) ig.BeginDisabled();
 
         NodeOutput? current   = ActiveEntry();
@@ -77,7 +77,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
                 "bench.toolbar.action",
                 $"action=prev workflow={workflow} current_output={currentId}");
             if (workflow is { } workflowId) App.workspace.Activate(workflowId);
-            // App.net.outputs.SelectRelativeHistoryEntry(1, workflow);
+            App.workspace.SelectRelativeHistoryEntry(1, workflow);
         }
         ig.SameLine();
         if (ig.Button("Next"))
@@ -85,7 +85,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
             _log.TraceEvent(
                 "bench.toolbar.action",
                 $"action=next workflow={workflow} current_output={currentId}");
-            // App.net.outputs.SelectRelativeHistoryEntry(-1, workflow);
+            App.workspace.SelectRelativeHistoryEntry(-1, workflow);
         }
 
         if (entries.Count == 0) ig.EndDisabled();
@@ -121,11 +121,11 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
 
     private void TraceMediaTarget()
     {
-        WorkflowId?                    workflow  = App.ActiveWorkflow;
-        NodeOutputStore.WorkflowState? state     = App.net.outputs[workflow];
-        NodeOutput?                    entry     = ActiveEntry();
-        string?                        signature = GetMediaSignature(entry);
-        string?                        prev      = _lastMediaSignature;
+        WorkflowId?  workflow  = App.ActiveWorkflow;
+        WorkflowTab? tab       = workflow is { } workflowId ? App.workspace[workflowId] : null;
+        NodeOutput?  entry     = ActiveEntry();
+        string?      signature = GetMediaSignature(entry);
+        string?      prev      = _lastMediaSignature;
         if (prev == signature) return;
 
         _log.TraceTransition(
@@ -134,12 +134,12 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
             signature ?? "<none>");
         string workflowLabel = workflow is null
             ? "<none>"
-            : App.Workspace[workflow]?.Name ?? "<missing>";
+            : App.workspace[workflow]?.Name ?? "<missing>";
         _log.TraceEvent(
             "bench.media.target.detail",
             $"workflow={workflow} workflow_label={workflowLabel} " +
             $"output={entry?.output} prompt={entry?.prompt} node={entry?.node} " +
-            $"live_preview={state?.livePreview?.output}");
+            $"live_preview={tab?.livePreview?.output}");
         _lastMediaSignature = signature;
     }
 }

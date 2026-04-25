@@ -11,7 +11,18 @@ public class WorkflowTab : WorkspaceTab
 
     public INotifier? notifier;
 
+    // Workflow-local output/run timeline. Cross-tab routing lives on
+    // OomfiWorkspace; texture custody lives on TextureStore. Keeping this
+    // state on the tab makes the tab the owner of its own generated history
+    // instead of mirroring workflow IDs through a second workspace-shaped store.
+    public readonly List<NodeOutput>              outputs = [];
+    public readonly Dictionary<PromptId, PromptRun> runs  = new();
+    public          NodeOutput?                   livePreview;
+    public          OutputId?                     selectedOutput;
+    public          int                           outputVersion;
+
     private string? _pendingSavePath;
+    private int     _nextOutputOrdinal;
 
     private readonly Action<Action<string>>? _saveFileDialog;
 
@@ -20,9 +31,162 @@ public class WorkflowTab : WorkspaceTab
         this.graph = graph;
     }
 
-    public object GetMissingNodeTypes()
+    public HashSet<string> GetMissingNodeTypes() => graph.GetMissingNodeTypes();
+
+    public PromptRun AddPrompt(PromptId prompt, int? queueNumber = null)
     {
-        throw new NotImplementedException();
+        if (prompt.IsEmpty)
+            throw new ArgumentException("Cannot add an empty prompt.", nameof(prompt));
+        if (runs.TryGetValue(prompt, out PromptRun? existing))
+        {
+            _log.TraceWarn("workflow.prompt.add.duplicate", $"workflow={ID} prompt={prompt}");
+            return existing;
+        }
+
+        PromptRun run = new()
+        {
+            prompt      = prompt,
+            workflow    = WorkflowId.From(ID),
+            ordinal     = _nextOutputOrdinal++,
+            queueNumber = queueNumber
+        };
+        runs[prompt] = run;
+        _log.TraceEvent("workflow.prompt.added", $"workflow={ID} prompt={prompt}");
+        return run;
+    }
+
+    public PromptRun? GetRun(PromptId? prompt) =>
+        prompt is not { } promptId ? null : runs.GetValueOrDefault(promptId);
+
+    public NodeOutput AddOutput(
+        TextureId texture,
+        int width,
+        int height,
+        string filename,
+        PromptId? prompt = null,
+        NodeId? outputNode = null,
+        byte[]? imageBytes = null)
+    {
+        NodeOutput entry = new()
+        {
+            workflow   = WorkflowId.From(ID),
+            prompt     = prompt,
+            node       = outputNode,
+            ordinal    = _nextOutputOrdinal++,
+            texture    = texture,
+            width      = width,
+            height     = height,
+            filename   = filename,
+            imageBytes = imageBytes
+        };
+        outputs.Add(entry);
+        selectedOutput = entry.output;
+        outputVersion++;
+
+        if (prompt is { } promptId && !promptId.IsEmpty)
+        {
+            PromptRun run = GetRun(promptId) ?? AddPrompt(promptId);
+            run.outputs.Add(entry.output);
+            run.lastOutputAt = entry.createdAt;
+        }
+
+        livePreview = null;
+        _log.TraceEvent("workflow.output.added", $"workflow={ID} output={entry.output}");
+        return entry;
+    }
+
+    public NodeOutput SetLivePreview(
+        TextureId texture,
+        int width,
+        int height,
+        PromptId? prompt = null,
+        NodeId? node = null,
+        byte[]? imageBytes = null)
+    {
+        NodeOutput entry = new()
+        {
+            workflow   = WorkflowId.From(ID),
+            prompt     = prompt,
+            node       = node,
+            ordinal    = _nextOutputOrdinal++,
+            texture    = texture,
+            width      = width,
+            height     = height,
+            filename   = "preview.jpg",
+            imageBytes = imageBytes
+        };
+        livePreview = entry;
+        outputVersion++;
+
+        if (prompt is { } promptId && GetRun(promptId) is { } run)
+            run.lastPreviewAt = entry.createdAt;
+
+        _log.TraceEvent("workflow.preview.set", $"workflow={ID} output={entry.output}");
+        return entry;
+    }
+
+    public IReadOnlyList<NodeOutput> Entries() => outputs;
+
+    public NodeOutput? DisplayEntry() =>
+        livePreview ?? SelectedOutput() ?? (outputs.Count > 0 ? outputs[^1] : null);
+
+    public NodeOutput? SelectedOutput()
+    {
+        if (selectedOutput is { } selected)
+            for (int i = outputs.Count - 1; i >= 0; i--)
+                if (outputs[i].output == selected)
+                    return outputs[i];
+        return null;
+    }
+
+    public bool SelectOutput(OutputId output)
+    {
+        for (int i = 0; i < outputs.Count; i++)
+        {
+            if (outputs[i].output != output) continue;
+            selectedOutput = output;
+            _log.TraceEvent("workflow.output.selected", $"workflow={ID} output={output}");
+            return true;
+        }
+        return false;
+    }
+
+    public NodeOutput? GetOutput(OutputId output)
+    {
+        if (livePreview?.output == output) return livePreview;
+        for (int i = outputs.Count - 1; i >= 0; i--)
+            if (outputs[i].output == output)
+                return outputs[i];
+        return null;
+    }
+
+    public NodeOutput? LatestOutputForNode(NodeId node)
+    {
+        for (int i = outputs.Count - 1; i >= 0; i--)
+            if (outputs[i].node == node)
+                return outputs[i];
+        return null;
+    }
+
+    public List<NodeOutput> RemoveEntriesForPrompt(PromptId prompt)
+    {
+        List<NodeOutput> removed = outputs.Where(entry => entry.prompt == prompt).ToList();
+        if (removed.Count == 0)
+        {
+            runs.Remove(prompt);
+            return removed;
+        }
+
+        HashSet<OutputId> doomed = removed.Select(entry => entry.output).ToHashSet();
+        outputs.RemoveAll(entry => doomed.Contains(entry.output));
+        if (selectedOutput is { } selected && doomed.Contains(selected))
+            selectedOutput = outputs.Count > 0 ? outputs[^1].output : null;
+        if (livePreview?.prompt == prompt)
+            livePreview = null;
+        runs.Remove(prompt);
+        outputVersion++;
+        _log.TraceEvent("workflow.prompt.outputs.removed", $"workflow={ID} prompt={prompt} count={removed.Count}");
+        return removed;
     }
 
     public Dictionary<string, object?> ToFormatAPI()

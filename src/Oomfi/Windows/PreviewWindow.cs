@@ -61,7 +61,7 @@ public sealed class PreviewWindow : BaseWindow<OomfiApp>
     /// </summary>
     private void GuiMainImage()
     {
-        // TODO[integration]: OutputHistory, Workspace from OomfiApp (W14).
+        // TODO[integration]: read active WorkflowTab display output through OomfiWorkspace.
         GuiEmptyPlaceholder();
     }
 
@@ -83,7 +83,7 @@ public sealed class PreviewWindow : BaseWindow<OomfiApp>
     /// </summary>
     private void GuiGallery()
     {
-        // TODO[integration]: output history entries — see OutputHistory (W14).
+        // TODO[integration]: render active WorkflowTab output entries via OomfiWorkspace.
         ig.TextDisabled("Results will appear here");
     }
 }

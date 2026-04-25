@@ -3,6 +3,9 @@ namespace Oomfi;
 /// <summary>Strong identity for a ComfyUI prompt/run.</summary>
 public readonly record struct PromptId(string Value)
 {
+    /// <summary>Sentinel for outputs not yet bound to a prompt run.</summary>
+    public static readonly PromptId Empty = new(string.Empty);
+
     public bool IsEmpty => string.IsNullOrEmpty(Value);
 
     public override string ToString() => Value;

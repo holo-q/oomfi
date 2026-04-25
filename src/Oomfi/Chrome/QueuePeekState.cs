@@ -27,6 +27,15 @@ public sealed record QueuePeekState(
 
 public delegate string WorkflowLabelFn(string? wid);
 
+public interface IRunLabel
+{
+    string  WorkflowLabel { get; }
+    string? Wid           { get; }
+    string  Status        { get; }
+}
+
+public delegate IRunLabel? WorkflowLabelLookup(string? promptId);
+
 /// <summary>Queue listing + queue peek body for queue-oriented hosts.</summary>
 public static class QueuePeek
 {

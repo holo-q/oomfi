@@ -203,14 +203,12 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         ig.PushID(item.promptId);
         try
         {
-            PromptRun? run           = _net.outputs.GetRun(PromptId.From(item.promptId));
+            PromptRun? run           = _net.GetRun(PromptId.From(item.promptId));
             string     workflowLabel = "";
             string     statusText    = running ? "running" : "queued";
             if (run is not null)
             {
-                workflowLabel = !string.IsNullOrEmpty(run.workflowLabel)
-                    ? run.workflowLabel
-                    : _workflowLabel(run.workflow);
+                workflowLabel = run.workflow.ToString();
                 statusText = run.status;
             }
 

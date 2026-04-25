@@ -41,7 +41,7 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
     private const float PADDING_PX     = 20.0f;
 
     private ComfyNet?       _server;
-    private NodeOutputStore?   _outputHistory;
+    private OomfiWorkspace? _workspace;
     private WorkflowLabelFn _workflowLabel = _ => "";
     private int             _maxPending    = 5;
 
@@ -49,15 +49,15 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
     {
         if (target is not GizmoBindArgs args || args.Values.Count < 3) return;
         if (args.Values[0] is not ComfyNet server) return;
-        if (args.Values[1] is not NodeOutputStore outputHistory) return;
+        if (args.Values[1] is not OomfiWorkspace workspace) return;
         if (args.Values[2] is not WorkflowLabelFn workflowLabel) return;
-        Bind(server, outputHistory, workflowLabel);
+        Bind(server, workspace, workflowLabel);
     }
 
-    public void Bind(ComfyNet server, NodeOutputStore nodeOutputs, WorkflowLabelFn workflowLabel)
+    public void Bind(ComfyNet server, OomfiWorkspace workspace, WorkflowLabelFn workflowLabel)
     {
         _server        = server;
-        _outputHistory = nodeOutputs;
+        _workspace     = workspace;
         _workflowLabel = workflowLabel;
         log.TraceEvent("queue.gizmo.bound", $"address={server.Address}");
     }
@@ -93,6 +93,14 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
         return Math.Max(CARD_HEIGHT_PX, PADDING_PX + rows * ROW_PX + SECTION_GAP_PX);
     }
 
+    private static IRunLabel? RunLabelFor(OomfiWorkspace workspace, string? promptId)
+    {
+        PromptRun? run = workspace.GetRun(promptId);
+        return run is null
+            ? null
+            : new QueueRunLabel("", run.workflow.ToString(), run.status);
+    }
+
     public override GizmoSize? Measure(GizmoContext ctx)
     {
         QueuePeekState? state = PeekState();
@@ -123,9 +131,9 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
     public override void Draw(GizmoContext ctx)
     {
         ComfyNet?       liveServer = _server;
-        NodeOutputStore?   history    = _outputHistory;
+        OomfiWorkspace? workspace  = _workspace;
         QueuePeekState? state      = PeekState();
-        if (liveServer is null || history is null || state is null || !state.Visible) return;
+        if (liveServer is null || workspace is null || state is null || !state.Visible) return;
 
         float widthPx = Math.Max(120.0f, (ctx.Right - ctx.Left) * ctx.ScaleX);
 
@@ -146,7 +154,9 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
         QueuePeek.GuiQueuePeek(
             state,
             _workflowLabel,
-            promptId => RunLabelFor(history, promptId),
+            promptId => RunLabelFor(workspace, promptId),
             maxPending: _maxPending);
     }
 }
+
+public sealed record QueueRunLabel(string WorkflowLabel, string? Wid, string Status) : IRunLabel;

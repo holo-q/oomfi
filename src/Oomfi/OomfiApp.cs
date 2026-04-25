@@ -33,7 +33,7 @@ using KeybindManager = Vibekit.Platform.Keybinds.KeybindManager;
 //     OomfiApp.Layouts.cs        — layout blueprint statics + migration
 //     OomfiApp.NodeRender.cs     — _nodeRegistry, _nodeRenderer + delegate
 //                                  rebind + editor rewire (hot reload)
-//     OomfiApp.Workspace.cs      — _workspace, _outputHistory, _fileOps +
+//     OomfiApp.Workspace.cs      — workspace file/session helpers +
 //                                  shell-facing Workflow / ActiveWorkflow
 //     OomfiApp.WindowSet.cs      — _windowset + CreateWindows construction
 //     OomfiApp.Dnd.cs            — _dnd file-drop router
@@ -75,9 +75,15 @@ public partial class OomfiApp :
     private readonly string? _loadPath;
 
     // --- state (initialized in OnSetup before first use) -------------------
-    public  NodeOutputStore             nodeOutputs;
-    public  ComfyNet                    net;
-    private OmfiExecutionChromeProvider _executionChrome;
+    // Initialized in OnSetup before any consumer; null! suppresses CS8618 for
+    // fields the lifecycle guarantees but the analyzer cannot prove.
+    public  ComfyNet                    net              = null!;
+    // App-singleton history surface — owns per-surface state (last scope /
+    // presentation by surface_id). Instantiated in OnSetup once workspace
+    // exists; consumed by HistoryWindow and any other panel
+    // that wants to render the workflow output timeline.
+    public  HistoryUI                   historyUI        = null!;
+    private OmfiExecutionChromeProvider _executionChrome = null!;
     private OmfiTheme?                  _theme;
     private OmfiKeybindStore?           _keybindStore;
 
@@ -108,6 +114,9 @@ public partial class OomfiApp :
     {
         _serverAddress = serverAddress;
         _loadPath      = loadPath;
+        // _textures lives on OomfiApp.Media.cs; the analyzer cannot prove
+        // OnSetup runs before any consumer, so we suppress the CS8618 here.
+        _textures      = null!;
     }
 
     public new OomfiWorkspace workspace => (OomfiWorkspace)base.workspace;
@@ -116,9 +125,17 @@ public partial class OomfiApp :
 
     public WorkflowId? ActiveWorkflow => WorkflowId.FromNullable(workspace.Active?.ID);
 
+    /// <summary>
+    /// Active workflow accessor — windows and overlays reach for `app.Workflow`
+    /// to avoid threading the workspace through every callsite. Routed
+    /// through WorkflowTab.graph; once Worker C adds a typed `Workflow`
+    /// property on the tab base, this will collapse to `Active?.Workflow`.
+    /// </summary>
+    public WorkflowGraph? Workflow => workspace.Active?.graph;
+
     protected override IWorkspace CreateWorkspace()
     {
-        return new OomfiWorkspace(net, Prefs, notifier);
+        return new OomfiWorkspace(Prefs, notifier);
     }
 
     protected override void OnSetup()
@@ -151,20 +168,22 @@ public partial class OomfiApp :
 
         // ── Live workspace ───────────────────────────────────────────
 
-        _textures = new TextureStore(nodeOutputs, () => workspace.Active);
-
-        _nodeRenderer.BindImages(nodeImages);
-        // Workflow file I/O actor — dialog ingress, save/open, startup load.
+        _textures = new TextureStore(workspace);
 
         net = new ComfyNet(
             Prefs.Get<ServerConfig>().Address,
             workspace,
-            _catalog,
-            _textures,
-            nodeImages,
-            nodeOutputs, notifier);
+            _textures);
+        net.notifier = notifier;
+        workspace.nodeCatalog = net.nodeCatalog;
 
-        workspace.BindStartupLoad(_fileOps.AutoLoadStartupFile);
+        // History surface reads workflow-local output/run state through workspace.
+        // Wired once at app boot; reused by every panel that renders history
+        // (HistoryWindow today, BenchWindow strip in the future).
+        historyUI = new HistoryUI(new HistorySurfaceContext(
+            workspace,
+            () => WorkflowId.FromNullable(workspace.ActiveID)));
+
         _executionChrome = new OmfiExecutionChromeProvider(net);
 
         _theme       = new OmfiTheme(Prefs, () => null);
@@ -184,8 +203,6 @@ public partial class OomfiApp :
         ReloadKeybinds();
 
         net.Bind();
-        if (windowset.console is not null)
-            net.BindConsole(windowset.console);
 
         // TODO this should be a feature of AppKit
         // if (_lifeSeconds is { } life)
@@ -208,7 +225,7 @@ public partial class OomfiApp :
 
         _log.TraceEvent(
             "app.lifecycle.setup.ready",
-            $"tabs={workspace.Tabs.Count} active={workspace.ActiveId} " +
+            $"tabs={workspace.Tabs.Count} active={workspace.ActiveID} " +
             $"connected={net.IsConnected}");
     }
 
@@ -308,8 +325,8 @@ public partial class OomfiApp :
     /// </summary>
     private void CopySelectedNodesToClipboard()
     {
-        NodesWindow?      editor   = _windowset?.editor;
-        NodeEditorWidget? widget   = editor?.ActiveWidget;
+        NodesWindow?      ed       = editor;
+        NodeEditorWidget? widget   = ed?.ActiveWidget;
         WorkflowGraph?    workflow = Workflow;
         if (widget is null || workflow is null) return;
 

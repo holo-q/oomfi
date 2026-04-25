@@ -10,22 +10,36 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
 {
     private static readonly TraceLogger _log = TraceLogger.Get(nameof(OomfiWorkspace));
 
-    private readonly ComfyNet      _net;
     private readonly PrefsRegistry _prefs;
     private readonly Notifier?     _notifier;
 
-    public OomfiWorkspace(ComfyNet net, PrefsRegistry prefs, Notifier? notifier)
+    private readonly Dictionary<PromptId, WorkflowTab> _promptToTab = new();
+    private readonly Dictionary<OutputId, WorkflowTab> _outputToTab = new();
+    private readonly List<OutputId>                    _globalOutputIds = [];
+
+    private OutputId? _selectedGlobalOutput;
+
+    public NodeCatalog? nodeCatalog;
+
+    public OomfiWorkspace(PrefsRegistry prefs, Notifier? notifier)
     {
-        _net      = net;
         _prefs    = prefs;
         _notifier = notifier;
     }
 
-    protected override WorkflowTab MakeTab() => throw new NotImplementedException();
+    protected override WorkflowTab MakeTab()
+    {
+        NodeCatalog catalog = nodeCatalog ?? new NodeCatalog();
+        WorkflowTab tab = new(new WorkflowGraph(catalog))
+        {
+            notifier = _notifier
+        };
+        return tab;
+    }
 
     protected override void OnActivated(WorkflowTab tab)
     {
-        throw new NotImplementedException();
+        _log.TraceEvent("workspace.tab.activated", $"id={tab.ID} name={tab.Name}");
     }
 
     /// <summary>Open the initial tab set once startup dependencies have settled.</summary>
@@ -35,40 +49,184 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
         _log.TraceEvent("workspace.session.bootstrap_blank", "tabs=1");
     }
 
-    // protected override void OnActivated(WorkflowWorkspaceTab workspaceTab)
-    // {
-    //     // _net.outputs.SetWorkflowLabel(tab.ID, tab.Name);
-    //     // Poll version-based auto-name on every tab switch — catches
-    //     // mutations that occurred while this tab was inactive.
-    //     // RefreshAutoName(workflow, "tab_activated");
-    //
-    //     if (workspaceTab.Workflow is not null)
-    //     {
-    //         _windowset.ActivateEditorTab(
-    //             workspaceTab.ID, workspaceTab.Workflow,
-    //             _delegate,
-    //             workspaceTab.Undoable,
-    //             workspaceTab.EditorSession);
-    //     }
-    // }
-
-    public bool ActivateAndFocus(NodeOutput entry, bool focusWorkflow = false)
+    public PromptRun AddPrompt(PromptId prompt, WorkflowTab tab, int? queueNumber = null)
     {
-        NodeOutputStore.WorkflowState? selected = _net.outputs[entry.workflow];
-        if (selected is null)
+        if (prompt.IsEmpty)
+            throw new ArgumentException("Cannot add an empty prompt.", nameof(prompt));
+        if (_promptToTab.TryGetValue(prompt, out WorkflowTab? existing))
+        {
+            _log.TraceWarn("workspace.prompt.add.duplicate", $"prompt={prompt} existing={existing.ID} requested={tab.ID}");
+            return existing.GetRun(prompt) ?? existing.AddPrompt(prompt, queueNumber);
+        }
+
+        _promptToTab[prompt] = tab;
+        PromptRun run = tab.AddPrompt(prompt, queueNumber);
+        _log.TraceEvent("workspace.prompt.added", $"prompt={prompt} workflow={tab.ID}");
+        return run;
+    }
+
+    public PromptRun? GetRun(string? prompt) => GetRun(PromptId.FromNullable(prompt));
+
+    public PromptRun? GetRun(PromptId? prompt)
+    {
+        WorkflowTab? tab = TabForPrompt(prompt);
+        return tab?.GetRun(prompt);
+    }
+
+    public List<PromptRun> GetRuns(string? workflow = null, ISet<string>? statuses = null) =>
+        GetRuns(WorkflowId.FromNullable(workflow), statuses);
+
+    public List<PromptRun> GetRuns(WorkflowId? workflow, ISet<string>? statuses = null)
+    {
+        IEnumerable<WorkflowTab> source;
+        if (workflow is { } workflowId)
+        {
+            WorkflowTab? tab = this[workflowId];
+            source = tab is null ? [] : [tab];
+        } else
+        {
+            source = Tabs;
+        }
+        IEnumerable<PromptRun> runs = source.SelectMany(tab => tab.runs.Values);
+        if (statuses is not null)
+            runs = runs.Where(run => statuses.Contains(run.status));
+        return runs
+            .OrderByDescending(run => run.finishedAt ?? run.lastOutputAt ?? run.startedAt ?? run.queuedAt)
+            .ToList();
+    }
+
+    public WorkflowTab? TabForPrompt(string? prompt) => TabForPrompt(PromptId.FromNullable(prompt));
+
+    public WorkflowTab? TabForPrompt(PromptId? prompt) =>
+        prompt is { } promptId && _promptToTab.TryGetValue(promptId, out WorkflowTab? tab)
+            ? tab
+            : null;
+
+    public WorkflowTab? TabForOutput(OutputId? output) =>
+        output is { } outputId && _outputToTab.TryGetValue(outputId, out WorkflowTab? tab)
+            ? tab
+            : null;
+
+    public WorkflowId? WorkflowForPrompt(string? prompt) =>
+        TabForPrompt(prompt) is { } tab ? WorkflowId.From(tab.ID) : null;
+
+    public NodeOutput AddOutput(
+        WorkflowTab tab,
+        TextureId texture,
+        int width,
+        int height,
+        string filename,
+        PromptId? prompt = null,
+        NodeId? outputNode = null,
+        byte[]? imageBytes = null)
+    {
+        NodeOutput? oldPreview = tab.livePreview;
+        NodeOutput entry = tab.AddOutput(texture, width, height, filename, prompt, outputNode, imageBytes);
+        if (oldPreview is not null) _outputToTab.Remove(oldPreview.output);
+        _outputToTab[entry.output] = tab;
+        _globalOutputIds.Add(entry.output);
+        if (prompt is { } promptId && !promptId.IsEmpty)
+            _promptToTab.TryAdd(promptId, tab);
+        _selectedGlobalOutput = entry.output;
+        return entry;
+    }
+
+    public NodeOutput SetLivePreview(
+        WorkflowTab tab,
+        TextureId texture,
+        int width,
+        int height,
+        PromptId? prompt = null,
+        NodeId? node = null,
+        byte[]? imageBytes = null)
+    {
+        NodeOutput? oldPreview = tab.livePreview;
+        NodeOutput entry = tab.SetLivePreview(texture, width, height, prompt, node, imageBytes);
+        if (oldPreview is not null) _outputToTab.Remove(oldPreview.output);
+        _outputToTab[entry.output] = tab;
+        if (prompt is { } promptId && !promptId.IsEmpty)
+            _promptToTab.TryAdd(promptId, tab);
+        return entry;
+    }
+
+    public IReadOnlyList<NodeOutput> EntriesForWorkflow(string? workflow) =>
+        EntriesForWorkflow(WorkflowId.FromNullable(workflow));
+
+    public IReadOnlyList<NodeOutput> EntriesForWorkflow(WorkflowId? workflow)
+    {
+        if (workflow is not { } workflowId) return [];
+        return this[workflowId]?.Entries() ?? [];
+    }
+
+    public IReadOnlyList<NodeOutput> HistoryEntries(WorkflowId? workflow = null)
+    {
+        if (workflow is { } workflowId)
+            return EntriesForWorkflow(workflowId).OrderByDescending(entry => entry.ordinal).ToList();
+
+        List<NodeOutput> entries = [];
+        for (int i = _globalOutputIds.Count - 1; i >= 0; i--)
+        {
+            OutputId output = _globalOutputIds[i];
+            NodeOutput? entry = GetOutput(output);
+            if (entry is not null) entries.Add(entry);
+        }
+        return entries;
+    }
+
+    public NodeOutput? GetOutput(string? output) => GetOutput(OutputId.FromNullable(output));
+
+    public NodeOutput? GetOutput(OutputId? output)
+    {
+        if (output is not { } outputId) return null;
+        return TabForOutput(outputId)?.GetOutput(outputId);
+    }
+
+    public NodeOutput? GetLatestOutput(WorkflowId? workflow, NodeId node) =>
+        workflow is { } workflowId ? this[workflowId]?.LatestOutputForNode(node) : null;
+
+    public List<NodeOutput> RemoveEntriesForPrompt(PromptId prompt)
+    {
+        WorkflowTab? tab = TabForPrompt(prompt);
+        if (tab is null) return [];
+        List<NodeOutput> removed = tab.RemoveEntriesForPrompt(prompt);
+        foreach (NodeOutput entry in removed)
+        {
+            _outputToTab.Remove(entry.output);
+            _globalOutputIds.Remove(entry.output);
+        }
+        _promptToTab.Remove(prompt);
+        SyncGlobalSelection();
+        return removed;
+    }
+
+    /// <summary>
+    /// Select a history entry as the active/displayed output for its workflow.
+    /// Optionally pulls focus to the owning workflow tab. Called from
+    /// <see cref="HistoryUI"/> primary-click and context-menu paths — the name
+    /// reflects the consumer-side verb (HistoryUI is the legitimate caller).
+    /// </summary>
+    public bool SelectOutputEntry(NodeOutput entry, bool focusWorkflow = false)
+    {
+        WorkflowTab? tab = TabForOutput(entry.output) ?? this[entry.workflow];
+        if (tab is null)
         {
             _log.TraceEvent("workspace.output.select",
                 $"output={entry.output} result=missing");
             return false;
         }
-        if (focusWorkflow) Activate(selected.workflow);
-        _log.TraceEvent("workspace.output.select", $"workflow={selected.workflow} result=selected");
-        return true;
+        bool selected = tab.SelectOutput(entry.output);
+        if (!selected) return false;
+        _selectedGlobalOutput = entry.output;
+        if (focusWorkflow) Activate(tab.ID);
+        _log.TraceEvent("workspace.output.select", $"workflow={tab.ID} result=selected");
+        return selected;
     }
 
     public bool RevealOutputEntry(NodeOutput entry, string target = "bench")
     {
-        _log.TraceEvent("workspace.output.reveal", $"output={entry.output} target={target} open={openWindow}");
+        // openWindow trace param was dropped when window-routing moved out of
+        // OomfiWorkspace; keep target= as the only routing hint here.
+        _log.TraceEvent("workspace.output.reveal", $"output={entry.output} target={target}");
         return RevealHistoryEntry(entry.output);
     }
 
@@ -80,13 +238,13 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
         if (entry is null)
         {
             _log.TraceEvent("workspace.history.reveal",
-                $"output={output} open={openWindow} result=missing");
+                $"output={output} result=missing");
             return false;
         }
         Activate(entry.workflow);
         // if (openWindow is not null) _windowset.OpenNamed(openWindow);
         _log.TraceEvent("workspace.history.reveal",
-            $"output={entry.output} workflow={entry.workflow} open={openWindow} result=revealed");
+            $"output={entry.output} workflow={entry.workflow} result=revealed");
         return true;
     }
 
@@ -95,7 +253,7 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
 
     public bool RevealPrompt(PromptId prompt, string? openWindow = null)
     {
-        PromptRun? run = _net.GetRun(prompt);
+        PromptRun? run = GetRun(prompt);
         if (run is null)
         {
             _log.TraceEvent("workspace.prompt.reveal", $"prompt={prompt} open={openWindow} result=missing");
@@ -116,10 +274,10 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
 
     public NodeOutput? GetSelectedHistoryEntry(WorkflowId? workflow = null)
     {
-        // TODO selection state is being collapsed into NodeOutputStore. Until
-        // the old global-selection fields return, display entry is the
-        // smallest faithful "selected" surface.
-        return _net.outputs.DisplayEntry(workflow);
+        if (workflow is { } workflowId)
+            return this[workflowId]?.DisplayEntry();
+        return GetOutput(_selectedGlobalOutput)
+               ?? (_globalOutputIds.Count > 0 ? GetOutput(_globalOutputIds[^1]) : null);
     }
 
     public NodeOutput? GetSelectedHistoryEntry(string? workflow) =>
@@ -130,17 +288,16 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
 
     public NodeOutput? SelectHistoryEntry(OutputId? output)
     {
-        NodeOutput? entry = _net.outputs.GetOutput(output);
+        NodeOutput? entry = GetOutput(output);
         if (entry is null) return null;
-        Activate(entry.workflow);
-        // _selectedGlobalOutput = entry.output;
+        SelectOutputEntry(entry, true);
         return entry;
     }
 
     public NodeOutput? SelectRelativeHistoryEntry(int step, WorkflowId? workflow = null)
     {
-        List<NodeOutput> entries = _net.outputs
-            .EntriesForWorkflow(workflow)
+        IReadOnlyList<NodeOutput> source = workflow is null ? HistoryEntries() : EntriesForWorkflow(workflow);
+        List<NodeOutput> entries = source
             .OrderByDescending(entry => entry.ordinal)
             .ToList();
         if (entries.Count == 0) return null;
@@ -157,24 +314,18 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
 
     public NodeOutput? GetDisplayEntry(WorkflowId? workflow)
     {
-        return _net.outputs.DisplayEntry(workflow);
+        return workflow is { } workflowId ? this[workflowId]?.DisplayEntry() : null;
     }
 
     public NodeOutput? GetDisplayEntry(string? workflow) =>
         GetDisplayEntry(WorkflowId.FromNullable(workflow));
 
-    private void Release(TextureId texture)
+    private void SyncGlobalSelection()
     {
-        if (_onReleaseTexture is null || texture.IsNone) return;
-        _onReleaseTexture(texture);
+        if (_selectedGlobalOutput is { } selected && _outputToTab.ContainsKey(selected))
+            return;
+        _selectedGlobalOutput = _globalOutputIds.Count > 0 ? _globalOutputIds[^1] : null;
     }
-
-    // private void SyncGlobalSelection()
-    // {
-    //     if (_selectedGlobalOutputId is not null && _outputs.ContainsKey(_selectedGlobalOutputId))
-    //         return;
-    //     _selectedGlobalOutputId = _globalOutputIds.Count > 0 ? _globalOutputIds[^1] : null;
-    // }
 
     // /// <summary>Project the live multi-workflow session into prefs before writing.</summary>
     // public bool Capture()

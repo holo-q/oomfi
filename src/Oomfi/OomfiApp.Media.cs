@@ -9,8 +9,8 @@
 // shell no longer forwards image-picker operations.
 //
 // The IComfyRenderHost output-history methods (LatestOutputForNode,
-// RevealOutputEntry) stay here because they reach into _outputHistory and
-// _workspace — collaborators that live outside the render delegate.
+// RevealOutputEntry) stay here because they reach into workspace-owned
+// workflow output state that lives outside the render delegate.
 namespace Oomfi;
 
 public partial class OomfiApp {
@@ -20,7 +20,7 @@ public partial class OomfiApp {
         WorkflowId? workflow = ActiveWorkflow;
         if (workflow is null) return null;
 
-        NodeOutput? entry = nodeOutputs?.GetLatestOutput(workflow, NodeId.From(nodeId));
+        NodeOutput? entry = workspace.GetLatestOutput(workflow, NodeId.From(nodeId));
         return entry is null
             ? null
             : new ComfyRenderImage(
