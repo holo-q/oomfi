@@ -422,6 +422,7 @@ public static class WorkflowIO
             }
 
             List<PinDef> outputPins = new();
+            int          outputIndex = 0;
             foreach (JsonNode? outObj in nodeOutputs)
             {
                 if (outObj is not JsonObject outd) continue;
@@ -429,8 +430,10 @@ public static class WorkflowIO
                 {
                     Name      = ReadString(outd["name"]),
                     Direction = PinDirection.Output,
-                    TypeName  = ReadString(outd["type"])
+                    TypeName  = ReadString(outd["type"]),
+                    Metadata  = ComfyPinMetadata.CreateOutputIndex(outputIndex)
                 });
+                outputIndex++;
             }
 
             string title = ReadString(node["title"], ct);
@@ -560,7 +563,8 @@ public static class WorkflowIO
                 {
                     Name      = $"output_{idx}",
                     Direction = PinDirection.Output,
-                    TypeName  = ""
+                    TypeName  = "",
+                    Metadata  = ComfyPinMetadata.CreateOutputIndex(idx)
                 })
                 .ToList();
 
@@ -796,17 +800,31 @@ public static class WorkflowIO
             for (int i = 0; i < cdef.Output.Count; i++)
                 if (cdef.Output[i] == pin)
                     return i;
-            return null;
         }
 
         if (wf.FallbackTypes.TryGetValue(ct, out NodeDef? fb))
         {
             List<PinDef> outPins = fb.Outputs.Where(p => p.Direction == PinDirection.Output).ToList();
             for (int i = 0; i < outPins.Count; i++)
+            {
                 if (outPins[i].Name == pin)
-                    return i;
+                    return ComfyPinMetadata.TryGetOutputIndex(outPins[i], out int pinIndex) ? pinIndex : i;
+            }
         }
+        if (TryParseSyntheticOutputPin(pin, out int syntheticIndex))
+            return syntheticIndex;
         return null;
+    }
+
+    private static bool TryParseSyntheticOutputPin(string pin, out int index)
+    {
+        const string Prefix = "output_";
+        if (pin.StartsWith(Prefix, StringComparison.Ordinal) &&
+            int.TryParse(pin[Prefix.Length..], out index))
+            return true;
+
+        index = 0;
+        return false;
     }
 
     private static JsonObject ConvertWebFormatToDocument(JsonObject data, NodeCatalog? registry)

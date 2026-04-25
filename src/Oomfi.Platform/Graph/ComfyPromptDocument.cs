@@ -37,7 +37,7 @@ public sealed record ComfyPromptDocument(
             if (nodeObj["inputs"] is JsonObject rawInputs)
             {
                 foreach ((string key, JsonNode? rawInput) in rawInputs)
-                    inputs[key] = ComfyValue.FromJson(rawInput);
+                    inputs[key] = ComfyValue.FromPromptInputJson(rawInput);
             }
 
             string? title = null;

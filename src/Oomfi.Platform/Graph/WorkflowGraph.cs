@@ -238,7 +238,7 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
             Dictionary<string, ComfyValue> inputs = new(StringComparer.Ordinal);
             if (ndata.TryGetValue("inputs", out object? inp) && inp is IReadOnlyDictionary<string, object?> rawInputs)
                 foreach ((string key, object? val) in rawInputs)
-                    inputs[key] = ToComfyValue(val);
+                    inputs[key] = ToPromptInputComfyValue(val);
 
             string? title = null;
             if (ndata.TryGetValue("_meta", out object? metaVal) &&
@@ -343,9 +343,9 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
     /// when translating ComfyUI's output-slot indexes back to editor pin names;
     /// otherwise we fall back to synthesized missing-node definitions.
     /// </summary>
-    private PinKey OutputPinName(NodeKey nodeId, int index, NodeCatalog? catalog)
+    private PinKey OutputPinName(NodeKey key, int index, NodeCatalog? catalog)
     {
-        if (!graphNodes.TryGetValue(nodeId, out GraphNode? node))
+        if (!graphNodes.TryGetValue(key, out GraphNode? node))
             return PinKey.New($"output_{index}");
         string ct = node.typeId;
 
@@ -356,6 +356,11 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
         if (_fallbackTypes.TryGetValue(ct, out NodeDef? fb))
         {
             List<PinDef> outPins = fb.Outputs.Where(p => p.Direction == PinDirection.Output).ToList();
+            foreach (PinDef pin in outPins)
+            {
+                if (ComfyPinMetadata.TryGetOutputIndex(pin, out int pinIndex) && pinIndex == index)
+                    return PinKey.New(pin.Name);
+            }
             if (index < outPins.Count) return PinKey.New(outPins[index].Name);
         }
 
@@ -481,15 +486,17 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
             ? comfyValue
             : ToComfyValue(NodeValue.FromLegacyObject(value));
 
+    internal static ComfyValue ToPromptInputComfyValue(object? value)
+    {
+        if (value is ComfyValue comfyValue)
+            return comfyValue is ComfyValue.Link ? comfyValue : ComfyValue.FromPromptInputJson(comfyValue.ToJson());
+
+        JsonNode? node = JsonHelpers.LegacyObjectToJsonNode(value);
+        return ComfyValue.FromPromptInputJson(node);
+    }
+
     private static ComfyValue ToComfyArray(IReadOnlyList<NodeValue> items)
     {
-        if (items.Count == 2 &&
-            items[0] is NodeValue.Text source &&
-            items[1] is NodeValue.Number { Integral: true } output)
-        {
-            return new ComfyValue.Link(source.Value, (int)output.Value);
-        }
-
         List<ComfyValue> result = new(items.Count);
         for (int i = 0; i < items.Count; i++)
             result.Add(ToComfyValue(items[i]));

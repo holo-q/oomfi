@@ -8,10 +8,10 @@ namespace Oomfi.Platform;
 ///
 /// <para>
 /// Comfy prompts intentionally carry scalars, nested arrays/objects, and the
-/// special workflow link tuple <c>[source_node_id, output_index]</c> in the same
-/// field positions. This union pulls that polymorphism into one small type so
-/// Wave 2 can migrate workflow and wire consumers away from raw <c>object?</c>
-/// without losing ComfyUI's link and widget-value semantics.
+/// special workflow link tuple <c>[source_node_id, output_index]</c> in input
+/// field positions. Generic JSON values keep arrays literal; prompt-input
+/// ingress opts into tuple interpretation so widget values cannot silently
+/// collapse into graph edges.
 /// </para>
 /// </summary>
 [JsonConverter(typeof(ComfyValueJsonConverter))]
@@ -44,6 +44,16 @@ public abstract record ComfyValue
         return value;
     }
 
+    public static ComfyValue FromPromptInputJson(JsonNode? node)
+    {
+        if (node is null) return new Null();
+
+        using JsonDocument doc   = JsonDocument.Parse(node.ToJsonString());
+        ComfyValue         value = FromPromptInputElement(doc.RootElement);
+        _trace.TraceBoundary("comfy.input.load", $"kind={value.GetType().Name}");
+        return value;
+    }
+
     public JsonNode? ToJson()
     {
         JsonNode? node = ToJsonNode();
@@ -63,6 +73,9 @@ public abstract record ComfyValue
         var _                => new Null()
     };
 
+    internal static ComfyValue FromPromptInputElement(JsonElement el) =>
+        TryReadLinkTuple(el, out Link? link) ? link! : FromElement(el);
+
     private static Number ReadNumber(JsonElement el)
     {
         string raw      = el.GetRawText();
@@ -73,14 +86,25 @@ public abstract record ComfyValue
     private static ComfyValue ReadArray(JsonElement el)
     {
         List<JsonElement> items = el.EnumerateArray().ToList();
-        if (items.Count == 2 &&
-            items[0].ValueKind == JsonValueKind.String &&
-            IsJsonInt32(items[1], out int outputIndex))
+        return new Array(items.Select(FromElement).ToList());
+    }
+
+    private static bool TryReadLinkTuple(JsonElement el, out Link? link)
+    {
+        if (el.ValueKind == JsonValueKind.Array)
         {
-            return new Link(items[0].GetString() ?? string.Empty, outputIndex);
+            List<JsonElement> items = el.EnumerateArray().ToList();
+            if (items.Count == 2 &&
+                items[0].ValueKind == JsonValueKind.String &&
+                IsJsonInt32(items[1], out int outputIndex))
+            {
+                link = new Link(items[0].GetString() ?? string.Empty, outputIndex);
+                return true;
+            }
         }
 
-        return new Array(items.Select(FromElement).ToList());
+        link = null;
+        return false;
     }
 
     private static bool IsJsonInt32(JsonElement el, out int value)

@@ -161,7 +161,8 @@ public static class TypeConversion
                 Name      = oname,
                 Direction = PinDirection.Output,
                 TypeName  = outType,
-                IsList    = isList
+                IsList    = isList,
+                Metadata  = ComfyPinMetadata.CreateOutputIndex(i)
             });
         }
 
