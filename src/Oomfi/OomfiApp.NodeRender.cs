@@ -11,7 +11,8 @@ using Vibekit.Canvas;
 //   - the registry + delegate fields
 //   - the editor-facing read surface (ActiveEditorWidget, zoom, shortcut
 //     capture) that the renderer reaches for via IComfyRenderHost
-//   - the rebind/rewire operators that run on app start and on hot reload
+//   - the renderer refresh / editor rewire operators that run on app start
+//     and on hot reload
 namespace Oomfi;
 
 public partial class OomfiApp
@@ -31,7 +32,7 @@ public partial class OomfiApp
     /// here so the renderer's image surface is fully live before the
     /// editor sees it.
     /// </summary>
-    private ComfyNodeRenderer? BuildNodeRenderDelegate()
+    private ComfyNodeRenderer? BuildNodeRenderer()
     {
         NodesWindow? ed = LiveEditorWindow();
         NodeEditorWidget? widget = ed?.ActiveWidget;
@@ -43,25 +44,25 @@ public partial class OomfiApp
     }
 
     /// <summary>
-    /// Swap in a fresh node-render delegate and rewire live editor surfaces.
+    /// Swap in a fresh node renderer and rewire live editor surfaces.
     /// Port of Python ``_rebind_node_render_delegate``.
     /// </summary>
-    private void RebindNodeRenderDelegate(string reason, string? modulePath = null)
+    private void RefreshNodeRenderer(string reason, string? modulePath = null)
     {
         // Release any prior shortcut capture; the renderer is the only
         // collaborator that can hold an editor-overlay shortcut handle.
         _nodeRenderer?.ReleasePromptShortcutCapture();
-        _nodeRenderer = BuildNodeRenderDelegate();
+        _nodeRenderer = BuildNodeRenderer();
 
         // Devtools register — skipped in C# port until a DevBridge lands.
         int tabs = editor is { Widgets: { } w } ed ? w.Count : 0;
         _log.TraceEvent(
-            "workflow.delegate.rebound",
+            "workflow.renderer.refreshed",
             $"reason={reason} module={modulePath ?? ""} editor_tabs={tabs}");
     }
 
     private void OnNodeRenderReload(ReloadResult result) =>
-        RebindNodeRenderDelegate("hot_reload", result.ModulePath);
+        RefreshNodeRenderer("hot_reload", result.ModulePath);
 
     /// <summary>
     /// Return the live Nodes window, repairing stale windowset handles.
@@ -112,7 +113,7 @@ public partial class OomfiApp
         }
         bool replacedHandle = !ReferenceEquals(prior, current);
         current.OnGalleryDrop = OnGalleryDrop;
-        if (_nodeRenderer is not null) current.RebindDelegate(_nodeRenderer);
+        if (_nodeRenderer is not null) current.SetRenderer(_nodeRenderer);
         Dictionary<string, bool> attached = AttachEditorGizmos(current);
         CanvasChromeRouting      routing = current.GetCanvasChromeRouting();
         _log.TraceEvent(

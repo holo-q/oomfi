@@ -140,7 +140,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     /// <summary>
     /// Per-tab widget surrogate map — the C# port uses a single reusable
     /// widget with stashed per-tab session state, but downstream tracing
-    /// code (OomfiApp.RebindNodeRenderDelegate) still wants a dict-like
+    /// code (OomfiApp.RefreshNodeRenderer) still wants a dict-like
     /// Count so the event log keeps its "editor_tabs=N" field. We expose
     /// the tab-session dict under the Python name <c>_widgets</c> → Widgets.
     /// </summary>
@@ -286,14 +286,14 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
         _trace.TraceEvent("workflow.tab.closed", $"tab={tabId}");
     }
 
-    /// <summary>Push a refreshed render delegate to the live widget.</summary>
-    public void RebindDelegate(INodeRenderer? @delegate)
+    /// <summary>Push a refreshed renderer to the live widget.</summary>
+    public void SetRenderer(INodeRenderer? renderer)
     {
-        _delegate = @delegate;
-        if (_widget is not null) _widget.Delegate = @delegate;
+        _delegate = renderer;
+        if (_widget is not null) _widget.Delegate = renderer;
         _trace.TraceEvent(
-            "workflow.window.delegate_rebound",
-            $"delegate_type={@delegate?.GetType().Name ?? "null"} active_tab={_activeTabId}");
+            "workflow.window.renderer_set",
+            $"renderer_type={renderer?.GetType().Name ?? "null"} active_tab={_activeTabId}");
     }
 
     /// <summary>
@@ -797,7 +797,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
             $"active_tab={_activeTabId} has_widget={_widget is not null} palette={state.showPalette}");
     }
 
-    /// <summary>Rebind the app's active workflow when the window comes back.</summary>
+    /// <summary>Ensure the app's active workflow when the window comes back.</summary>
     public override void GUI_Opened()
     {
         _trace.TraceEvent(
