@@ -469,14 +469,14 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     /// <summary>
     /// Build a nested category tree from the model's type catalog.
     ///
-    /// Each <see cref="NodeTypeDef"/> is placed under its category path.
+    /// Each <see cref="NodeDef"/> is placed under its category path.
     /// Categories like 'sampling/custom' create nested nodes: sampling > custom.
     /// Types with empty category land at the root.
     /// </summary>
     private static CategoryNode BuildCategoryTree(NodeCatalog catalog)
     {
         CategoryNode root = new();
-        foreach (NodeTypeDef tdef in catalog.GetAllTypes())
+        foreach (NodeDef tdef in catalog.GetNodeDefs())
         {
             CategoryNode node = root;
             if (!string.IsNullOrEmpty(tdef.Category))
@@ -633,7 +633,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     {
         string query = _searchText.ToLowerInvariant();
         int count = 0;
-        foreach (NodeTypeDef tdef in catalog.GetAllTypes())
+        foreach (NodeDef tdef in catalog.GetNodeDefs())
         {
             string label = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
             if (!label.ToLowerInvariant().Contains(query) && !tdef.TypeId.ToLowerInvariant().Contains(query))
@@ -663,7 +663,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
                 ig.TreePop();
             }
         }
-        foreach (NodeTypeDef tdef in node.Types)
+        foreach (NodeDef tdef in node.Types)
         {
             string label = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
             if (ig.Selectable($"{label}##cat_{tdef.TypeId}", false))
@@ -698,22 +698,18 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
             EnableInternalNodePalette = false,
             EnableNodeHoverFeedback = false
         };
-        widget.NodeTypeLookup = ResolveNodeType;
-        widget.NodeTypeList = () => App.net.nodeCatalog.GetAllTypes();
-        widget.NodeMinBodySizeLookup = ResolveNodeMinBodySize;
+        widget.NodeProvider = new OomfiNodeProvider(this);
         widget.OnNodeCreationRequested = OnNodeCreationRequested;
     }
 
-    private NodeTypeDef? ResolveNodeType(NodeTypeKey typeId) =>
-        App.net.nodeCatalog.GetNodeType(typeId) ??
-        (_widget?.Model as WorkflowGraph)?.GetNodeType(typeId);
-
-    private Vec2? ResolveNodeMinBodySize(NodeKey node, NodeTypeKey type, string? title)
+    private sealed class OomfiNodeProvider(NodesWindow owner) : INodeProvider
     {
-        NodeTypeDef? tdef = ResolveNodeType(type);
-        if (tdef is null) return null;
-        string resolvedTitle = title ?? type;
-        return NodeSizing.CalcNodeBodySize(tdef, resolvedTitle);
+        public NodeDef? GetNodeDef(NodeTypeKey type) =>
+            owner.App.net.nodeCatalog.GetNodeDef(type) ??
+            (owner._widget?.Model as WorkflowGraph)?.GetNodeDef(type);
+
+        public IReadOnlyList<NodeDef> GetNodeDefs() =>
+            owner.App.net.nodeCatalog.GetNodeDefs();
     }
 
     private void OnNodeCreationRequested(NewNodeRequestInfo request)
@@ -784,7 +780,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     public sealed class CategoryNode
     {
         public Dictionary<string, CategoryNode> Children { get; } = new();
-        public List<NodeTypeDef>                Types    { get; } = new();
+        public List<NodeDef>                Types    { get; } = new();
     }
 
     // ── Lifecycle ──────────────────────────────────────────────────────────

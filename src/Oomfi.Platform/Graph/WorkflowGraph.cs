@@ -34,14 +34,14 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
 {
     private static readonly TraceLogger _bridgeTrace = TraceLogger.Get("oomfi.comfy.bridge");
 
-    private readonly Dictionary<string, NodeTypeDef>                     _fallbackTypes = new();
+    private readonly Dictionary<string, NodeDef>                     _fallbackTypes = new();
     private readonly Dictionary<NodeKey, Dictionary<string, ComfyValue>> _nodeParams    = new();
 
     /// <summary>Number of nodes in the graph — public read-only accessor.</summary>
     public int NodeCount => graphNodes.Count;
 
     /// <summary>Read-only view of synthesized fallback types for missing nodes.</summary>
-    public IReadOnlyDictionary<string, NodeTypeDef> FallbackTypes => _fallbackTypes;
+    public IReadOnlyDictionary<string, NodeDef> FallbackTypes => _fallbackTypes;
 
     /// <summary>
     /// One-shot factory: format dispatch + fallback synthesis + load.
@@ -51,7 +51,7 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
     public static WorkflowGraph Load(ComfyPromptDocument document, NodeCatalog catalog)
     {
         WorkflowGraph                   wf        = new();
-        Dictionary<string, NodeTypeDef> fallbacks = WorkflowIO.SynthesizeApiFallbackTypes(catalog, document);
+        Dictionary<string, NodeDef> fallbacks = WorkflowIO.SynthesizeApiFallbackTypes(catalog, document);
         wf.LoadApiFormat(document, catalog, fallbackTypes: fallbacks);
         return wf;
     }
@@ -61,13 +61,13 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
 
     private string DefaultNodeTitle(string typeId)
     {
-        NodeTypeDef? tdef = GetNodeType(NodeTypeKey.New(typeId));
+        NodeDef? tdef = GetNodeDef(NodeTypeKey.New(typeId));
         if (tdef is not null && !string.IsNullOrEmpty(tdef.Label)) return tdef.Label;
         return typeId;
     }
 
     /// <summary>Return the effective node title after default-title normalization.</summary>
-    public string DetNodeTitle(NodeKey node, string? typeId = null, NodeTypeDef? tdef = null)
+    public string DetNodeTitle(NodeKey node, string? typeId = null, NodeDef? tdef = null)
     {
         graphNodes.TryGetValue(node, out GraphNode? graphNode);
         string resolvedTypeId = typeId ?? graphNode?.typeId ?? string.Empty;
@@ -82,20 +82,20 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
         return storedTitle;
     }
 
-    public string DetNodeTitle(string nodeId, string? typeId = null, NodeTypeDef? tdef = null) =>
+    public string DetNodeTitle(string nodeId, string? typeId = null, NodeDef? tdef = null) =>
         DetNodeTitle(NodeKey.New(nodeId), typeId, tdef);
 
     // ────────────────────────────────────────────────────────────────────
-    // Type resolution — graph-local fallbacks only
+    // Node definition resolution — graph-local fallbacks only
     // ────────────────────────────────────────────────────────────────────
 
-    public override NodeTypeDef? GetNodeType(NodeTypeKey type)
+    public override NodeDef? GetNodeDef(NodeTypeKey type)
     {
         string typeId = type;
         return _fallbackTypes.GetValueOrDefault(typeId);
     }
 
-    public override List<NodeTypeDef> GetAllTypes() => _fallbackTypes.Values.ToList();
+    public override List<NodeDef> GetNodeDefs() => _fallbackTypes.Values.ToList();
 
     public List<string> GetCategories()
     {
@@ -111,7 +111,7 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
         return cats;
     }
 
-    public List<NodeTypeDef> GetTypesInCategory(string category)
+    public List<NodeDef> GetNodeDefsInCategory(string category)
     {
         return _fallbackTypes.Values
             .Where(t => t.Category == category)
@@ -120,7 +120,7 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
 
     public override Vec2? GetNodeMinBodySize(NodeKey node, NodeTypeKey type, string? title = null)
     {
-        NodeTypeDef? tdef = GetNodeType(type);
+        NodeDef? tdef = GetNodeDef(type);
         if (tdef is null) return null;
 
         string? resolvedTitle = title;
@@ -222,7 +222,7 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
         NodeCatalog? catalog = null,
         IReadOnlyDictionary<string, (float X, float Y)>? positions = null,
         IReadOnlyDictionary<string, (float W, float H)>? sizes = null,
-        IReadOnlyDictionary<string, NodeTypeDef>? fallbackTypes = null) =>
+        IReadOnlyDictionary<string, NodeDef>? fallbackTypes = null) =>
         LoadApiFormat(document.Nodes, catalog, positions, sizes, fallbackTypes);
 
     public void LoadApiFormat(
@@ -230,7 +230,7 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
         NodeCatalog? catalog = null,
         IReadOnlyDictionary<string, (float X, float Y)>? positions = null,
         IReadOnlyDictionary<string, (float W, float H)>? sizes = null,
-        IReadOnlyDictionary<string, NodeTypeDef>? fallbackTypes = null)
+        IReadOnlyDictionary<string, NodeDef>? fallbackTypes = null)
     {
         Dictionary<string, ComfyPromptNode> nodes = new(StringComparer.Ordinal);
         foreach ((string nid, IReadOnlyDictionary<string, object?> ndata) in prompt)
@@ -264,7 +264,7 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
         NodeCatalog? catalog = null,
         IReadOnlyDictionary<string, (float X, float Y)>? positions = null,
         IReadOnlyDictionary<string, (float W, float H)>? sizes = null,
-        IReadOnlyDictionary<string, NodeTypeDef>? fallbackTypes = null)
+        IReadOnlyDictionary<string, NodeDef>? fallbackTypes = null)
     {
         graphNodes.Clear();
         edges.Clear();
@@ -272,7 +272,7 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
         nextId = 1;
         _fallbackTypes.Clear();
         if (fallbackTypes is not null)
-            foreach ((string k, NodeTypeDef v) in fallbackTypes)
+            foreach ((string k, NodeDef v) in fallbackTypes)
                 _fallbackTypes[k] = v;
 
         foreach ((string nid, ComfyPromptNode ndata) in prompt)
@@ -353,7 +353,7 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
         if (cdef is not null && index < cdef.OutputName.Count)
             return PinKey.New(cdef.OutputName[index]);
 
-        if (_fallbackTypes.TryGetValue(ct, out NodeTypeDef? fb))
+        if (_fallbackTypes.TryGetValue(ct, out NodeDef? fb))
         {
             List<PinDef> outPins = fb.Outputs.Where(p => p.Direction == PinDirection.Output).ToList();
             if (index < outPins.Count) return PinKey.New(outPins[index].Name);

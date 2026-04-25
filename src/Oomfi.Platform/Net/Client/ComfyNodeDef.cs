@@ -4,7 +4,7 @@ namespace Oomfi.Platform;
 /// A parsed node definition from ComfyUI's /object_info endpoint.
 ///
 /// This is the raw server representation -- category, python_module, flags.
-/// The graph layer converts this into its own NodeTypeDef for the editor.
+/// The graph layer converts this into its own NodeDef for the editor.
 /// Port of <c>client/comfy_node_def.py:ComfyNodeDef</c>.
 /// </summary>
 public sealed record ComfyNodeDef

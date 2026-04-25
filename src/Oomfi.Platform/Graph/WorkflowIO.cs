@@ -83,7 +83,7 @@ public static class WorkflowIO
     public static WorkflowGraph LoadWorkflowData(JsonObject data, NodeCatalog catalog)
     {
         WorkflowGraph wf = new();
-        (ComfyPromptDocument document, IReadOnlyDictionary<string, (float X, float Y)>? positions, IReadOnlyDictionary<string, (float W, float H)>? sizes, IReadOnlyDictionary<string, NodeTypeDef> fallbacks) = PrepareLoad(data, catalog);
+        (ComfyPromptDocument document, IReadOnlyDictionary<string, (float X, float Y)>? positions, IReadOnlyDictionary<string, (float W, float H)>? sizes, IReadOnlyDictionary<string, NodeDef> fallbacks) = PrepareLoad(data, catalog);
         wf.LoadApiFormat(document, catalog, positions, sizes, fallbacks);
         return wf;
     }
@@ -106,7 +106,7 @@ public static class WorkflowIO
         ComfyPromptDocument Document,
         IReadOnlyDictionary<string, (float X, float Y)>? Positions,
         IReadOnlyDictionary<string, (float W, float H)>? Sizes,
-        IReadOnlyDictionary<string, NodeTypeDef> Fallbacks
+        IReadOnlyDictionary<string, NodeDef> Fallbacks
         ) PrepareLoad(JsonObject data, NodeCatalog catalog)
     {
         if (IsWebFormat(data))
@@ -115,7 +115,7 @@ public static class WorkflowIO
         ComfyPromptDocument                              document  = ComfyPromptDocument.FromJson(data);
         IReadOnlyDictionary<string, (float X, float Y)>? positions = ReadVec2Map(data["_positions"] as JsonObject);
         IReadOnlyDictionary<string, (float X, float Y)>? sizes     = ReadVec2Map(data["_sizes"] as JsonObject);
-        Dictionary<string, NodeTypeDef>                  fallbacks = SynthesizeApiFallbackTypes(catalog, document);
+        Dictionary<string, NodeDef>                  fallbacks = SynthesizeApiFallbackTypes(catalog, document);
         return (document, positions, sizes, fallbacks);
     }
 
@@ -134,7 +134,7 @@ public static class WorkflowIO
         ComfyPromptDocument Document,
         IReadOnlyDictionary<string, (float X, float Y)>? Positions,
         IReadOnlyDictionary<string, (float W, float H)>? Sizes,
-        IReadOnlyDictionary<string, NodeTypeDef> Fallbacks
+        IReadOnlyDictionary<string, NodeDef> Fallbacks
         ) LoadWebFormat(JsonObject data, NodeCatalog catalog)
     {
         JsonArray nodesList = data["nodes"] as JsonArray ?? [];
@@ -211,8 +211,8 @@ public static class WorkflowIO
             }
         }
 
-        // Synthesize fallback NodeTypeDefs from web format pin info.
-        Dictionary<string, NodeTypeDef> fallbacks = SynthesizeFallbackTypes(catalog, nodesList);
+        // Synthesize fallback NodeDefs from web format pin info.
+        Dictionary<string, NodeDef> fallbacks = SynthesizeFallbackTypes(catalog, nodesList);
 
         return (
             new ComfyPromptDocument(prompt),
@@ -340,7 +340,7 @@ public static class WorkflowIO
     // ═══════════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// Build <see cref="NodeTypeDef"/>s from web format pin arrays when the
+    /// Build <see cref="NodeDef"/>s from web format pin arrays when the
     /// registry is empty.
     ///
     /// The web format includes input/output arrays with name and type on
@@ -351,11 +351,11 @@ public static class WorkflowIO
     /// Only synthesizes for class_types not already in the registry, so
     /// this is a no-op when the server is connected.
     /// </summary>
-    private static Dictionary<string, NodeTypeDef> SynthesizeFallbackTypes(
+    private static Dictionary<string, NodeDef> SynthesizeFallbackTypes(
         NodeCatalog catalog,
         JsonArray nodesList)
     {
-        Dictionary<string, NodeTypeDef> fallbacks = new(StringComparer.Ordinal);
+        Dictionary<string, NodeDef> fallbacks = new(StringComparer.Ordinal);
         HashSet<string>                 seen      = new(StringComparer.Ordinal);
 
         foreach (JsonNode? nodeObj in nodesList)
@@ -434,7 +434,7 @@ public static class WorkflowIO
             }
 
             string title = ReadString(node["title"], ct);
-            fallbacks[ct] = new NodeTypeDef
+            fallbacks[ct] = new NodeDef
             {
                 TypeId      = ct,
                 Label       = title,
@@ -450,7 +450,7 @@ public static class WorkflowIO
     }
 
     /// <summary>
-    /// Build fallback <see cref="NodeTypeDef"/>s from flat API prompt data.
+    /// Build fallback <see cref="NodeDef"/>s from flat API prompt data.
     ///
     /// <para>API-format workflows do not carry the rich web <c>nodes</c>
     /// array, but for missing node types we still have:</para>
@@ -465,7 +465,7 @@ public static class WorkflowIO
     /// custom nodes and avoid the zero-content auto-resize drift in the
     /// native editor.</para>
     /// </summary>
-    internal static Dictionary<string, NodeTypeDef> SynthesizeApiFallbackTypes(
+    internal static Dictionary<string, NodeDef> SynthesizeApiFallbackTypes(
         NodeCatalog catalog,
         ComfyPromptDocument document)
     {
@@ -515,7 +515,7 @@ public static class WorkflowIO
             classes[ct] = bucket;
         }
 
-        Dictionary<string, NodeTypeDef> fallbacks = new(StringComparer.Ordinal);
+        Dictionary<string, NodeDef> fallbacks = new(StringComparer.Ordinal);
         foreach ((string ct, (string Label, Dictionary<string, (bool IsLink, ComfyValue? Sample)> Inputs, HashSet<int> Outputs) bucket) in classes)
         {
             List<PinDef> inputPins = new();
@@ -564,7 +564,7 @@ public static class WorkflowIO
                 })
                 .ToList();
 
-            fallbacks[ct] = new NodeTypeDef
+            fallbacks[ct] = new NodeDef
             {
                 TypeId      = ct,
                 Label       = bucket.Label,
@@ -780,29 +780,30 @@ public static class WorkflowIO
     private static bool IsWebFormat(JsonObject data) =>
         data["nodes"] is JsonArray && data["links"] is JsonArray;
 
-    private static int? OutputPinIndex(WorkflowGraph wf, NodeCatalog catalog, string nodeId, string pinName)
+    private static int? OutputPinIndex(WorkflowGraph wf, NodeCatalog catalog, NodeKey nodeId, PinKey pinName)
     {
-        GraphNode? node = wf.GetNode(NodeKey.New(nodeId));
+        GraphNode? node = wf.GetNode(nodeId);
         if (node is null) return null;
         string ct = node.typeId;
+        string pin = pinName;
 
         ComfyNodeDef? cdef = catalog.Get(ct);
         if (cdef is not null)
         {
             for (int i = 0; i < cdef.OutputName.Count; i++)
-                if (cdef.OutputName[i] == pinName)
+                if (cdef.OutputName[i] == pin)
                     return i;
             for (int i = 0; i < cdef.Output.Count; i++)
-                if (cdef.Output[i] == pinName)
+                if (cdef.Output[i] == pin)
                     return i;
             return null;
         }
 
-        if (wf.FallbackTypes.TryGetValue(ct, out NodeTypeDef? fb))
+        if (wf.FallbackTypes.TryGetValue(ct, out NodeDef? fb))
         {
             List<PinDef> outPins = fb.Outputs.Where(p => p.Direction == PinDirection.Output).ToList();
             for (int i = 0; i < outPins.Count; i++)
-                if (outPins[i].Name == pinName)
+                if (outPins[i].Name == pin)
                     return i;
         }
         return null;
@@ -810,7 +811,7 @@ public static class WorkflowIO
 
     private static JsonObject ConvertWebFormatToDocument(JsonObject data, NodeCatalog? registry)
     {
-        (ComfyPromptDocument Document, IReadOnlyDictionary<string, (float X, float Y)>? Positions, IReadOnlyDictionary<string, (float W, float H)>? Sizes, IReadOnlyDictionary<string, NodeTypeDef> Fallbacks) prepared = LoadWebFormat(data, registry ?? new NodeCatalog());
+        (ComfyPromptDocument Document, IReadOnlyDictionary<string, (float X, float Y)>? Positions, IReadOnlyDictionary<string, (float W, float H)>? Sizes, IReadOnlyDictionary<string, NodeDef> Fallbacks) prepared = LoadWebFormat(data, registry ?? new NodeCatalog());
         return prepared.Document.ToJson();
     }
 

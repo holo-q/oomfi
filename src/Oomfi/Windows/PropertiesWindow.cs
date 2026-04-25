@@ -73,7 +73,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
                 return;
             }
 
-            NodeTypeDef? typeDef = App.net.nodeCatalog.GetNodeType(node.typeId) ?? workflow.GetNodeType(node.typeId);
+            NodeDef? typeDef = App.net.nodeCatalog.GetNodeDef(node.typeId) ?? workflow.GetNodeDef(node.typeId);
             string label = typeDef is null || string.IsNullOrEmpty(typeDef.Label)
                 ? node.typeId
                 : typeDef.Label;

@@ -43,7 +43,7 @@ public static class WorkflowNodeFactory
             workflow.SetNodeParam(node.id, key, value);
 
         string title = !string.IsNullOrEmpty(cdef.DisplayName) ? cdef.DisplayName : typeId;
-        NodeTypeDef tdef = TypeConversion.ConvertComfyToTypeDef(cdef);
+        NodeDef tdef = TypeConversion.ConvertComfyToNodeDef(cdef);
         Vec2 bodySize = NodeSizing.CalcNodeBodySize(tdef, title);
         workflow.SetNodeSize(node.id, bodySize.X, bodySize.Y);
         workflow.SetNodeTitle(node.id, title);

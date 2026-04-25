@@ -359,7 +359,7 @@ public partial class OomfiApp :
             if (!allNodes.TryGetValue(nodeId, out GraphNode? node)) continue;
             copiedNodeIds.Add(nodeId);
 
-            NodeTypeDef? tdef  = net.nodeCatalog.GetNodeType(node.typeId) ?? workflow.GetNodeType(node.typeId);
+            NodeDef? tdef  = net.nodeCatalog.GetNodeDef(node.typeId) ?? workflow.GetNodeDef(node.typeId);
             string       label = !string.IsNullOrEmpty(tdef?.Label) ? tdef.Label : node.typeId;
             List<string> lines =
             [

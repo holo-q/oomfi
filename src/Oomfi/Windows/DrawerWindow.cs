@@ -51,13 +51,13 @@ public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
             ig.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vec2(8.0f, 0.0f));
             try
             {
-                List<string> ordered = workflow.ExecutionOrderNodeIds();
+                List<NodeKey> ordered = workflow.ExecutionOrderNodes();
                 for (int i = 0; i < ordered.Count; i++)
                 {
-                    string        nodeId = ordered[i];
-                    GraphNode? node   = workflow.GetNode(NodeKey.New(nodeId));
+                    NodeKey nodeId = ordered[i];
+                    GraphNode? node = workflow.GetNode(nodeId);
                     if (node is null) continue;
-                    NodeTypeDef? typeDef = App.net.nodeCatalog.GetNodeType(node.typeId) ?? workflow.GetNodeType(node.typeId);
+                    NodeDef? typeDef = App.net.nodeCatalog.GetNodeDef(node.typeId) ?? workflow.GetNodeDef(node.typeId);
                     if (typeDef is null) continue;
 
                     List<PinDef> inputs = new();

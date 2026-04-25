@@ -10,7 +10,7 @@ namespace Oomfi.Platform;
 /// inputs/outputs, and how to render widget UIs.
 /// Port of <c>client/node_registry.py:NodeRegistry</c>.
 /// </summary>
-public sealed class NodeCatalog
+public sealed class NodeCatalog : INodeProvider
 {
     private static readonly TraceLogger log = TraceLogger.Get("oomfi.node_registry");
 
@@ -69,17 +69,18 @@ public sealed class NodeCatalog
         => Defs.Values.Select(d => d.Category).Distinct().OrderBy(s => s).ToList();
 
     /// <summary>Translate a raw ComfyUI node def into the editor type shape.</summary>
-    public NodeTypeDef? GetNodeType(string typeId)
+    public NodeDef? GetNodeDef(NodeTypeKey type)
     {
+        string typeId = type;
         ComfyNodeDef? cdef = Get(typeId);
-        return cdef is null ? null : TypeConversion.ConvertComfyToTypeDef(cdef);
+        return cdef is null ? null : TypeConversion.ConvertComfyToNodeDef(cdef);
     }
 
-    public IReadOnlyList<NodeTypeDef> GetAllTypes()
+    public IReadOnlyList<NodeDef> GetNodeDefs()
     {
-        List<NodeTypeDef> result = new();
+        List<NodeDef> result = new();
         foreach (ComfyNodeDef cdef in Defs.Values)
-            result.Add(TypeConversion.ConvertComfyToTypeDef(cdef));
+            result.Add(TypeConversion.ConvertComfyToNodeDef(cdef));
         return result;
     }
 }

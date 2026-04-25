@@ -62,7 +62,7 @@ public static class ComfyLayout
     /// creep seen on pinless / widgetless placeholders while still leaving
     /// enough room for virtual pins and widget readouts.
     ///
-    /// TODO[integration]: NodeTypeDef (W9) — pin definitions needed to
+    /// TODO[integration]: NodeDef (W9) — pin definitions needed to
     /// compute label widths.
     /// </summary>
     public static Vec2 CalcFallbackNodeSize(object tdef) => MissingNodeBaseSize;

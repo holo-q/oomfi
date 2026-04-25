@@ -28,8 +28,8 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 
     private readonly HashSet<string>                                                   _missingNodeIds      = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (string Title, string Detail)>                 _hoveredBodyBalloons = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, (NodeTypeDef TypeDef, NodeDragPolicy? Policy)> _dragPolicyCache     = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, (NodeTypeDef TypeDef, bool IsMissing)>         _missingTypeCache    = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (NodeDef TypeDef, NodeDragPolicy? Policy)> _dragPolicyCache     = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (NodeDef TypeDef, bool IsMissing)>         _missingTypeCache    = new(StringComparer.Ordinal);
 
     // Image-side chrome lives on the renderer now. The store's deps
     // ((ComfyNet, NodeEditorWidget)) match what the renderer already owns,
@@ -80,11 +80,11 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 
     private static string GetWidgetOverlayKey(GraphNode node, PinDef pin) => $"{node.id}:{pin.Name}:widget";
 
-    private bool IsMissing(NodeTypeDef? typeDef)
+    private bool IsMissing(NodeDef? typeDef)
     {
         if (typeDef is null) return false;
         string tid = typeDef.TypeId;
-        if (_missingTypeCache.TryGetValue(tid, out (NodeTypeDef TypeDef, bool IsMissing) cached) &&
+        if (_missingTypeCache.TryGetValue(tid, out (NodeDef TypeDef, bool IsMissing) cached) &&
             ReferenceEquals(cached.TypeDef, typeDef))
             return cached.IsMissing;
         bool result = (typeDef.Description ?? string.Empty).StartsWith("[missing-node]", StringComparison.Ordinal);
@@ -92,7 +92,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         return result;
     }
 
-    private static string MissingNodeOverlayDetail(NodeTypeDef typeDef)
+    private static string MissingNodeOverlayDetail(NodeDef typeDef)
     {
         string description = typeDef.Description ?? string.Empty;
         string detail = description.StartsWith("[missing-node]", StringComparison.Ordinal)
@@ -135,7 +135,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         }
     }
 
-    public void GUI_Body(GraphNode node, NodeTypeDef typeDef)
+    public void GUI_Body(GraphNode node, NodeDef typeDef)
     {
         string type = node.typeId;
         if (!IsMissing(typeDef))
@@ -177,9 +177,9 @@ public sealed class ComfyNodeRenderer : INodeRenderer
             RevealOutputEntry(entry.Source, "preview");
     }
 
-    private void GUI_LoadImageBody(GraphNode node, NodeTypeDef typeDef)
+    private void GUI_LoadImageBody(GraphNode node, NodeDef typeDef)
     {
-        static PinDef? LoadImagePin(NodeTypeDef typeDef)
+        static PinDef? LoadImagePin(NodeDef typeDef)
         {
             for (int i = 0; i < typeDef.Inputs.Count; i++)
                 if (string.Equals(typeDef.Inputs[i].Name, "image", StringComparison.OrdinalIgnoreCase))
@@ -258,13 +258,13 @@ public sealed class ComfyNodeRenderer : INodeRenderer
             : new Color4(0.7f, 0.7f, 0.7f, 1.0f);
     }
 
-    public Color4? GetNodeBodyTint(GraphNode node, NodeTypeDef? typeDef)
+    public Color4? GetNodeBodyTint(GraphNode node, NodeDef? typeDef)
     {
         _ = node;
         return IsMissing(typeDef) ? MISSING_NODE_BODY_WASH : null;
     }
 
-    public (string Text, Color4 Color)? GetNodeHeaderBadge(GraphNode node, NodeTypeDef? typeDef)
+    public (string Text, Color4 Color)? GetNodeHeaderBadge(GraphNode node, NodeDef? typeDef)
     {
         _ = node;
         return IsMissing(typeDef) ? MISSING_NODE_BADGE : null;
@@ -277,12 +277,12 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         return false;
     }
 
-    public NodeDragPolicy? GetNodeDragPolicy(GraphNode node, NodeTypeDef? typeDef)
+    public NodeDragPolicy? GetNodeDragPolicy(GraphNode node, NodeDef? typeDef)
     {
         _ = node;
         if (typeDef is null) return null;
         string tid = typeDef.TypeId;
-        if (_dragPolicyCache.TryGetValue(tid, out (NodeTypeDef TypeDef, NodeDragPolicy? Policy) cached) &&
+        if (_dragPolicyCache.TryGetValue(tid, out (NodeDef TypeDef, NodeDragPolicy? Policy) cached) &&
             ReferenceEquals(cached.TypeDef, typeDef))
             return cached.Policy;
 
@@ -449,7 +449,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         if (hasMissing && overlayHost.IsNodeHovered())
         {
             GraphNode?   graphNode = overlayHost.Widget.Model.GetNode(node);
-            NodeTypeDef? tdef      = graphNode is null ? null : overlayHost.Widget.ResolveNodeType(graphNode.typeId);
+            NodeDef? tdef      = graphNode is null ? null : overlayHost.Widget.ResolveNodeDef(graphNode.typeId);
             if (tdef is not null && IsMissing(tdef))
                 DrawAnchoredBalloon(overlayHost, "Missing node type", MissingNodeOverlayDetail(tdef), BalloonVariant.Danger, bodyClip, canvasClip, $"##balloon_missing:{nid}");
         }
@@ -625,7 +625,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         GraphNode? node    = _editor?.Model.GetNode(NodeKey.New(nodeId));
         if (node is null || _editor is null)
             return null;
-        NodeTypeDef? tdef = _editor.ResolveNodeType(node.typeId);
+        NodeDef? tdef = _editor.ResolveNodeDef(node.typeId);
         if (tdef is null) return null;
         for (int i = 0; i < tdef.Inputs.Count; i++)
             if (tdef.Inputs[i].Name == pinName)

@@ -6,10 +6,10 @@ namespace Oomfi.Platform;
 // Oomfi.Gui.ComfyLayout once that is ported.
 
 /// <summary>
-/// ComfyUI type conversion — ComfyNodeDef to NodeTypeDef bridge.
+/// ComfyUI type conversion — ComfyNodeDef to NodeDef bridge.
 ///
 /// Converts raw ComfyUI node definitions from <c>/object_info</c> into
-/// vibekit's typed <see cref="NodeTypeDef"/> / <see cref="PinDef"/> model.
+/// vibekit's typed <see cref="NodeDef"/> / <see cref="PinDef"/> model.
 /// This is the single entry point for translating the ComfyUI type
 /// system into the editor's type system.
 ///
@@ -122,7 +122,7 @@ public static class TypeConversion
     }
 
     /// <summary>
-    /// Convert a raw <see cref="ComfyNodeDef"/> into the editor's <see cref="NodeTypeDef"/>.
+    /// Convert a raw <see cref="ComfyNodeDef"/> into the editor's <see cref="NodeDef"/>.
     ///
     /// Inputs become <c>PinDef(INPUT)</c>, outputs become <c>PinDef(OUTPUT)</c>.
     /// Widget constraints (min/max/options/display) are promoted to typed
@@ -133,7 +133,7 @@ public static class TypeConversion
     /// appear first, then widget inputs. Within each group the server's
     /// input_order (required -> optional) is preserved.
     /// </summary>
-    public static NodeTypeDef ConvertComfyToTypeDef(ComfyNodeDef cdef)
+    public static NodeDef ConvertComfyToNodeDef(ComfyNodeDef cdef)
     {
         List<PinDef> connPins   = [];
         List<PinDef> widgetPins = [];
@@ -165,7 +165,7 @@ public static class TypeConversion
             });
         }
 
-        return new NodeTypeDef
+        return new NodeDef
         {
             TypeId       = cdef.Name,
             Label        = !string.IsNullOrEmpty(cdef.DisplayName) ? cdef.DisplayName : cdef.Name,

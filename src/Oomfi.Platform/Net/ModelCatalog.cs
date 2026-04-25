@@ -110,7 +110,7 @@ public sealed class ModelCatalog
     {
         GraphNode? graphNode = workflow.GetNodes().FirstOrDefault(n => n.id == node);
         if (graphNode is null) return [];
-        NodeTypeDef? tdef = nodeCatalog.GetNodeType(graphNode.typeId) ?? workflow.GetNodeType(graphNode.typeId);
+        NodeDef? tdef = nodeCatalog.GetNodeDef(graphNode.typeId) ?? workflow.GetNodeDef(graphNode.typeId);
         if (tdef is null) return [];
         string                      label   = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
         List<ModelAssignmentTarget> targets = [];

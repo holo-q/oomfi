@@ -113,7 +113,7 @@ public static class ComfyDynamicComboRender
         NodeKey nodeKey = NodeKey.New(nodeId);
         GraphNode? node = widget.Model.GetNode(nodeKey);
         if (node is null) return (pinColW, labelW, inlineGap, rowGap);
-        NodeTypeDef? tdef = widget.ResolveNodeType(node.typeId);
+        NodeDef? tdef = widget.ResolveNodeDef(node.typeId);
         if (tdef is null) return (pinColW, labelW, inlineGap, rowGap);
 
         (List<PinDef> Slot, List<PinDef> Widget) partition = widget.Render.PartitionRenderedInputs(nodeKey, tdef.Inputs);

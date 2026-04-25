@@ -36,8 +36,8 @@ internal sealed record WorkflowNameRule(
 /// Python dataclass with <c>frozen=True</c>. Internal — see WorkflowNameRule.
 /// </summary>
 internal sealed record NodeFacts(
-    string NodeId,
-    string TypeId,
+    NodeKey Node,
+    NodeTypeKey Type,
     string Text,
     ImmutableHashSet<string> PinTypes);
 
@@ -130,7 +130,7 @@ public static class WorkflowNaming
         string birthName,
         string currentName,
         IReadOnlyList<string> siblingNames,
-        Func<NodeTypeKey, NodeTypeDef?>? typeLookup = null)
+        Func<NodeTypeKey, NodeDef?>? typeLookup = null)
     {
         WorkflowNameSignal? signal = ResolveWorkflowNameSignal(workflow, typeLookup);
         if (signal is null)
@@ -144,13 +144,13 @@ public static class WorkflowNaming
 
     public static WorkflowNameSignal? ResolveWorkflowNameSignal(
         WorkflowGraph workflow,
-        Func<NodeTypeKey, NodeTypeDef?>? typeLookup = null)
+        Func<NodeTypeKey, NodeDef?>? typeLookup = null)
     {
-        Dictionary<string, GraphNode> nodes = workflow.GetNodes().ToDictionary(n => (string)n.id, n => n);
+        Dictionary<NodeKey, GraphNode> nodes = workflow.GetNodes().ToDictionary(n => n.id, n => n);
         if (nodes.Count == 0) return null;
 
-        Dictionary<string, List<string>> incoming  = nodes.Keys.ToDictionary(k => k, _ => new List<string>());
-        Dictionary<string, int>          outDegree = nodes.Keys.ToDictionary(k => k, _ => 0);
+        Dictionary<NodeKey, List<NodeKey>> incoming  = nodes.Keys.ToDictionary(k => k, _ => new List<NodeKey>());
+        Dictionary<NodeKey, int>           outDegree = nodes.Keys.ToDictionary(k => k, _ => 0);
         foreach (GraphEdge edge in workflow.GetEdges())
         {
             if (nodes.ContainsKey(edge.srcNode) && nodes.ContainsKey(edge.dstNode))
@@ -160,14 +160,14 @@ public static class WorkflowNaming
             }
         }
 
-        Dictionary<string, NodeFacts> facts = nodes.Keys.ToDictionary(id => id, id => ComputeNodeFacts(workflow, id, typeLookup));
+        Dictionary<NodeKey, NodeFacts> facts = nodes.Keys.ToDictionary(node => node, node => ComputeNodeFacts(workflow, node, typeLookup));
 
-        List<string> roots = [];
-        foreach ((string id, GraphNode node) in nodes)
+        List<NodeKey> roots = [];
+        foreach ((NodeKey key, GraphNode node) in nodes)
         {
-            NodeTypeDef? tdef = ResolveNodeType(workflow, typeLookup, node.typeId);
+            NodeDef? tdef = ResolveNodeDef(workflow, typeLookup, node.typeId);
             if (tdef is not null && tdef.IsOutputNode)
-                roots.Add(id);
+                roots.Add(key);
         }
         if (roots.Count == 0)
             roots = outDegree.Where(kv => kv.Value == 0).Select(kv => kv.Key).ToList();
@@ -175,23 +175,23 @@ public static class WorkflowNaming
             roots = nodes.Keys.ToList();
 
         roots.Sort(SortCompare);
-        WorkflowNameSignal?                  best  = null;
-        Dictionary<string, int>              seen  = new();
-        Queue<(string NodeId, int Distance)> queue = new();
-        foreach (string r in roots) queue.Enqueue((r, 0));
+        WorkflowNameSignal?                 best  = null;
+        Dictionary<NodeKey, int>            seen  = new();
+        Queue<(NodeKey Node, int Distance)> queue = new();
+        foreach (NodeKey root in roots) queue.Enqueue((root, 0));
 
         while (queue.Count > 0)
         {
-            (string nodeId, int distance) = queue.Dequeue();
-            if (seen.TryGetValue(nodeId, out int prev) && prev <= distance) continue;
-            seen[nodeId] = distance;
-            WorkflowNameSignal? match           = MatchNode(facts[nodeId], distance);
+            (NodeKey node, int distance) = queue.Dequeue();
+            if (seen.TryGetValue(node, out int prev) && prev <= distance) continue;
+            seen[node] = distance;
+            WorkflowNameSignal? match           = MatchNode(facts[node], distance);
             if (SignalBetter(match, best)) best = match;
-            if (incoming.TryGetValue(nodeId, out List<string>? parents))
+            if (incoming.TryGetValue(node, out List<NodeKey>? parents))
             {
-                List<string> sortedParents = new(parents);
+                List<NodeKey> sortedParents = new(parents);
                 sortedParents.Sort(SortCompare);
-                foreach (string src in sortedParents) queue.Enqueue((src, distance + 1));
+                foreach (NodeKey src in sortedParents) queue.Enqueue((src, distance + 1));
             }
         }
 
@@ -200,11 +200,11 @@ public static class WorkflowNaming
 
     private static NodeFacts ComputeNodeFacts(
         WorkflowGraph workflow,
-        string nodeId,
-        Func<NodeTypeKey, NodeTypeDef?>? typeLookup)
+        NodeKey nodeId,
+        Func<NodeTypeKey, NodeDef?>? typeLookup)
     {
-        GraphNode       node      = workflow.GetNode(NodeKey.New(nodeId)) ?? throw new InvalidOperationException($"node {nodeId} not found");
-        NodeTypeDef?    tdef      = ResolveNodeType(workflow, typeLookup, node.typeId);
+        GraphNode       node      = workflow.GetNode(nodeId) ?? throw new InvalidOperationException($"node {nodeId} not found");
+        NodeDef?    tdef      = ResolveNodeDef(workflow, typeLookup, node.typeId);
         List<string>    textParts = [node.typeId];
         HashSet<string> pinTypes  = new(StringComparer.Ordinal);
         if (tdef is not null)
@@ -223,11 +223,11 @@ public static class WorkflowNaming
             pinTypes.ToImmutableHashSet());
     }
 
-    private static NodeTypeDef? ResolveNodeType(
+    private static NodeDef? ResolveNodeDef(
         WorkflowGraph workflow,
-        Func<NodeTypeKey, NodeTypeDef?>? typeLookup,
+        Func<NodeTypeKey, NodeDef?>? typeLookup,
         NodeTypeKey type) =>
-        typeLookup?.Invoke(type) ?? workflow.GetNodeType(type);
+        typeLookup?.Invoke(type) ?? workflow.GetNodeDef(type);
 
     private static WorkflowNameSignal? MatchNode(NodeFacts facts, int distance)
     {
@@ -237,8 +237,8 @@ public static class WorkflowNaming
             {
                 return new WorkflowNameSignal(
                     rule.Family,
-                    facts.NodeId,
-                    facts.TypeId,
+                    facts.Node,
+                    facts.Type,
                     distance,
                     rule.Rule);
             }
@@ -246,8 +246,8 @@ public static class WorkflowNaming
             {
                 return new WorkflowNameSignal(
                     rule.Family,
-                    facts.NodeId,
-                    facts.TypeId,
+                    facts.Node,
+                    facts.Type,
                     distance,
                     rule.Rule);
             }
@@ -308,5 +308,9 @@ public static class WorkflowNaming
         return (1, nodeId);
     }
 
+    private static (int, string) SortKey(NodeKey node) => SortKey(node.Value);
+
     private static int SortCompare(string a, string b) => SortKey(a).CompareTo(SortKey(b));
+
+    private static int SortCompare(NodeKey a, NodeKey b) => SortKey(a).CompareTo(SortKey(b));
 }

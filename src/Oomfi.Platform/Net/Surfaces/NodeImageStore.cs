@@ -275,7 +275,7 @@ public sealed class NodeImageStore
     {
         GraphNode? graphNode = workflow.GetNode(node);
         if (graphNode is null) return null;
-        NodeTypeDef? tdef = schemas.GetNodeType(graphNode.typeId) ?? workflow.GetNodeType(graphNode.typeId);
+        NodeDef? tdef = schemas.GetNodeDef(graphNode.typeId) ?? workflow.GetNodeDef(graphNode.typeId);
         if (tdef is null) return null;
         foreach (PinDef pin in tdef.Inputs)
             if (string.Equals(pin.Name, "image", StringComparison.OrdinalIgnoreCase))
