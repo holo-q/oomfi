@@ -60,38 +60,30 @@ namespace Oomfi;
 /// </summary>
 public partial class OomfiApp :
     AppKit,
-    IComfyRenderHost,
     Vibekit.Platform.Keybinds.IKeybindProvider,
-    IMenuProvider {
+    Vibekit.Platform.Keybinds.IActionProvider,
+    IMenuProvider
+{
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.app");
 
     // --- identity ----------------------------------------------------------
-    // Mirrors Python class attributes: `title`, `app_id`, `description`,
-    // `prefer_backend`. AppId overrides AppKit's virtual so the dev
-    // supervisor derives the correct env-var key (OOMFI_DEV_CHILD).
-    public const    string TITLE = "oomfi";
-    public override string AppId => "oomfi";
-    public const    string DESCRIPTION    = "Native ComfyUI frontend";
-    public const    string PREFER_BACKEND = "sdl3";
+    public override string Title => "oomfi";
+    public override string AppID => "oomfi";
 
     // --- construction inputs -----------------------------------------------
     private readonly string? _serverAddress;
     private readonly string? _loadPath;
-    private readonly double? _lifeSeconds;
-    private readonly string  _srcRoot;
 
     // --- state (initialized in OnSetup before first use) -------------------
-    // Most of these are non-null once OnSetup runs; they are nullable only
-    // to permit deferred construction inside OnSetup (Python does that in
-    // __init__, but AppKit's OnLoad is the C# equivalent seam).
-    //
-    // Actor fields are split into dedicated partial files (see
-    // OomfiApp.WindowSet.cs, .Dnd.cs, .NodeRender.cs, .Workspace.cs, .Net.cs,
-    // .Media.cs). What's left on the composition root is theme + keybind
-    // store, the collaborators that didn't warrant their own partial. The
-    // public accessor properties for those fields live here next to the fields.
-    private OmfiTheme?        _theme;
-    private OmfiKeybindStore? _keybindStore;
+    public  NodeOutputStore             nodeOutputs;
+    public  ComfyNet                    net;
+    private OmfiExecutionChromeProvider _executionChrome;
+    private OmfiTheme?                  _theme;
+    private OmfiKeybindStore?           _keybindStore;
+
+    private Action? _startupLoad;
+    private string  _activeId = "";
+    private int     _counter;
 
     public LocalStore       Store        => store ?? throw new InvalidOperationException("OomfiApp.Store accessed before OnSetup.");
     public OmfiTheme        Theme        => _theme ?? throw new InvalidOperationException("OomfiApp.Theme accessed before OnSetup.");
@@ -112,27 +104,115 @@ public partial class OomfiApp :
     /// construction time; in C#/AppKit we stash inputs and defer wiring to
     /// <see cref="OnSetup"/>, which runs after the window + GL context exist.
     /// </summary>
-    public OomfiApp(
-        string? serverAddress = null,
-        string? loadPath = null,
-        double? lifeSeconds = null) {
+    public OomfiApp(string? serverAddress = null, string? loadPath = null)
+    {
         _serverAddress = serverAddress;
         _loadPath      = loadPath;
-        _lifeSeconds   = lifeSeconds;
-        // repo-root equivalent (three parents up from app.py). C# uses the
-        // entry assembly directory by default; the Python value is used
-        // for the file watcher which is dev-only.
-        _srcRoot = AppContext.BaseDirectory;
-        Title    = TITLE;
     }
 
-    // Install oomfi's default trace presentation: silence the per-frame
-    // render planes (they fire every frame at 0.00ms and drown out actual
-    // interactions/state changes), and tint the `app.run` and `oomfi.*`
-    // frames on the breadcrumb so the eye can pick the app scope out
-    // across 100s of lines. VTR_TRACE_EXCLUDE env overrides still stack
-    // on top via TracePolicy.FromEnv, which this call composes with.
-    protected override void ConfigureTrace() {
+    public new OomfiWorkspace workspace => (OomfiWorkspace)base.workspace;
+
+    public WorkflowTab? ActiveTab        => workspace.Active;
+    public string?      ActiveWorkflowID => workspace.Active?.ID;
+
+    protected override IWorkspace CreateWorkspace()
+    {
+        return new OomfiWorkspace(net, Prefs, notifier);
+    }
+
+    protected override void OnSetup()
+    {
+        _log.TraceEvent("app.lifecycle.setup.begin", "");
+
+        if (_serverAddress is not null)
+            Prefs.Get<ServerConfig>().Address = _serverAddress;
+
+        _keybindStore = new OmfiKeybindStore(Prefs, this);
+
+        // ── ComfyUI subsystems ─────────────────────────────────────────
+
+        // Register oomfi-specific post-reload work. AppKit owns the
+        // dispatcher; the handlers themselves stay here since they poke
+        // at ComfyUI-specific actors (render delegate, editor gizmos).
+        // Keys are Python dotted paths preserved from the original port so
+        // a future oomfi-side reload bridge can publish the same events.
+        OnModuleReload("oomfi.widgets.nodes.comfy_node_render_delegate", OnNodeRenderReload);
+        foreach (string modulePath in new[]
+                 {
+                     "oomfi.windows.nodes.node_editor_window",
+                     "oomfi.windows.nodes.runner_gizmo",
+                     "oomfi.windows.nodes.queue_gizmo",
+                     "oomfi.windows.nodes.node_tools_gizmo"
+                 })
+        {
+            OnModuleReload(modulePath, OnEditorGizmoReload);
+        }
+
+        // ── Live workspace ───────────────────────────────────────────
+
+        _textures = new TextureStore(nodeOutputs, () => workspace.Active);
+
+        _nodeRenderer.BindImages(nodeImages);
+        // Workflow file I/O actor — dialog ingress, save/open, startup load.
+
+        net = new ComfyNet(
+            Prefs.Get<ServerConfig>().Address,
+            workspace,
+            _catalog,
+            _textures,
+            nodeImages,
+            nodeOutputs, notifier);
+
+        workspace.BindStartupLoad(_fileOps.AutoLoadStartupFile);
+        _executionChrome = new OmfiExecutionChromeProvider(net.ExecutionView);
+
+        _theme       = new OmfiTheme(Prefs, () => null);
+        _themeChrome = new OmfiThemeChromeProvider(_theme);
+
+        // Base auto-wires windows, menu providers, palette providers, and
+        // layout after OnSetup returns; we only contribute data here.
+        //  - `CreateWindows` adds BaseWindow instances to `window`
+        //  - `menuManager` exists already; register the tab-strip bar widget
+        //  - `chromeRailProviders` and `LayoutBlueprints` feed the post-setup scan
+        CreateWindows();
+        menu!.RegisterBarWidget(GUI_MenuTabs);
+        _theme.Apply();
+        chromeRailProviders.Add(_themeChrome);
+        chromeRailProviders.Add(_executionChrome);
+
+        ReloadKeybinds();
+
+        net.Bind();
+        if (windowset.console is not null)
+            net.BindConsole(windowset.console);
+
+        // TODO this should be a feature of AppKit
+        // if (_lifeSeconds is { } life)
+        // {
+        //     _log.TraceEvent("app.life_timer.armed", $"seconds={life}");
+        //     _ = Task.Run(async () =>
+        //     {
+        //         await Task.Delay(TimeSpan.FromSeconds(life));
+        //         _log.TraceEvent("app.life_timer.expired", $"seconds={life}");
+        //         Quit();
+        //     });
+        // }
+
+        workspace.Bootstrap();
+
+        if (Prefs.Get<ServerConfig>().AutoConnect)
+        {
+            net.Connect();
+        }
+
+        _log.TraceEvent(
+            "app.lifecycle.setup.ready",
+            $"tabs={workspace.Tabs.Count} active={workspace.ActiveId} " +
+            $"connected={net.IsConnected}");
+    }
+
+    protected override void ConfigureTrace()
+    {
         TracePolicy.Configure(
             TracePolicy.FromEnv().WithExclude(
                 // Frame-loop spans that fire every tick and don't carry
@@ -177,8 +257,10 @@ public partial class OomfiApp :
     /// Typed registry of user-editable preferences, reached by section type.
     /// Python: ``OmfiApp.prefs``.
     /// </summary>
-    public PrefsRegistry Prefs {
-        get {
+    public PrefsRegistry Prefs
+    {
+        get
+        {
             if (store is null)
                 throw new InvalidOperationException(
                     "OomfiApp.Prefs accessed before OnSetup — AppKit has not launched yet.");
@@ -192,7 +274,8 @@ public partial class OomfiApp :
     /// traced <c>escape</c> → <see cref="Quit"/> on top of the AppKit base
     /// (F5 hot-reload + menu-keybind re-scan). Python: ``OmfiApp.reload_keybinds``.
     /// </summary>
-    public override void ReloadKeybinds() {
+    public override void ReloadKeybinds()
+    {
         base.ReloadKeybinds();
         keybinds.Register("default", "escape", Quit);
     }
@@ -202,6 +285,14 @@ public partial class OomfiApp :
 
     public void BuildMenu(MenuBuilder builder) =>
         BuildGeneratedMenu(builder);
+
+    // Action-registry provider surface — hoisted from the former
+    // reflection scan in OmfiKeybindStore.ScanMenuActionSpecs, which used
+    // GetMethods(Public|Instance) + GetCustomAttribute<MenuCommandAttribute>
+    // at boot to build the main-context ActionSpec table. The partial body
+    // ships via Vibekit.Platform.Actions.Sourcegen.
+    public void RegisterActions(Vibekit.Platform.Keybinds.IActionRegistry registry) =>
+        RegisterGeneratedActions(registry);
 
     // ════════════════════════════════════════════════════════════════════
     // Clipboard — copy selected nodes (Ctrl+C bug-report scope)
@@ -214,7 +305,8 @@ public partial class OomfiApp :
     /// plus active canvas camera/selection state instead of failing with
     /// a notification dead-end.
     /// </summary>
-    private void CopySelectedNodesToClipboard() {
+    private void CopySelectedNodesToClipboard()
+    {
         NodesWindow?      editor   = _windowset?.editor;
         NodeEditorWidget? widget   = editor?.ActiveWidget;
         WorkflowGraph?    workflow = Workflow;
@@ -228,26 +320,30 @@ public partial class OomfiApp :
         List<string>    nodeIds                                           = selectedNodeIds.Count > 0 ? selectedNodeIds : allNodes.Keys.ToList();
         string          copyScope                                         = selectedNodeIds.Count > 0 ? "selection" : "workflow";
 
-        List<string> sections = [
-            string.Join('\n', new[] {
+        List<string> sections =
+        [
+            string.Join('\n', new[]
+            {
                 $"copy_scope: {copyScope}",
                 $"node_count: {nodeIds.Count}",
                 $"edge_count: {allEdges.Count}",
-                $"canvas_pan: ({editorState.Pan.X:F1}, {editorState.Pan.Y:F1})",
-                $"canvas_zoom: {editorState.Zoom:F3}",
-                $"selected_nodes: {string.Join(",", editorState.SelectedNodes)}",
-                $"selected_edges: {string.Join(",", editorState.SelectedEdges)}"
+                $"canvas_pan: ({editorState.pan.X:F1}, {editorState.pan.Y:F1})",
+                $"canvas_zoom: {editorState.zoom:F3}",
+                $"selected_nodes: {string.Join(",", editorState.selectedNodes)}",
+                $"selected_edges: {string.Join(",", editorState.selectedEdges)}"
             })
         ];
 
         List<string> copiedNodeIds = [];
-        foreach (string nodeId in nodeIds) {
+        foreach (string nodeId in nodeIds)
+        {
             if (!allNodes.TryGetValue(nodeId, out GraphNode? node)) continue;
             copiedNodeIds.Add(nodeId);
 
             NodeTypeDef? tdef  = workflow.GetNodeType(node.typeId);
             string       label = !string.IsNullOrEmpty(tdef?.Label) ? tdef.Label : node.typeId;
-            List<string> lines = [
+            List<string> lines =
+            [
                 $"=== {label} (#{nodeId}) ===",
                 $"type: {node.typeId}",
                 $"position: ({node.position.X:F0}, {node.position.Y:F0})"
@@ -255,7 +351,8 @@ public partial class OomfiApp :
             if (node.size is { } size)
                 lines.Add($"size: ({size.X:F0}, {size.Y:F0})");
 
-            if (node.@params.Count > 0) {
+            if (node.@params.Count > 0)
+            {
                 lines.Add("params:");
                 foreach ((string key, NodeValue value) in node.@params)
                     lines.Add($"  {key}: {ClipboardJsonDumps(value)}");
@@ -263,30 +360,36 @@ public partial class OomfiApp :
 
             List<string> incoming = [];
             List<string> outgoing = [];
-            foreach (GraphEdge edge in allEdges) {
+            foreach (GraphEdge edge in allEdges)
+            {
                 if (edge.dstNode == nodeId)
                     incoming.Add($"  {edge.srcNode}.{edge.srcPin} -> {edge.dstPin}");
                 if (edge.srcNode == nodeId)
                     outgoing.Add($"  {edge.srcPin} -> {edge.dstNode}.{edge.dstPin}");
             }
-            if (incoming.Count > 0) {
+            if (incoming.Count > 0)
+            {
                 lines.Add("inputs:");
                 lines.AddRange(incoming);
             }
-            if (outgoing.Count > 0) {
+            if (outgoing.Count > 0)
+            {
                 lines.Add("outputs:");
                 lines.AddRange(outgoing);
             }
 
-            if (tdef is not null) {
+            if (tdef is not null)
+            {
                 List<string> inputSchema = [];
-                foreach (PinDef pin in tdef.Inputs) {
+                foreach (PinDef pin in tdef.Inputs)
+                {
                     string meta = pin.Metadata is { Count: > 0 }
                         ? $"  {ClipboardJsonDumps(pin.Metadata)}"
                         : "";
                     inputSchema.Add($"  {pin.Name}: {pin.TypeName}{meta}");
                 }
-                if (inputSchema.Count > 0) {
+                if (inputSchema.Count > 0)
+                {
                     lines.Add("input_schema:");
                     lines.AddRange(inputSchema);
                 }
@@ -294,7 +397,8 @@ public partial class OomfiApp :
                 List<string> outputSchema = [];
                 foreach (PinDef pin in tdef.Outputs)
                     outputSchema.Add($"  {pin.Name}: {pin.TypeName}");
-                if (outputSchema.Count > 0) {
+                if (outputSchema.Count > 0)
+                {
                     lines.Add("output_schema:");
                     lines.AddRange(outputSchema);
                 }
@@ -306,7 +410,7 @@ public partial class OomfiApp :
         _log.TraceEvent(
             "workflow.copy_report",
             $"scope={copyScope} node_count={copiedNodeIds.Count} edge_count={allEdges.Count} " +
-            $"canvas_pan=({editorState.Pan.X:F1},{editorState.Pan.Y:F1}) canvas_zoom={editorState.Zoom:F3}");
+            $"canvas_pan=({editorState.pan.X:F1},{editorState.pan.Y:F1}) canvas_zoom={editorState.zoom:F3}");
         notifier.Push(
             copyScope == "selection"
                 ? $"Copied {copiedNodeIds.Count} selected node{(copiedNodeIds.Count == 1 ? "" : "s")} to clipboard"
@@ -320,8 +424,10 @@ public partial class OomfiApp :
     /// "best effort until metadata grows teeth" convenience string.
     /// Port of Python ``_clipboard_jsonable``.
     /// </summary>
-    private static object? ClipboardJsonable(object? value) {
-        switch (value) {
+    private static object? ClipboardJsonable(object? value)
+    {
+        switch (value)
+        {
             case null:
             case string:
             case int:
@@ -353,11 +459,14 @@ public partial class OomfiApp :
     // ════════════════════════════════════════════════════════════════════
 
     /// <summary>Capture the current framebuffer as PNG bytes for devtools.</summary>
-    private byte[] TakeScreenshot() {
+    private byte[] TakeScreenshot()
+    {
         if (screenshot is null) return [];
-        try {
+        try
+        {
             return screenshot.Render(() => { });
-        } catch (Exception ex) {
+        } catch (Exception ex)
+        {
             _log.TraceEvent("app.screenshot.error", ex.Message);
             return [];
         }
@@ -372,7 +481,8 @@ public partial class OomfiApp :
     /// oomfi adds the trace event and File menu surface.
     /// </summary>
     [MenuCommand("File/Quit", Icon = "power-off")]
-    public override void Quit() {
+    public override void Quit()
+    {
         TraceMenuAction("file.quit");
         _log.TraceEvent("app.quit", "requested");
         base.Quit();

@@ -14,50 +14,118 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.bench");
 
-    private readonly WorkflowOutputHistory _outputHistory;
-    private          string?               _lastMediaSignature;
+    private string? _lastMediaSignature;
 
     public override string  Title => "Bench";
     public override string? Icon  => null;
 
-    public BenchWindow(OomfiApp app) : base(app)
-    {
-        _outputHistory = app.OutputHistory;
-    }
+    public BenchWindow(OomfiApp app) : base(app) { }
 
     public override void GUI_Inside()
     {
         TraceMediaTarget();
         GuiGizmoButton();
-        GuiBenchToolbar();
+        GUI_Toolbar();
         GuiCanvasFrame();
     }
 
     public override IMediaEntry? GetMediaEntry()
     {
-        OutputEntry? entry = ActiveEntry();
+        NodeOutput? entry = ActiveEntry();
         return entry is null ? null : new OutputMediaEntry(entry);
     }
 
-    public override string? MediaSignature(IMediaEntry entry)
+    public override string? GetMediaSignature(IMediaEntry entry)
     {
         _ = entry;
-        return MediaSignature(ActiveEntry());
+        return GetMediaSignature(ActiveEntry());
     }
 
-    private OutputEntry? ActiveEntry()
+    private NodeOutput? ActiveEntry()
     {
-        string? workflowId = App.ActiveWorkflowId;
-        return _outputHistory.GetDisplayEntry(workflowId);
+        string? wid = App.ActiveWorkflowID;
+        return App.net.outputs.GetDisplayEntry(wid);
     }
+
+
+    private string? GetMediaSignature(NodeOutput? entry)
+    {
+        _ = entry;
+        string?              wid   = App.ActiveWorkflowId;
+        WorkflowOutputState? state = net.outputs.GetHistory(wid);
+        if (state is null) return null;
+        if (state.livePreview is not null)
+            return $"preview:{state.ActivePromptId ?? wid ?? ""}";
+
+        NodeOutput? selected = net.outputs.SelectedOutput(wid);
+        return selected is null ? null : $"output:{selected.id}";
+    }
+
+    private void GUI_Toolbar()
+    {
+        GuiMediaToolbar();
+
+        string?                   wid     = App.ActiveWorkflowId;
+        IReadOnlyList<NodeOutput> entries = net.outputs.GetEntriesForWorkflow(wid);
+        if (entries.Count == 0) ig.BeginDisabled();
+
+        NodeOutput? current   = ActiveEntry();
+        string?     currentId = current?.id;
+        if (ig.Button("Prev"))
+        {
+            _log.TraceEvent(
+                "bench.toolbar.action",
+                $"action=prev workflow_id={wid} current_entry_id={currentId}");
+            App.workspace.ActivateAndFocus()
+            // App.net.outputs.SelectRelativeHistoryEntry(1, wid);
+        }
+        ig.SameLine();
+        if (ig.Button("Next"))
+        {
+            _log.TraceEvent(
+                "bench.toolbar.action",
+                $"action=next workflow_id={wid} current_entry_id={currentId}");
+            // App.net.outputs.SelectRelativeHistoryEntry(-1, wid);
+        }
+
+        if (entries.Count == 0) ig.EndDisabled();
+
+        ig.SameLine();
+        if (ig.Button("History"))
+        {
+            _log.TraceEvent(
+                "bench.toolbar.action",
+                $"action=open_history workflow_id={wid}");
+            App.OpenWindow(App.history);
+        }
+
+        ig.Separator();
+    }
+
+    private readonly struct OutputMediaEntry : IMediaEntry
+    {
+        private readonly NodeOutput _entry;
+
+        public OutputMediaEntry(NodeOutput entry)
+        {
+            _entry = entry;
+        }
+
+        public nint TextureId => _entry.textureID;
+        public int  Width     => _entry.width;
+        public int  Height    => _entry.height;
+    }
+
+    // TRACING
+    // ----------------------------------------
 
     private void TraceMediaTarget()
     {
-        string?              workflowId = App.ActiveWorkflowId;
-        WorkflowOutputState? state      = _outputHistory.GetWorkflowState(workflowId);
-        OutputEntry?         entry      = ActiveEntry();
-        string?              signature  = MediaSignature(entry);
-        string?              prev       = _lastMediaSignature;
+        string?              wid       = App.ActiveWorkflowID;
+        WorkflowOutputState? state     = App.net.outputs.GetHistory(wid);
+        NodeOutput?          entry     = ActiveEntry();
+        string?              signature = GetMediaSignature(entry);
+        string?              prev      = _lastMediaSignature;
         if (prev == signature) return;
 
         _log.TraceTransition(
@@ -66,76 +134,9 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
             signature ?? "<none>");
         _log.TraceEvent(
             "bench.media.target.detail",
-            $"workflow_id={workflowId} workflow_label={App.Workspace.GetLabel(workflowId)} " +
-            $"entry_id={entry?.ID} prompt_id={entry?.PromptId} node_id={entry?.NodeId} " +
+            $"workflow_id={wid} workflow_label={App.Workspace.GetLabel(wid)} " +
+            $"entry_id={entry?.id} prompt_id={entry?.promptID} node_id={entry?.nodeID} " +
             $"selected_output_id={state?.SelectedOutputId} live_preview_id={state?.livePreview?.ID}");
         _lastMediaSignature = signature;
-    }
-
-    private string? MediaSignature(OutputEntry? entry)
-    {
-        _ = entry;
-        string?                  workflowId = App.ActiveWorkflowId;
-        WorkflowOutputState? state      = _outputHistory.GetWorkflowState(workflowId);
-        if (state is null) return null;
-        if (state.livePreview is not null)
-            return $"preview:{state.ActivePromptId ?? workflowId ?? ""}";
-
-        OutputEntry? selected = _outputHistory.SelectedOutput(workflowId);
-        return selected is null ? null : $"output:{selected.ID}";
-    }
-
-    private void GuiBenchToolbar()
-    {
-        GuiMediaToolbar();
-
-        string?               workflowId = App.ActiveWorkflowId;
-        List<OutputEntry> entries    = _outputHistory.GetHistoryEntries(workflowId);
-        if (entries.Count == 0) ig.BeginDisabled();
-
-        OutputEntry? current   = ActiveEntry();
-        string?      currentId = current?.ID;
-        if (ig.Button("Prev"))
-        {
-            _log.TraceEvent(
-                "bench.toolbar.action",
-                $"action=prev workflow_id={workflowId} current_entry_id={currentId}");
-            _outputHistory.SelectRelativeHistoryEntry(1, workflowId);
-        }
-        ig.SameLine();
-        if (ig.Button("Next"))
-        {
-            _log.TraceEvent(
-                "bench.toolbar.action",
-                $"action=next workflow_id={workflowId} current_entry_id={currentId}");
-            _outputHistory.SelectRelativeHistoryEntry(-1, workflowId);
-        }
-
-        if (entries.Count == 0) ig.EndDisabled();
-
-        ig.SameLine();
-        if (App.WindowSet.history is not null && ig.Button("History"))
-        {
-            _log.TraceEvent(
-                "bench.toolbar.action",
-                $"action=open_history workflow_id={workflowId}");
-            App.OpenWindow(App.WindowSet.history);
-        }
-
-        ig.Separator();
-    }
-
-    private readonly struct OutputMediaEntry : IMediaEntry
-    {
-        private readonly OutputEntry _entry;
-
-        public OutputMediaEntry(OutputEntry entry)
-        {
-            _entry = entry;
-        }
-
-        public nint TextureId => _entry.TextureId;
-        public int  Width     => _entry.Width;
-        public int  Height    => _entry.Height;
     }
 }

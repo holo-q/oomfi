@@ -4,14 +4,17 @@ namespace Oomfi;
 /// Server-backed model library with direct assign-into-node actions.
 /// Browsable list of server models with selected-node assignment affordances.
 /// </summary>
-public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
+public sealed class ModelBrowserWindow : BaseWindow
 {
-    private readonly ModelCatalog         _catalog;
-    private readonly Func<WorkflowGraph?> _activeWorkflow;
-    private readonly Func<string?>        _selectedNodeId;
+    public override string  Title => "Model Browser";
+    public override string? Icon  => null;
 
-    public Dictionary<string, List<string>> Models     { get; private set; } = new();
-    public string                           FilterText { get; set; }         = "";
+    private readonly ComfyNet                           _net;
+    private readonly Dictionary<string, List<string>> _models = new();
+    private readonly Func<WorkflowGraph?>             _getActiveWorkflow;
+    private readonly Func<string?>                    _getSelectedNodeId;
+
+    public string filterText = "";
 
     private string                            _selectedFolder;
     private string?                           _selectedModel;
@@ -19,20 +22,20 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
     private Dictionary<string, List<string>>? _pendingModels;
     private double                            _lastRefreshAt;
 
-    public override string  Title => "Model Browser";
-    public override string? Icon  => null;
+    private ModelCatalog ModelCatalog => _net.modelCatalog;
 
     public ModelBrowserWindow(
-        OomfiApp app,
-        ModelCatalog catalog,
-        Func<WorkflowGraph?> activeWorkflow,
-        Func<string?> selectedNodeId)
+        AppKit app,
+        ComfyNet net,
+        Func<WorkflowGraph?> getActiveWorkflow,
+        Func<string?> getSelectedNodeId)
         : base(app)
     {
-        _catalog        = catalog;
-        _activeWorkflow = activeWorkflow;
-        _selectedNodeId = selectedNodeId;
-        ImmutableArray<ModelCatalog.Section> sections = _catalog.GetSections();
+        _net               = net;
+        _getActiveWorkflow = getActiveWorkflow;
+        _getSelectedNodeId = getSelectedNodeId;
+
+        ImmutableArray<ModelCatalog.Section> sections = ModelCatalog.GetSections();
         _selectedFolder = sections.Length > 0 ? sections[0].Name : "";
         RequestRefresh();
     }
@@ -40,12 +43,12 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
     public override void GUI_Inside()
     {
         DrainFetch();
-        if (_catalog.IsConnected && Models.Count == 0 && !_loading)
+        if (_net.client.IsConnected && _models.Count == 0 && !_loading)
             RequestRefresh();
-        GuiToolbar();
+        GUI_Toolbar();
         ig.Separator();
 
-        if (Models.Count == 0 && !_loading)
+        if (_models.Count == 0 && !_loading)
         {
             ig.TextDisabled("Connect to a ComfyUI server to browse models");
             return;
@@ -55,24 +58,22 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
         float leftW = MathF.Min(180.0f, MathF.Max(140.0f, avail.X * 0.28f));
 
         ig.BeginChild("##model_folders", new Vec2(leftW, 0), ImGuiChildFlags.Borders);
-        GuiFolders();
+        GUI_Folders();
         ig.EndChild();
 
         ig.SameLine();
         ig.BeginChild("##model_browser_main", new Vec2(0, 0));
-        GuiModels();
+        GUI_Models();
         ig.Separator();
-        GuiTargets();
+        GUI_Targets();
         ig.EndChild();
     }
 
-    private void GuiToolbar()
+    private void GUI_Toolbar()
     {
         if (ig.Button("Refresh") && !_loading) RequestRefresh();
         ig.SameLine();
-        string? filt = FilterText;
-        if (ig.InputTextWithHint("##model_filter", "Filter models", ref filt, 256))
-            FilterText = filt;
+        ig.InputTextWithHint("##model_filter", "Filter models", ref filterText, 256);
         if (_loading)
         {
             ig.SameLine();
@@ -80,22 +81,22 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
         }
     }
 
-    private void GuiFolders()
+    private void GUI_Folders()
     {
-        foreach (ModelCatalog.Section section in _catalog.GetSections())
+        foreach (ModelCatalog.Section section in ModelCatalog.GetSections())
         {
             string folderName = section.Name;
             string label      = section.Label;
-            int    count      = Models.TryGetValue(folderName, out List<string>? items) ? items.Count : 0;
+            int    count      = _models.TryGetValue(folderName, out List<string>? items) ? items.Count : 0;
             bool   selected   = folderName == _selectedFolder;
             if (ig.Selectable($"{label} ({count})", selected))
                 _selectedFolder = folderName;
         }
     }
 
-    private void GuiModels()
+    private void GUI_Models()
     {
-        List<string> models = MatchingModels(_selectedFolder);
+        List<string> models = FindMatchingModels(_selectedFolder);
         if (models.Count == 0)
         {
             ig.TextDisabled("No models in this category");
@@ -108,9 +109,9 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
         }
     }
 
-    private void GuiTargets()
+    private void GUI_Targets()
     {
-        List<ModelAssignmentTarget> targets = AssignableTargets();
+        List<ModelAssignmentTarget> targets = GetAssignableTargets();
         if (targets.Count == 0)
         {
             ig.TextDisabled("Select a node with model-like inputs to assign directly");
@@ -141,10 +142,10 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
         }
     }
 
-    private List<string> MatchingModels(string folderName)
+    private List<string> FindMatchingModels(string folderName)
     {
-        if (!Models.TryGetValue(folderName, out List<string>? items)) return new List<string>();
-        string needle = FilterText.Trim().ToLowerInvariant();
+        if (!_models.TryGetValue(folderName, out List<string>? items)) return new List<string>();
+        string needle = filterText.Trim().ToLowerInvariant();
         if (needle.Length == 0) return items;
         List<string> filtered = new();
         foreach (string item in items)
@@ -155,12 +156,12 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
         return filtered;
     }
 
-    private List<ModelAssignmentTarget> AssignableTargets()
+    private List<ModelAssignmentTarget> GetAssignableTargets()
     {
-        WorkflowGraph? workflow = _activeWorkflow();
-        string?        nodeId   = _selectedNodeId();
+        WorkflowGraph? workflow = _getActiveWorkflow();
+        string?        nodeId   = _getSelectedNodeId();
         if (workflow is null || nodeId is null) return new List<ModelAssignmentTarget>();
-        return _catalog.QueryTargets(
+        return ModelCatalog.QueryTargets(
             workflow,
             nodeId,
             ComfyParamSurfaceHelpers.IsEditable);
@@ -168,9 +169,9 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
 
     private void AssignModel(ModelAssignmentTarget target, string modelName)
     {
-        WorkflowGraph? workflow = _activeWorkflow();
+        WorkflowGraph? workflow = _getActiveWorkflow();
         if (workflow is null) return;
-        _catalog.Assign(
+        ModelCatalog.Assign(
             workflow,
             target.NodeId,
             target.PinName,
@@ -179,42 +180,47 @@ public sealed class ModelBrowserWindow : BaseWindow<OomfiApp>
 
     public void RequestRefresh()
     {
-        if (_loading || !_catalog.IsConnected) return;
+        if (_loading || !_net.client.IsConnected) return;
         _loading       = true;
         _lastRefreshAt = Environment.TickCount64 / 1000.0;
-        _catalog.RequestCatalog(AcceptModelCatalog);
+        ModelCatalog.RequestCatalog(AcceptModelCatalog);
     }
 
     public void Refresh() => RequestRefresh();
 
     public void RequestRefreshIfStale(double staleAfterSeconds = 3.0)
     {
-        if (_loading || !_catalog.IsConnected) return;
+        if (_loading || !_net.client.IsConnected) return;
         if (Environment.TickCount64 / 1000.0 - _lastRefreshAt < staleAfterSeconds) return;
         RequestRefresh();
     }
 
-    private void AcceptModelCatalog(IReadOnlyDictionary<string, List<string>> models) =>
+    private void AcceptModelCatalog(IReadOnlyDictionary<string, List<string>> models)
+    {
         _pendingModels = new Dictionary<string, List<string>>(models);
+    }
 
     private void DrainFetch()
     {
         if (_pendingModels is null) return;
-        Models         = _pendingModels;
+        _models.Clear();
+        foreach (var kvp in _pendingModels)
+            _models.Add(kvp.Key, kvp.Value);
+
         _pendingModels = null;
         _loading       = false;
-        if (!Models.ContainsKey(_selectedFolder))
+        if (!_models.ContainsKey(_selectedFolder))
         {
-            ImmutableArray<ModelCatalog.Section> sections = _catalog.GetSections();
+            ImmutableArray<ModelCatalog.Section> sections = ModelCatalog.GetSections();
             _selectedFolder = FirstModelKey() ?? (sections.Length > 0 ? sections[0].Name : _selectedFolder);
         }
-        if (_selectedModel is not null && (!Models.TryGetValue(_selectedFolder, out List<string>? list) || !list.Contains(_selectedModel)))
+        if (_selectedModel is not null && (!_models.TryGetValue(_selectedFolder, out List<string>? list) || !list.Contains(_selectedModel)))
             _selectedModel = null;
     }
 
     private string? FirstModelKey()
     {
-        foreach (string key in Models.Keys)
+        foreach (string key in _models.Keys)
             return key;
         return null;
     }

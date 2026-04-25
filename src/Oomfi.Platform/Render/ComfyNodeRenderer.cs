@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+
 using Vibekit.Canvas;
 using Vibekit.Core.Util;
 using Vibekit.Core.Widgets;
@@ -6,7 +7,7 @@ using Vibekit.Core.Widgets;
 namespace Oomfi.Platform;
 
 /// <summary>
-/// ComfyUI's visual node-render delegate used by Vibekit.Nodes.
+/// ComfyUI's visual node-render delegate used by Vibekit.Widgets.Nodes.
 /// Port of <c>comfy_node_render_delegate.py</c>.
 ///
 /// The delegate keeps ComfyUI's node-local chrome in the platform layer:
@@ -17,40 +18,29 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.comfy.renderer");
 
-    private const float MULTILINE_H           = 80.0f;
+    private const float MULTILINE_H              = 80.0f;
     private const float NODE_IMAGE_PREVIEW_MAX_W = 160.0f;
     private const float NODE_IMAGE_PREVIEW_MAX_H = 110.0f;
 
     private static readonly Color4                      MISSING_NODE_BODY_WASH = new(0.55f, 0.12f, 0.10f, 0.13f);
-    private static readonly (string Text, Color4 Color) MISSING_NODE_BADGE    = ("!", new Color4(0.90f, 0.34f, 0.28f, 1.0f));
+    private static readonly (string Text, Color4 Color) MISSING_NODE_BADGE     = ("!", new Color4(0.90f, 0.34f, 0.28f, 1.0f));
 
     private readonly HashSet<string>                                                   _missingNodeIds      = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (string Title, string Detail)>                 _hoveredBodyBalloons = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (NodeTypeDef TypeDef, NodeDragPolicy? Policy)> _dragPolicyCache     = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (NodeTypeDef TypeDef, bool IsMissing)>         _missingTypeCache    = new(StringComparer.Ordinal);
 
-    private IComfyRenderHost? _host;
-    private NodeImageStore?   _images;
+    private NodeImageStore? _images;
 
-    /// <summary>Bridge app-owned image/history actions into node-local chrome.</summary>
-    public void BindApp(IComfyRenderHost host)
-    {
-        _host = host;
-        _log.TraceEvent("comfy.delegate.bound", $"host={host.GetType().Name}");
-    }
+    private readonly NodeEditorWidget _editor;
+    private readonly ComfyNet         _net;
 
-    /// <summary>
-    /// Hand over the app-constructed <see cref="NodeImageStore"/> so the
-    /// delegate can drive LoadImage previews and picker state directly
-    /// instead of bouncing every call through <see cref="IComfyRenderHost"/>.
-    /// The app still constructs because the store's deps (notifier,
-    /// workspace, registry, gallery drag resolver) all live at app scope;
-    /// ownership of the live instance moves here once the delegate binds.
-    /// </summary>
-    public void BindImages(NodeImageStore images)
+    private sealed record PreviewRecord(object Source, int Width, int Height, string Filename, IntPtr TextureId);
+
+    public ComfyNodeRenderer(NodeEditorWidget editor, ComfyNet net)
     {
-        _images = images;
-        _log.TraceEvent("comfy.delegate.images.bound", "");
+        this._editor = editor;
+        _net    = net;
     }
 
     /// <summary>Frame-thread drain for async image-picker dialogs.</summary>
@@ -60,27 +50,23 @@ public sealed class ComfyNodeRenderer : INodeRenderer
     public void DrainImages() => _images?.Drain();
 
     /// <summary>Exit cleanup — release GPU textures and pending state.</summary>
-    public void ClearImageState() => _images?.ClearState();
+    public void ClearImageState() => _images?.Reset();
 
     public void RefreshPromptShortcutCapture()
     {
-        _host?.ActiveEditorWidget?.Overlays.SyncShortcutCapture();
+        _editor.Overlays.SyncShortcutCapture();
         _log.TraceEvent("comfy.delegate.shortcut.refresh");
     }
 
     public void ReleasePromptShortcutCapture()
     {
-        _host?.ActiveEditorWidget?.Overlays.ReleaseShortcutCapture();
+        _editor.Overlays.ReleaseShortcutCapture();
         _log.TraceEvent("comfy.delegate.shortcut.release");
     }
 
     private static string GetMultilineEditorKey(GraphNode node, PinDef pin) => $"{node.id}:{pin.Name}";
 
     private static string GetWidgetOverlayKey(GraphNode node, PinDef pin) => $"{node.id}:{pin.Name}:widget";
-
-    private NodeEditorWidget? GetActiveEditorWidget() => _host?.ActiveEditorWidget;
-
-    private float GetActiveCanvasZoom() => _host?.ActiveEditorWidget?.Canvas.zoom ?? 1.0f;
 
     private bool IsMissing(NodeTypeDef? typeDef)
     {
@@ -120,16 +106,6 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         return new Vec2(MathF.Max(1.0f, width * scale), MathF.Max(1.0f, height * scale));
     }
 
-    private static PinDef? LoadImagePin(NodeTypeDef typeDef)
-    {
-        for (int i = 0; i < typeDef.Inputs.Count; i++)
-            if (string.Equals(typeDef.Inputs[i].Name, "image", StringComparison.OrdinalIgnoreCase))
-                return typeDef.Inputs[i];
-        for (int i = 0; i < typeDef.Inputs.Count; i++)
-            if (typeDef.Inputs[i].TypeName == "STRING")
-                return typeDef.Inputs[i];
-        return null;
-    }
 
     private bool AcceptGalleryImageDrop(string nid, string pinName)
     {
@@ -141,8 +117,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
             _images.AssignGalleryEntry(nid, pinName, dragId.Value);
             _log.TraceEvent("comfy.delegate.gallery_drop", $"node={nid} pin={pinName} drag_id={dragId.Value}");
             return true;
-        }
-        finally
+        } finally
         {
             ImGui.EndDragDropTarget();
         }
@@ -153,19 +128,59 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         if (!IsMissing(typeDef))
         {
             if (node.typeId.StartsWith("LoadImage", StringComparison.Ordinal))
-                GuiLoadImageBody(node, typeDef);
+                GUI_LoadImageBody(node, typeDef);
             else if (node.typeId.StartsWith("SaveImage", StringComparison.Ordinal))
-                GuiSaveImageBody(node);
+                GUI_SaveImageBody(node);
             return;
         }
         _missingNodeIds.Add(node.id);
     }
 
-    private void GuiLoadImageBody(GraphNode node, NodeTypeDef typeDef)
+    private void GUI_SaveImageBody(GraphNode node)
     {
-        if (_host is null) return;
+        // TODO the "save image" thing is misguided and comes from Save Image node in ComfyUI. Any node that can output image can do this, not just the Save Image node... UNLESS this is a specific drawer for Save Image
+        PreviewRecord? entry = LatestOutputForNode(node.id);
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.TextDisabled("Latest output");
+        if (entry is null || entry.TextureId == IntPtr.Zero || entry.Height <= 0)
+        {
+            ImGui.TextDisabled("Queue a run to pin output here");
+            return;
+        }
+
+        Vec2 size = GetImagePreviewSize(entry.Width, entry.Height);
+        if (ImGui.ImageButton($"##save_image_preview_{node.id}", entry.TextureId, size))
+            RevealOutputEntry(entry.Source, "bench");
+        if (ImGui.IsItemHovered())
+            _hoveredBodyBalloons[node.id] = ("Latest output",
+                string.IsNullOrEmpty(entry.Filename)
+                    ? "Latest generated output from this workflow."
+                    : entry.Filename);
+        if (ImGui.SmallButton($"Bench##save_image_bench_{node.id}"))
+            RevealOutputEntry(entry.Source, "bench");
+        ImGui.SameLine();
+        if (ImGui.SmallButton($"Preview##save_image_preview_button_{node.id}"))
+            RevealOutputEntry(entry.Source, "preview");
+    }
+
+    private void GUI_LoadImageBody(GraphNode node, NodeTypeDef typeDef)
+    {
+        static PinDef? LoadImagePin(NodeTypeDef typeDef)
+        {
+            for (int i = 0; i < typeDef.Inputs.Count; i++)
+                if (string.Equals(typeDef.Inputs[i].Name, "image", StringComparison.OrdinalIgnoreCase))
+                    return typeDef.Inputs[i];
+            for (int i = 0; i < typeDef.Inputs.Count; i++)
+                if (typeDef.Inputs[i].TypeName == "STRING")
+                    return typeDef.Inputs[i];
+            return null;
+        }
+
+        // TODO Save situation idem as above in GUI_SaveImageBody
         PinDef? pin = LoadImagePin(typeDef);
-        if (pin is null) return;
+        if (pin is null)
+            return;
 
         node.@params.TryGetValue(pin.Name, out NodeValue? rawPath);
         rawPath ??= NodeValue.FromLegacyObject(pin.Default);
@@ -194,14 +209,12 @@ public sealed class ComfyNodeRenderer : INodeRenderer
                 AcceptGalleryImageDrop(node.id, pin.Name);
                 if (ImGui.IsItemHovered())
                     _hoveredBodyBalloons[node.id] = ("Input image", imagePath);
-            }
-            else
+            } else
             {
                 ImGui.Button("Loading preview...", new Vec2(NODE_IMAGE_PREVIEW_MAX_W, 0.0f));
                 AcceptGalleryImageDrop(node.id, pin.Name);
             }
-        }
-        else
+        } else
         {
             ImGui.Button("Drop image here", new Vec2(NODE_IMAGE_PREVIEW_MAX_W, 0.0f));
             AcceptGalleryImageDrop(node.id, pin.Name);
@@ -214,35 +227,6 @@ public sealed class ComfyNodeRenderer : INodeRenderer
             ImGui.SameLine();
             ImGui.TextDisabled(pin.Name);
         }
-    }
-
-    private void GuiSaveImageBody(GraphNode node)
-    {
-        if (_host is null) return;
-
-        PreviewRecord? entry = LatestOutputForNode(node.id);
-        ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.TextDisabled("Latest output");
-        if (entry is null || entry.TextureId == IntPtr.Zero || entry.Height <= 0)
-        {
-            ImGui.TextDisabled("Queue a run to pin output here");
-            return;
-        }
-
-        Vec2 size = GetImagePreviewSize(entry.Width, entry.Height);
-        if (ImGui.ImageButton($"##save_image_preview_{node.id}", entry.TextureId, size))
-            RevealOutputEntry(entry.Source, "bench");
-        if (ImGui.IsItemHovered())
-            _hoveredBodyBalloons[node.id] = ("Latest output",
-                string.IsNullOrEmpty(entry.Filename)
-                    ? "Latest generated output from this workflow."
-                    : entry.Filename);
-        if (ImGui.SmallButton($"Bench##save_image_bench_{node.id}"))
-            RevealOutputEntry(entry.Source, "bench");
-        ImGui.SameLine();
-        if (ImGui.SmallButton($"Preview##save_image_preview_button_{node.id}"))
-            RevealOutputEntry(entry.Source, "preview");
     }
 
     public object? GUI_Pin(PinDef pin, bool connected)
@@ -354,10 +338,8 @@ public sealed class ComfyNodeRenderer : INodeRenderer
                 string text = ComfyParamSurfaceHelpers.DisplayString(comfyVal);
                 if (pin.Multiline)
                 {
-                    NodeEditorWidget? widget = GetActiveEditorWidget();
-                    if (widget is null) return false;
                     TextEditorChrome? chrome = pin.WidgetEmbedsLabel ? new TextEditorChrome(pin.Name) : null;
-                    widget.Overlays.ReserveTextEditor(
+                    _editor.Overlays.ReserveTextEditor(
                         GetMultilineEditorKey(node, pin),
                         node.id,
                         pin.Name,
@@ -366,8 +348,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
                         height: pin.MultilineHeight is > 0.0f ? pin.MultilineHeight.Value : MULTILINE_H,
                         chrome: chrome,
                         shortcutHook: GetPromptEditorShortcut);
-                }
-                else
+                } else
                     return ReserveWidgetOverlay(node, pin, comfyVal, setParam, ImGuiMouseCursor.TextInput);
                 return true;
             }
@@ -405,13 +386,11 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         if (pin.TypeName == "BOOLEAN") return comfyValue is ComfyValue.Bool { Value: true } ? "true" : "false";
         if (pin.TypeName == "FLOAT")
         {
-            try { return ComfyWidgets.CoerceFloat(comfyValue).ToString("F3"); }
-            catch (Exception e) when (e is FormatException or InvalidCastException or OverflowException) { return null; }
+            try { return ComfyWidgets.CoerceFloat(comfyValue).ToString("F3"); } catch (Exception e) when (e is FormatException or InvalidCastException or OverflowException) { return null; }
         }
         if (pin.TypeName == "INT")
         {
-            try { return ComfyWidgets.CoerceInt(comfyValue).ToString(); }
-            catch (Exception e) when (e is FormatException or InvalidCastException or OverflowException) { return null; }
+            try { return ComfyWidgets.CoerceInt(comfyValue).ToString(); } catch (Exception e) when (e is FormatException or InvalidCastException or OverflowException) { return null; }
         }
         if (pin.TypeName == "STRING")
         {
@@ -438,8 +417,8 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         }
 
         string? nid            = overlayHost.NodeId;
-        bool hasMissing     = _missingNodeIds.Contains(nid);
-        bool hasBodyBalloon = _hoveredBodyBalloons.ContainsKey(nid);
+        bool    hasMissing     = _missingNodeIds.Contains(nid);
+        bool    hasBodyBalloon = _hoveredBodyBalloons.ContainsKey(nid);
         if (!hasMissing && !hasBodyBalloon) return;
 
         NodeState? state = overlayHost.Scene.Node(nid);
@@ -485,9 +464,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         ImGuiMouseCursor? hoveredCursor = null,
         float? reservedH = null)
     {
-        NodeEditorWidget? widget = GetActiveEditorWidget();
-        if (widget is null) return false;
-        widget.Overlays.ReserveControl(
+        _editor.Overlays.ReserveControl(
             GetWidgetOverlayKey(node, pin),
             node.id,
             value is null ? NodeValue.NullValue : WorkflowGraph.ToNodeValue(value),
@@ -505,12 +482,11 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         ComfyValue? value,
         Action<string, NodeValue> setParam)
     {
-        NodeEditorWidget? widget = GetActiveEditorWidget();
-        if (widget is null) return false;
-        float zoom = GetActiveCanvasZoom();
-        (float pinColW, float labelW, float inlineGap, float rowGap) = ComfyDynamicComboRender.GetDynamicComboLaneMetrics(node.id, widget);
-        ComfyDynamicComboRender.DynamicComboBranchLayout layout = ComfyDynamicComboRender.CalcDynamicComboBranchLayout(pin, value, rowGap, zoom);
-        widget.Overlays.ReserveControl(
+        (float pinColW, float labelW, float inlineGap, float rowGap) = ComfyDynamicComboRender.GetDynamicComboLaneMetrics(node.id, _editor);
+        ComfyDynamicComboRender.DynamicComboBranchLayout layout =
+            ComfyDynamicComboRender.CalcDynamicComboBranchLayout(pin, value, rowGap, _editor.Canvas.zoom);
+
+        _editor.Overlays.ReserveControl(
             GetWidgetOverlayKey(node, pin),
             node.id,
             value is null ? NodeValue.NullValue : WorkflowGraph.ToNodeValue(value),
@@ -524,7 +500,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
             value,
             ImGui.GetItemRectMin(),
             layout,
-            widget);
+            _editor);
         return true;
     }
 
@@ -555,8 +531,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
                 return;
             }
             state.CaptureActive = GuiOverlayPinValue(pin, WorkflowGraph.ToComfyValue(state.Value), wid, state.SetParam);
-        }
-        finally
+        } finally
         {
             ImGui.PopItemWidth();
         }
@@ -601,9 +576,9 @@ public sealed class ComfyNodeRenderer : INodeRenderer
             default:
             {
                 if (pin.Options is not { Count: > 0 }) return false;
-                string preview                      = ComfyParamSurfaceHelpers.DisplayString(value);
+                string preview                   = ComfyParamSurfaceHelpers.DisplayString(value);
                 if (preview.Length == 0) preview = pin.Options[0];
-                bool capture                      = false;
+                bool capture                     = false;
                 if (ImGui.BeginCombo(wid, preview))
                 {
                     capture = true;
@@ -612,13 +587,12 @@ public sealed class ComfyNodeRenderer : INodeRenderer
                         for (int i = 0; i < pin.Options.Count; i++)
                         {
                             string item     = pin.Options[i];
-                            bool selected = item == preview;
+                            bool   selected = item == preview;
                             if (ImGui.Selectable(item, selected))
                                 setParam?.Invoke(pin.Name, new NodeValue.Text(item));
                             if (selected) ImGui.SetItemDefaultFocus();
                         }
-                    }
-                    finally
+                    } finally
                     {
                         ImGui.EndCombo();
                     }
@@ -632,12 +606,12 @@ public sealed class ComfyNodeRenderer : INodeRenderer
     {
         string[] parts = key.Split(':');
         if (parts.Length < 3) return null;
-        string               nodeId  = parts[0];
-        string               pinName = parts[1];
-        NodeEditorWidget? widget  = GetActiveEditorWidget();
-        GraphNode?        node    = widget?.Model.GetNode(nodeId);
-        if (node is null || widget is null) return null;
-        NodeTypeDef? tdef = widget.Model.GetNodeType(node.typeId);
+        string     nodeId  = parts[0];
+        string     pinName = parts[1];
+        GraphNode? node    = _editor?.Model.GetNode(nodeId);
+        if (node is null || _editor is null)
+            return null;
+        NodeTypeDef? tdef = _editor.Model.GetNodeType(node.typeId);
         if (tdef is null) return null;
         for (int i = 0; i < tdef.Inputs.Count; i++)
             if (tdef.Inputs[i].Name == pinName)
@@ -691,7 +665,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 
     private PreviewRecord? LatestOutputForNode(string nid)
     {
-        ComfyRenderImage? source = _host?.LatestOutputForNode(nid);
+        ComfyRenderImage? source = _net.outputs.GetLatestOutput(nid);
         if (source is null) return null;
         return new PreviewRecord(
             source.Source,
@@ -703,11 +677,9 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 
     private void RevealOutputEntry(object entry, string target)
     {
-        if (_host is null) return;
-        _host.RevealOutputEntry(
-            new ComfyRenderImage(entry, 0, 0, string.Empty, IntPtr.Zero),
-            target);
+        // _host.RevealOutputEntry(
+        //     new ComfyRenderImage(entry, 0, 0, string.Empty, IntPtr.Zero),
+        //     target);
     }
 
-    private sealed record PreviewRecord(object Source, int Width, int Height, string Filename, IntPtr TextureId);
 }

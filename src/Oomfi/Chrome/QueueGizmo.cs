@@ -40,44 +40,50 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
     private const float SECTION_GAP_PX = 8.0f;
     private const float PADDING_PX     = 20.0f;
 
-    private AppNet?                _server;
-    private WorkflowOutputHistory? _outputHistory;
-    private WorkflowLabelFn        _workflowLabel = _ => "";
-    private int                    _maxPending    = 5;
+    private ComfyNet?       _server;
+    private NodeOutputStore?   _outputHistory;
+    private WorkflowLabelFn _workflowLabel = _ => "";
+    private int             _maxPending    = 5;
 
     public void Bind(object target)
     {
         if (target is not GizmoBindArgs args || args.Values.Count < 3) return;
-        if (args.Values[0] is not AppNet server) return;
-        if (args.Values[1] is not WorkflowOutputHistory outputHistory) return;
+        if (args.Values[0] is not ComfyNet server) return;
+        if (args.Values[1] is not NodeOutputStore outputHistory) return;
         if (args.Values[2] is not WorkflowLabelFn workflowLabel) return;
         Bind(server, outputHistory, workflowLabel);
     }
 
-    public void Bind(AppNet server, WorkflowOutputHistory outputHistory, WorkflowLabelFn workflowLabel)
+    public void Bind(ComfyNet server, NodeOutputStore nodeOutputs, WorkflowLabelFn workflowLabel)
     {
         _server        = server;
-        _outputHistory = outputHistory;
+        _outputHistory = nodeOutputs;
         _workflowLabel = workflowLabel;
         log.TraceEvent("queue.gizmo.bound", $"address={server.Address}");
     }
 
     private QueuePeekState? PeekState()
     {
-        AppNet? liveServer = _server;
+        ComfyNet? liveServer = _server;
         if (liveServer is null) return null;
-        ServerExecutionView view = liveServer.ExecutionView();
-        return QueuePeek.BuildState(new ExecViewAdapter(view), liveServer.QueueStatus);
+        return QueuePeek.BuildState(liveServer.ExecutionView(), liveServer.QueueStatus);
     }
 
-    // Structural adapter: ServerExecutionView lives in Oomfi.Platform and
-    // can't know about Oomfi.IQueueLiveView (dep flows the other way), so
-    // the queue gizmo bridges the two with this tiny record.
-    private sealed record ExecViewAdapter(ServerExecutionView V) : IQueueLiveView
+    // GUI
+    // ----------------------------------------
+
+    public override bool GUI_Config()
     {
-        public bool    Executing      => V.Executing;
-        public int     QueueRemaining => V.QueueRemaining;
-        public string? PromptId       => V.PromptId;
+        bool changed = false;
+        ig.TextDisabled("Peek density");
+        ig.SetNextItemWidth(120);
+        int v = _maxPending;
+        if (ig.DragInt("Max pending", ref v, 0.2f, PENDING_MIN, PENDING_MAX, "%d"))
+        {
+            _maxPending = Math.Clamp(v, PENDING_MIN, PENDING_MAX);
+            changed     = true;
+        }
+        return changed;
     }
 
     private float MeasureHeightPx(QueuePeekState? state)
@@ -98,19 +104,6 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
         return new GizmoSize(width, height);
     }
 
-    public override bool GuiConfig()
-    {
-        bool changed = false;
-        ig.TextDisabled("Peek density");
-        ig.SetNextItemWidth(120);
-        int v = _maxPending;
-        if (ig.DragInt("Max pending", ref v, 0.2f, PENDING_MIN, PENDING_MAX, "%d"))
-        {
-            _maxPending = Math.Clamp(v, PENDING_MIN, PENDING_MAX);
-            changed     = true;
-        }
-        return changed;
-    }
 
     // Keys derived via nameof(QueueGizmoConfig.*) so the schema record in
     // QueueGizmoConfig.cs is the single source of truth for serialized names.
@@ -129,9 +122,9 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
 
     public override void Draw(GizmoContext ctx)
     {
-        AppNet?                liveServer = _server;
-        WorkflowOutputHistory? history    = _outputHistory;
-        QueuePeekState?        state      = PeekState();
+        ComfyNet?       liveServer = _server;
+        NodeOutputStore?   history    = _outputHistory;
+        QueuePeekState? state      = PeekState();
         if (liveServer is null || history is null || state is null || !state.Visible) return;
 
         float widthPx = Math.Max(120.0f, (ctx.Right - ctx.Left) * ctx.ScaleX);
@@ -155,25 +148,5 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
             _workflowLabel,
             promptId => RunLabelFor(history, promptId),
             maxPending: _maxPending);
-    }
-
-    private static IRunLabel? RunLabelFor(WorkflowOutputHistory history, string? promptId)
-    {
-        PromptRun? run = history.RunForPrompt(promptId);
-        return run is null ? null : new PromptRunLabel(run);
-    }
-
-    private sealed class PromptRunLabel : IRunLabel
-    {
-        private readonly PromptRun _run;
-
-        public PromptRunLabel(PromptRun run)
-        {
-            _run = run;
-        }
-
-        public string  WorkflowLabel => _run.WorkflowLabel;
-        public string? WorkflowId    => _run.WorkflowId;
-        public string  Status        => _run.Status;
     }
 }

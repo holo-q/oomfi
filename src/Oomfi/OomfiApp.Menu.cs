@@ -1,4 +1,5 @@
 using ImGuiNET;
+
 using Vibekit.Platform.Menus;
 using Vibekit.Tracing;
 
@@ -24,8 +25,37 @@ public partial class OomfiApp
     {
         _log.TraceEvent(
             "app.menu.action",
-            $"action={action} workflow={_workspace?.ActiveId ?? ""} " +
-            $"connected={_net?.IsConnected ?? false}{(extra.Length == 0 ? "" : " " + extra)}");
+            $"action={action} workflow={workspace?.ActiveID ?? ""} " +
+            $"connected={net?.IsConnected ?? false}{(extra.Length == 0 ? "" : " " + extra)}");
+    }
+
+    // ── Enabled-when predicates used by MenuCommand attributes ───────────
+
+    public bool IsWorkflowActive() => workspace?.Active is not null;
+    public bool HasActiveTab() => workspace?.ActiveID is not null;
+    public bool IsConnected() => net?.IsConnected ?? false;
+    public bool IsDisconnected() => !IsConnected();
+    public bool DevUiEnabled() => devUiEnabled;
+    public bool CtrlShiftHeld() => ig.GetIO().KeyCtrl && ig.GetIO().KeyShift;
+
+    // ── Bar widget ───────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Render the live workflow tab strip in the menu bar. Port of Python
+    /// ``_gui_menu_tabs``.
+    /// </summary>
+    private void GUI_MenuTabs()
+    {
+        ig.Separator();
+        List<(string ID, string Name)> items = workspace.Tabs.Select(t => (t.ID, t.Name)).ToList();
+        // TODO[integration]: tab_strip widget. TabStrip.Render(…) isn't in
+        // Vibekit.Core.Widgets yet — sibling worker owns the port. When it
+        // lands restore:
+        //   var clicked = TabStrip.Render("workflows", items,
+        //       _workspace.ActiveID ?? "", onClose: _workspace.Close,
+        //       onAdd: _workspace.New);
+        //   if (clicked is not null) { ...; _workspace.Activate(clicked); }
+        _ = items;
     }
 
     // ── Decorated menu commands ──────────────────────────────────────────
@@ -42,9 +72,18 @@ public partial class OomfiApp
     [MenuCommand("File/Save", Icon = "floppy-disk", EnabledWhen = nameof(IsWorkflowActive))]
     public void SaveFile()
     {
-        TraceMenuAction("file.save",
-            $"save_path={_workspace?.LastSavePath ?? ""}");
-        _fileOps?.Save();
+        TraceMenuAction("file.save", $"save_path={workspace?.LastSavePath ?? ""}");
+        WorkflowGraph? workflow = workspace.Workflow;
+        if (workflow is null) return;
+        string? path = workspace.LastSavePath;
+        if (string.IsNullOrEmpty(path))
+        {
+            _log.TraceEvent("workflow.save.routed", "save_as");
+            SaveAs();
+            return;
+        }
+        _log.TraceEvent("workflow.save.routed", $"save path={path}");
+        SaveTo(path);
     }
 
     [MenuCommand("File/Save As...", Icon = "file-export", EnabledWhen = nameof(IsWorkflowActive))]
@@ -58,16 +97,16 @@ public partial class OomfiApp
     public void NewWorkflow()
     {
         TraceMenuAction("file.new_workflow");
-        _workspace?.New();
+        workspace?.New();
     }
 
     [MenuCommand("File/Close Tab", Icon = "xmark", EnabledWhen = nameof(HasActiveTab))]
     public void CloseTab()
     {
-        if (_workspace?.ActiveId is { } activeId)
+        if (workspace?.ActiveID is { } activeId)
         {
             TraceMenuAction("file.close_tab", $"target={activeId}");
-            _workspace.Close(activeId);
+            workspace.Close(activeId);
         }
     }
 
@@ -75,48 +114,48 @@ public partial class OomfiApp
     public void QueuePrompt()
     {
         TraceMenuAction("workflow.queue_prompt");
-        _net?.QueuePrompt();
+        net?.QueuePrompt();
     }
 
     [MenuCommand("Server/Connect", Icon = "plug", EnabledWhen = nameof(IsDisconnected))]
     public void ConnectServer()
     {
         TraceMenuAction("server.connect");
-        _net?.Connect();
+        net?.Connect();
     }
 
     [MenuCommand("Server/Disconnect", Icon = "plug-circle-xmark", EnabledWhen = nameof(IsConnected))]
     public void DisconnectServer()
     {
         TraceMenuAction("server.disconnect");
-        _net?.Disconnect();
+        net?.Disconnect();
     }
 
     [MenuCommand("Server/Refresh Panels", Icon = "rotate", EnabledWhen = nameof(IsConnected))]
     public void RefreshServerPanels()
     {
         TraceMenuAction("server.refresh_panels");
-        _net?.RefreshPanels();
+        net?.RefreshPanels();
     }
 
     [MenuCommand("Server/Free Memory", Icon = "memory", EnabledWhen = nameof(IsConnected))]
     public void FreeMemory()
     {
         TraceMenuAction("server.free_memory");
-        _net?.FreeMemory();
+        net?.FreeMemory();
     }
 
     [MenuCommand("Server/Clear Server History", Icon = "eraser", EnabledWhen = nameof(IsConnected))]
     public void ClearServerHistory()
     {
         TraceMenuAction("server.clear_history");
-        _net?.ClearHistory();
+        net?.ClearHistory();
     }
 
     [MenuCommand("Edit/Preferences", Icon = "gear")]
     public void OpenPreferences()
     {
-        if (_windowset?.prefs is { } w)
+        if (new AppWindowSet(w1 => OpenWindow(w1))?.prefs is { } w)
         {
             TraceMenuAction("edit.open_preferences", "window=Preferences");
             OpenWindow(w);
@@ -175,47 +214,17 @@ public partial class OomfiApp
     public void Undo()
     {
         TraceMenuAction("edit.undo");
-        _workspace?.Undoable?.Undo();
+        workspace?.Active.Undo.Undo();
     }
 
     [MenuCommand("Edit/Redo", Icon = "rotate-right")]
     public void Redo()
     {
         TraceMenuAction("edit.redo");
-        _workspace?.Undoable?.Redo();
+        workspace?.Active.Undo.Redo();
     }
 
     // File/Quit menu binding lives on the real Quit() in OomfiApp.cs —
     // the App+Gui merge collapsed what used to be two classes into one
     // partial, so the shadow is gone. One method, one command, one entry.
-
-    // ── Enabled-when predicates used by MenuCommand attributes ───────────
-
-    public bool IsWorkflowActive() => _workspace?.Workflow is not null;
-    public bool HasActiveTab() => _workspace?.ActiveId is not null;
-    public bool IsConnected() => _net?.IsConnected ?? false;
-    public bool IsDisconnected() => !IsConnected();
-    public bool DevUiEnabled() => devUiEnabled;
-    public bool CtrlShiftHeld() => ig.GetIO().KeyCtrl && ig.GetIO().KeyShift;
-
-    // ── Bar widget ───────────────────────────────────────────────────────
-
-    /// <summary>
-    /// Render the live workflow tab strip in the menu bar. Port of Python
-    /// ``_gui_menu_tabs``.
-    /// </summary>
-    private void GuiMenuTabs()
-    {
-        if (_workspace is null) return;
-        ig.Separator();
-        List<(string ID, string Name)> items = _workspace.Tabs.Select(t => (ID: t.ID, Name: t.name)).ToList();
-        // TODO[integration]: tab_strip widget. TabStrip.Render(…) isn't in
-        // Vibekit.Core.Widgets yet — sibling worker owns the port. When it
-        // lands restore:
-        //   var clicked = TabStrip.Render("workflows", items,
-        //       _workspace.ActiveId ?? "", onClose: _workspace.Close,
-        //       onAdd: _workspace.New);
-        //   if (clicked is not null) { ...; _workspace.Activate(clicked); }
-        _ = items;
-    }
 }

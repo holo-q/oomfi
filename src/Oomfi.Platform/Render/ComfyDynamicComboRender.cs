@@ -233,7 +233,7 @@ public static class ComfyDynamicComboRender
             }
         }
 
-        // TODO[integration]: waiting on Vibekit.Nodes.CanvasOverlayManager.RenderNodeOverlay
+        // TODO[integration]: waiting on Vibekit.Widgets.Nodes.CanvasOverlayManager.RenderNodeOverlay
         // and EditorWidgets.DrawInputRow to restore Python's
         // gui_dynamic_combo_overlay_control screen-space overlay path; see
         // comfy_dynamic_combo_render.py:211.

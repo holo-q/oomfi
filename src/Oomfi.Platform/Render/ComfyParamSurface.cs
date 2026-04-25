@@ -16,20 +16,21 @@ namespace Oomfi.Platform;
 /// </summary>
 public class ComfyParamSurface
 {
-    private static readonly TraceLogger log           = TraceLogger.Get("oomfi.comfy.params");
-    private const           float       OWNED_MULTILINE_H = 120.0f;
-    private const           long        INT32_MIN        = int.MinValue;
-    private const           long        INT32_MAX        = int.MaxValue;
+    private static readonly TraceLogger log = TraceLogger.Get("oomfi.comfy.params");
+
+    private const float OWNED_MULTILINE_H = 120.0f;
+    private const long  INT32_MIN         = int.MinValue;
+    private const long  INT32_MAX         = int.MaxValue;
 
     private readonly Dictionary<string, string> _multilineEditors = new(StringComparer.Ordinal);
     private readonly HashSet<string>            _seenEditorKeys   = new(StringComparer.Ordinal);
 
-    public string        SurfaceId       { get; }
+    public string        SurfaceID       { get; }
     public Func<string?> WorkflowScopeFn { get; }
 
     public ComfyParamSurface(string surfaceId, Func<string?> workflowScopeFn)
     {
-        SurfaceId       = surfaceId;
+        SurfaceID       = surfaceId;
         WorkflowScopeFn = workflowScopeFn;
     }
 
@@ -67,42 +68,33 @@ public class ComfyParamSurface
                     ImGui.TextWrapped(value is not null && ComfyParamSurfaceHelpers.DisplayString(value).Length > 0
                         ? ComfyParamSurfaceHelpers.DisplayString(value)
                         : "(empty)");
-                }
-                finally
+                } finally
                 {
                     ImGui.EndDisabled();
                 }
-            }
-            else if (HasDynamicComboOptions(pin))
+            } else if (HasDynamicComboOptions(pin))
             {
                 ComfyDynamicComboRender.GuiDynamicCombo(ctx, pin);
-            }
-            else if (pin.Options is not null)
+            } else if (pin.Options is not null)
             {
                 GuiCombo(ctx, pin.Name, value, pin.Options);
-            }
-            else if (pin.TypeName == "STRING")
+            } else if (pin.TypeName == "STRING")
             {
                 GuiString(ctx, pin.Name, value, pin);
-            }
-            else if (pin.TypeName == "FLOAT")
+            } else if (pin.TypeName == "FLOAT")
             {
                 GuiFloat(ctx, pin.Name, value, pin);
-            }
-            else if (pin.TypeName == "INT")
+            } else if (pin.TypeName == "INT")
             {
                 GuiInt(ctx, pin.Name, value, pin);
-            }
-            else if (pin.TypeName == "BOOLEAN")
+            } else if (pin.TypeName == "BOOLEAN")
             {
                 GuiBool(ctx, pin.Name, value);
-            }
-            else
+            } else
             {
                 ImGui.TextDisabled(ComfyParamSurfaceHelpers.DisplayString(value));
             }
-        }
-        catch (Exception exc)
+        } catch (Exception exc)
         {
             log.TraceErr("params.widget.failed", $"node={ctx.NodeId} pin={pin.Name} type={pin.TypeName} error={exc.GetType().Name}");
             ImGui.BeginDisabled();
@@ -111,8 +103,7 @@ public class ComfyParamSurface
                 ImGui.TextWrapped(value is not null && ComfyParamSurfaceHelpers.DisplayString(value).Length > 0
                     ? ComfyParamSurfaceHelpers.DisplayString(value)
                     : "(widget error)");
-            }
-            finally
+            } finally
             {
                 ImGui.EndDisabled();
             }
@@ -122,7 +113,7 @@ public class ComfyParamSurface
     private string MultilineEditorKey(ParamEditContext ctx, string key)
     {
         string workflowScope = WorkflowScopeFn() ?? $"host:{ctx.Host.GetHashCode():x}";
-        return $"{SurfaceId}:{workflowScope}:{ctx.NodeId}:{key}";
+        return $"{SurfaceID}:{workflowScope}:{ctx.NodeId}:{key}";
     }
 
     private string SyncMultilineEditor(ParamEditContext ctx, string key, string value)
@@ -153,13 +144,12 @@ public class ComfyParamSurface
             for (int i = 0; i < options.Count; i++)
             {
                 string option   = options[i];
-                bool selected = option == preview;
+                bool   selected = option == preview;
                 if (ImGui.Selectable(option, selected))
                     CommitParam(ctx, key, new ComfyValue.Text(option));
                 if (selected) ImGui.SetItemDefaultFocus();
             }
-        }
-        finally
+        } finally
         {
             ImGui.EndCombo();
         }
@@ -223,8 +213,8 @@ public class ComfyParamSurface
 
             if (key.Contains("seed", StringComparison.OrdinalIgnoreCase))
             {
-                long seedLo                  = (long)(pin.MinValue ?? 0.0f);
-                long seedHi                  = (long)(pin.MaxValue ?? Math.Max(seedLo, INT32_MAX));
+                long seedLo                 = (long)(pin.MinValue ?? 0.0f);
+                long seedHi                 = (long)(pin.MaxValue ?? Math.Max(seedLo, INT32_MAX));
                 if (seedHi < seedLo) seedHi = Math.Max(seedLo, INT32_MAX);
                 ImGui.SameLine();
                 if (ImGui.Button("Rand##seed"))

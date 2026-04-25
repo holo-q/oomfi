@@ -242,10 +242,10 @@ public partial class OomfiApp {
     };
 
     private static IReadOnlyList<string> NodesLayoutWindows { get; } =
-        _nodesLayoutBlueprint.OpenWindows.Select(t => GetLayoutWindowName(t)).ToList();
+        _nodesLayoutBlueprint.OpenWindows.Select(GetLayoutWindowName).ToList();
 
     private static IReadOnlyList<string> BenchLayoutWindows { get; } =
-        _benchLayoutBlueprint.OpenWindows.Select(t => GetLayoutWindowName(t)).ToList();
+        _benchLayoutBlueprint.OpenWindows.Select(GetLayoutWindowName).ToList();
 
     public static IReadOnlyDictionary<string, LayoutBlueprint> BuiltinLayoutBlueprints { get; } =
         new Dictionary<string, LayoutBlueprint> {

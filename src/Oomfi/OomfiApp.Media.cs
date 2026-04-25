@@ -17,19 +17,19 @@ public partial class OomfiApp {
     private TextureStore _textures;
 
     public ComfyRenderImage? LatestOutputForNode(string nodeId) {
-        OutputEntry? entry = _outputHistory?.LatestOutputForNode(_workspace?.ActiveId, nodeId);
+        NodeOutput? entry = nodeOutputs?.GetLatestOutput(workspace?.ActiveId, nodeId);
         return entry is null
             ? null
             : new ComfyRenderImage(
                 entry,
-                entry.Width,
-                entry.Height,
-                entry.Filename,
-                (IntPtr)entry.TextureId);
+                entry.width,
+                entry.height,
+                entry.filename,
+                (IntPtr)entry.textureID);
     }
 
     public void RevealOutputEntry(ComfyRenderImage output, string target) {
-        if (output.Source is OutputEntry entry)
-            _workspace?.RevealOutputEntry(entry, target);
+        if (output.Source is NodeOutput entry)
+            workspace?.RevealOutputEntry(entry, target);
     }
 }

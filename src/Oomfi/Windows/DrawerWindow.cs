@@ -89,17 +89,17 @@ public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
 
     private void TraceWorkflowTarget(WorkflowGraph? workflow)
     {
-        string? workflowId = App.ActiveWorkflowId;
-        if (_lastWorkflowTrace == workflowId) return;
+        string? wid = App.ActiveWorkflowId;
+        if (_lastWorkflowTrace == wid) return;
         int nodeCount = workflow?.GetNodes().Count ?? 0;
         _log.TraceTransition(
             "drawer.workflow",
             _lastWorkflowTrace ?? "<none>",
-            workflowId ?? "<none>");
+            wid ?? "<none>");
         _log.TraceEvent(
             "drawer.workflow.target",
-            $"workflow_id={workflowId ?? "<none>"} label={App.Workspace.GetLabel(workflowId)} node_count={nodeCount}");
-        _lastWorkflowTrace = workflowId;
+            $"workflow_id={wid ?? "<none>"} label={App.Workspace.GetLabel(wid)} node_count={nodeCount}");
+        _lastWorkflowTrace = wid;
     }
 
     private void GuiSettingsPopup()

@@ -23,8 +23,8 @@
   <ItemGroup>
     <!-- Platform needs the full vibekit window+canvas+nodes+tracing stack. -->
     <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Core\Vibekit.Core.csproj"/>
-    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Canvas\Vibekit.Canvas.csproj"/>
-    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Nodes\Vibekit.Nodes.csproj"/>
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Widgets.Canvas\Vibekit.Widgets.Canvas.csproj" />
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Widgets.Nodes\Vibekit.Widgets.Nodes.csproj" />
     <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Tracing\Vibekit.Tracing.csproj"/>
     <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Platform\Vibekit.Platform.csproj"/>
   </ItemGroup>

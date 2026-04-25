@@ -1,5 +1,3 @@
-using Vibekit.Platform.Layout;
-
 namespace Oomfi;
 
 /// <summary>Global-first output history with workflow drill-down.</summary>
@@ -10,18 +8,18 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindow.State, OomfiApp>
     /// <summary>Per-window layout state stored under the window's layout slot.</summary>
     public class State
     {
-        public string scope          = "global";
-        public string presentation   = "table";
-        public string primaryAction  = "select_output";
-        public string shiftAction    = "show_on_bench";
+        public string scope         = "global";
+        public string presentation  = "table";
+        public string primaryAction = "select_output";
+        public string shiftAction   = "show_on_bench";
     }
 
     // Pre-extracted label arrays for ig.Combo. Source lists are static
     // readonly on HistorySurface, so these materialize once at class init
     // instead of once per frame per combo (was 3x string[] + 2x string[]
     // allocations per GuiToolbar call).
-    private static readonly string[] _scopeLabels        = ToArray(HistorySurface.SCOPES);
-    private static readonly string[] _presentationLabels = ToArray(HistorySurface.PRESENTATIONS);
+    private static readonly string[] _scopeLabels        = ToArray(HistoryUI.SCOPES);
+    private static readonly string[] _presentationLabels = ToArray(HistoryUI.PRESENTATIONS);
     private static readonly string[] _actionLabels       = ExtractActionLabels();
 
     private static string[] ToArray(IReadOnlyList<string> source)
@@ -33,24 +31,16 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindow.State, OomfiApp>
 
     private static string[] ExtractActionLabels()
     {
-        IReadOnlyList<(string Name, string Label)> actions = HistorySurface.ACTIONS;
+        IReadOnlyList<(string Name, string Label)> actions = HistoryUI.ACTIONS;
         string[]                                   result  = new string[actions.Count];
         for (int i = 0; i < actions.Count; i++) result[i]  = actions[i].Label;
         return result;
     }
 
-    private readonly HistorySurfaceContext _ctx;
-
     public override string  Title => "History";
     public override string? Icon  => null;
 
-    public HistoryWindow(OomfiApp app) : base(app)
-    {
-        _ctx = new HistorySurfaceContext(
-            app.OutputHistory,
-            app.Workspace,
-            () => app.Workspace.ActiveId);
-    }
+    public HistoryWindow(OomfiApp app) : base(app) { }
 
     public override void GUI_Inside()
     {
@@ -65,14 +55,13 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindow.State, OomfiApp>
         // oomfi/src/Oomfi.Platform/Client/Surfaces/HistorySurface.cs. The
         // window now passes the same context/action contract as python
         // history_window.py; the shared surface must finish querying/rendering.
-        HistorySurface.GUI(_ctx,
-            "history_window",
+        HistoryUI.GUI("history_window",
             state.scope,
             state.presentation,
             state.primaryAction,
             state.shiftAction,
             empty,
-            App.Net.DeleteHistoryEntry);
+            App.net.DeleteHistoryEntry);
     }
 
     private void SetScope(string value)
@@ -105,9 +94,9 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindow.State, OomfiApp>
 
     private void GUI_Toolbar()
     {
-        GUI_Choice("Scope", state.scope, HistorySurface.SCOPES, _scopeLabels, SetScope);
+        GUI_Choice("Scope", state.scope, HistoryUI.SCOPES, _scopeLabels, SetScope);
         ig.SameLine();
-        GUI_Choice("Presentation", state.presentation, HistorySurface.PRESENTATIONS, _presentationLabels, SetPresentation);
+        GUI_Choice("Presentation", state.presentation, HistoryUI.PRESENTATIONS, _presentationLabels, SetPresentation);
         ig.SameLine();
         GUI_ActionChoice("Primary click", state.primaryAction, SetPrimaryAction);
         ig.SameLine();
@@ -141,12 +130,12 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindow.State, OomfiApp>
     }
 
     /// <summary>
-    /// Render a combo over <see cref="HistorySurface.ACTIONS"/>. Uses the
+    /// Render a combo over <see cref="HistoryUI.ACTIONS"/>. Uses the
     /// hoisted label array so the toolbar stays allocation-free per frame.
     /// </summary>
     private static void GUI_ActionChoice(string label, string current, Action<string> onChanged)
     {
-        IReadOnlyList<(string Name, string Label)> actions = HistorySurface.ACTIONS;
+        IReadOnlyList<(string Name, string Label)> actions = HistoryUI.ACTIONS;
 
         int index = 0;
         for (int i = 0; i < actions.Count; i++)

@@ -18,8 +18,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Core\Vibekit.Core.csproj"/>
-    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Canvas\Vibekit.Canvas.csproj"/>
-    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Nodes\Vibekit.Nodes.csproj"/>
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Widgets.Canvas\Vibekit.Widgets.Canvas.csproj" />
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Widgets.Nodes\Vibekit.Widgets.Nodes.csproj" />
     <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Tracing\Vibekit.Tracing.csproj"/>
     <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Platform\Vibekit.Platform.csproj"/>
     <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Platform.Menus.Sourcegen\Vibekit.Platform.Menus.Sourcegen.csproj"
@@ -27,6 +27,10 @@
                       ReferenceOutputAssembly="false"
                       PrivateAssets="all"/>
     <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Platform.Keybinds.Sourcegen\Vibekit.Platform.Keybinds.Sourcegen.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all"/>
+    <ProjectReference Include="..\..\..\vibekit\src\Vibekit.Platform.Actions.Sourcegen\Vibekit.Platform.Actions.Sourcegen.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false"
                       PrivateAssets="all"/>

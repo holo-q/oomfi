@@ -2,12 +2,18 @@ namespace Oomfi;
 
 /// <summary>
 /// Declares a method as a menu-bar command with a slash-separated path
-/// (e.g. "File/Quit", "Edit/Undo"). Consumed by the menu manager to build
-/// the top menu bar and dispatch ImGui menu clicks.
+/// (e.g. "File/Quit", "Edit/Undo"). Consumed by two source generators:
 ///
-/// Port-phase stub: the router that reflects on this attribute lives in
-/// <c>OomfiApp.Menu.cs</c> (TraceMenuAction + the enabled-when helpers).
-/// The full binding pass will land when MenuManager is fully ported.
+///   * <c>Vibekit.Platform.Menus.Sourcegen</c> — emits
+///     <c>BuildGeneratedMenu</c> into the partial class, wiring the menu
+///     tree at compile time.
+///   * <c>Vibekit.Platform.Actions.Sourcegen</c> — emits
+///     <c>RegisterGeneratedActions</c>, feeding the keybind/palette
+///     action-spec registry. Methods with non-empty <c>Path</c> and
+///     <c>Icon</c> contribute; methods missing either stay menu-only.
+///
+/// Zero runtime reflection: both generators match this attribute by short
+/// type name during compilation.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = true)]
 public sealed class MenuCommandAttribute(string path) : Attribute

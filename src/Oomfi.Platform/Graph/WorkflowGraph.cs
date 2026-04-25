@@ -1,5 +1,6 @@
 using Vibekit.Core.Util;
 using Vibekit.Nodes.Ops;
+
 using System.Text.Json.Nodes;
 
 namespace Oomfi.Platform;
@@ -31,22 +32,22 @@ namespace Oomfi.Platform;
 ///
 /// Direct port of Python <c>oomfi.graph.workflow_graph.WorkflowGraph</c>.
 /// </summary>
-public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
+public sealed class WorkflowGraph : NodeGraph, INodeParamHost
 {
-    private static readonly TraceLogger _log       = TraceLogger.Get("oomfi.workflow_graph");
+    private static readonly TraceLogger _log         = TraceLogger.Get("oomfi.workflow_graph");
     private static readonly TraceLogger _bridgeTrace = TraceLogger.Get("oomfi.comfy.bridge");
 
-    private readonly NodeRegistry                                       _registry;
+    private readonly NodeCatalog                                       _catalog;
     private readonly Dictionary<string, NodeTypeDef>                    _typeCache     = new();
     private readonly Dictionary<string, NodeTypeDef>                    _fallbackTypes = new();
     private readonly Dictionary<string, Dictionary<string, ComfyValue>> _nodeParams    = new();
 
-    public WorkflowGraph(NodeRegistry registry)
+    public WorkflowGraph(NodeCatalog catalog)
     {
-        _registry = registry;
+        _catalog = catalog;
     }
 
-    public NodeRegistry Registry => _registry;
+    public NodeCatalog Catalog => _catalog;
 
     /// <summary>Number of nodes in the graph — public read-only accessor.</summary>
     public int NodeCount => graphNodes.Count;
@@ -59,22 +60,22 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
     /// Mirrors the classmethod <c>WorkflowGraph.Load</c> in Python —
     /// preserved as a PascalCase method to carry the original name forward.
     /// </summary>
-    public static WorkflowGraph Load(ComfyPromptDocument document, NodeRegistry registry)
+    public static WorkflowGraph Load(ComfyPromptDocument document, NodeCatalog catalog)
     {
-        WorkflowGraph                   wf        = new(registry);
-        Dictionary<string, NodeTypeDef> fallbacks = WorkflowIo.SynthesizeApiFallbackTypes(registry, document);
+        WorkflowGraph                   wf        = new(catalog);
+        Dictionary<string, NodeTypeDef> fallbacks = WorkflowIO.SynthesizeApiFallbackTypes(catalog, document);
         wf.LoadApiFormat(document, fallbackTypes: fallbacks);
         return wf;
     }
 
-    public static WorkflowGraph Load(IReadOnlyDictionary<string, object?> data, NodeRegistry registry) =>
-        WorkflowIo.LoadWorkflowData(data, registry);
+    public static WorkflowGraph Load(IReadOnlyDictionary<string, object?> data, NodeCatalog catalog) =>
+        WorkflowIO.LoadWorkflowData(data, catalog);
 
     private string DefaultNodeTitle(string typeId)
     {
         NodeTypeDef? tdef = GetNodeType(typeId);
         if (tdef is not null && !string.IsNullOrEmpty(tdef.Label)) return tdef.Label;
-        ComfyNodeDef? cdef = _registry.Get(typeId);
+        ComfyNodeDef? cdef = _catalog.Get(typeId);
         if (cdef is not null && !string.IsNullOrEmpty(cdef.DisplayName)) return cdef.DisplayName;
         return typeId;
     }
@@ -102,7 +103,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
     public override NodeTypeDef? GetNodeType(string typeId)
     {
         if (_typeCache.TryGetValue(typeId, out NodeTypeDef? cached)) return cached;
-        ComfyNodeDef? cdef = _registry.Get(typeId);
+        ComfyNodeDef? cdef = _catalog.Get(typeId);
         if (cdef is not null)
         {
             NodeTypeDef tdef = TypeConversion.ConvertComfyToTypeDef(cdef);
@@ -116,7 +117,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
     public override List<NodeTypeDef> GetAllTypes()
     {
         List<NodeTypeDef> result = new();
-        foreach (string name in _registry.Defs.Keys)
+        foreach (string name in _catalog.Defs.Keys)
         {
             NodeTypeDef? tdef = GetNodeType(name);
             if (tdef is not null) result.Add(tdef);
@@ -126,7 +127,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
 
     public List<string> GetCategories()
     {
-        List<string> cats = _registry.Categories().ToList();
+        List<string> cats = _catalog.Categories().ToList();
         if (_fallbackTypes.Values.Any(t => (t.Description ?? "").StartsWith("[missing-node]")))
         {
             if (!cats.Contains("(missing)")) cats.Add("(missing)");
@@ -137,7 +138,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
     public List<NodeTypeDef> GetTypesInCategory(string category)
     {
         List<NodeTypeDef> result = new();
-        foreach (ComfyNodeDef cdef in _registry.Defs.Values)
+        foreach (ComfyNodeDef cdef in _catalog.Defs.Values)
         {
             if (cdef.Category == category)
             {
@@ -242,7 +243,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
 
     public override GraphNode? AddNode(string typeId, Vec2 position)
     {
-        ComfyNodeDef? cdef = _registry.Get(typeId);
+        ComfyNodeDef? cdef = _catalog.Get(typeId);
         if (cdef is null)
         {
             _log.TraceWarn("workflow.add_node.unknown_type", typeId);
@@ -262,7 +263,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
         }
         ComboHelpers.NormalizeInputs(comfyParameters, cdef.Inputs);
 
-        string         title    = !string.IsNullOrEmpty(cdef.DisplayName) ? cdef.DisplayName : typeId;
+        string      title    = !string.IsNullOrEmpty(cdef.DisplayName) ? cdef.DisplayName : typeId;
         NodeTypeDef tdef     = TypeConversion.ConvertComfyToTypeDef(cdef);
         Vec2        bodySize = NodeSizing.CalcNodeBodySize(tdef, title);
         _nodeParams[nid] = comfyParameters;
@@ -305,7 +306,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
                         inputs[edge.dstPin] = new ComfyValue.Link(edge.srcNode, idx);
                 }
             }
-            ComfyNodeDef? cdef = _registry.Get(node.typeId);
+            ComfyNodeDef? cdef = _catalog.Get(node.typeId);
             if (cdef is not null)
                 ComboHelpers.NormalizeInputs(inputs, cdef.Inputs);
 
@@ -366,7 +367,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
         HashSet<string> missing = new(StringComparer.Ordinal);
         foreach (GraphNode node in graphNodes.Values)
         {
-            if (!string.IsNullOrEmpty(node.typeId) && _registry.Get(node.typeId) is null)
+            if (!string.IsNullOrEmpty(node.typeId) && _catalog.Get(node.typeId) is null)
                 missing.Add(node.typeId);
         }
         return missing;
@@ -442,8 +443,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
                     string srcPin = OutputPinName(link.SourceNodeId, link.OutputIndex);
                     string eid    = $"e_{nid}_{key}";
                     edges[eid] = new GraphEdge(eid, link.SourceNodeId, srcPin, nid, key);
-                }
-                else
+                } else
                 {
                     parameters[key] = val;
                 }
@@ -501,7 +501,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
             return $"output_{index}";
         string ct = node.typeId;
 
-        ComfyNodeDef? cdef = _registry.Get(ct);
+        ComfyNodeDef? cdef = _catalog.Get(ct);
         if (cdef is not null && index < cdef.OutputName.Count)
             return cdef.OutputName[index];
 
@@ -521,7 +521,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
         string ct = node.typeId;
 
         // Registry path
-        ComfyNodeDef? cdef = _registry.Get(ct);
+        ComfyNodeDef? cdef = _catalog.Get(ct);
         if (cdef is not null)
         {
             for (int i = 0; i < cdef.OutputName.Count; i++)
@@ -568,7 +568,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
         if (val is not IReadOnlyList<object?> list || list.Count != 2) return false;
         object? a     = list[0];
         object? b     = list[1];
-        bool     isStr = a is string;
+        bool    isStr = a is string;
         bool isInt = b is int or long or short or byte ||
                      (b is JsonElement je && je.ValueKind == JsonValueKind.Number);
         return isStr && isInt;
@@ -612,7 +612,7 @@ public sealed class WorkflowGraph : NodeGraphBase, INodeParamHost
     }
 
     // TODO[integration]: ψ9 should replace this GraphNode.@params bridge with
-    // Vibekit.Nodes.NodeValue so Oomfi no longer projects ComfyValue through
+    // Vibekit.Widgets.Nodes.NodeValue so Oomfi no longer projects ComfyValue through
     // JSON-shaped object values for the editor boundary.
     private static Dictionary<string, NodeValue> ToGraphParams(IReadOnlyDictionary<string, ComfyValue> parameters)
     {

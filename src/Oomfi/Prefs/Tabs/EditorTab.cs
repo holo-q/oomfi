@@ -157,7 +157,7 @@ public sealed class EditorTab : IPrefTab
 
             PrefEditor.Section("Canvas Input");
             // TODO[integration]: CANVAS_PAN_BUTTON_BINDING_VALUES / _LABELS
-            // + row_toggle_set live in Vibekit.Canvas. Wiring pending.
+            // + row_toggle_set live in Vibekit.Widgets.Canvas. Wiring pending.
             //
             // self._commit_logged_pref_edit(
             //     PrefEditor.RowToggleSet(

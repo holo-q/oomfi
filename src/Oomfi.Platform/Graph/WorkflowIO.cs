@@ -2,9 +2,11 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json.Nodes;
+
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Formats.Png.Chunks;
+
 using Vibekit.Core.Util;
 
 namespace Oomfi.Platform;
@@ -39,7 +41,7 @@ namespace Oomfi.Platform;
 ///
 /// Direct port of Python <c>oomfi.graph.workflow_io</c>.
 /// </summary>
-public static class WorkflowIo
+public static class WorkflowIO
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.workflow_io");
 
@@ -49,22 +51,22 @@ public static class WorkflowIo
     /// Auto-detects the format: if the top-level dict has <c>nodes</c> and
     /// <c>links</c> keys, it's the web format. Otherwise it's the API format.
     /// </summary>
-    public static WorkflowGraph LoadWorkflow(string path, NodeRegistry registry)
+    public static WorkflowGraph LoadWorkflow(string path, NodeCatalog catalog)
     {
         using IDisposable span = _log.TraceSpan("workflow.load");
 
         if (!File.Exists(path))
         {
             _log.TraceWarn("workflow.load.missing", path);
-            return new WorkflowGraph(registry);
+            return new WorkflowGraph(catalog);
         }
 
         using FileStream stream = File.OpenRead(path);
         JsonObject?      data   = JsonNode.Parse(stream) as JsonObject;
         if (data is null)
-            return new WorkflowGraph(registry);
+            return new WorkflowGraph(catalog);
 
-        return LoadWorkflowData(data, registry);
+        return LoadWorkflowData(data, catalog);
     }
 
     public static ComfyPromptDocument LoadWorkflowDocument(JsonObject data) =>
@@ -77,22 +79,18 @@ public static class WorkflowIo
     }
 
     /// <summary>Hydrate a workflow from already-parsed ComfyUI payload data.</summary>
-    public static WorkflowGraph LoadWorkflowData(
-        JsonObject data,
-        NodeRegistry registry)
+    public static WorkflowGraph LoadWorkflowData(JsonObject data, NodeCatalog catalog)
     {
-        WorkflowGraph wf = new(registry);
-        (ComfyPromptDocument document, IReadOnlyDictionary<string, (float X, float Y)>? positions, IReadOnlyDictionary<string, (float W, float H)>? sizes, IReadOnlyDictionary<string, NodeTypeDef> fallbacks) = PrepareLoad(data, registry);
+        WorkflowGraph wf = new(catalog);
+        (ComfyPromptDocument document, IReadOnlyDictionary<string, (float X, float Y)>? positions, IReadOnlyDictionary<string, (float W, float H)>? sizes, IReadOnlyDictionary<string, NodeTypeDef> fallbacks) = PrepareLoad(data, catalog);
         wf.LoadApiFormat(document, positions, sizes, fallbacks);
         return wf;
     }
 
-    public static WorkflowGraph LoadWorkflowData(
-        IReadOnlyDictionary<string, object?> data,
-        NodeRegistry registry)
+    public static WorkflowGraph LoadWorkflowData(IReadOnlyDictionary<string, object?> data, NodeCatalog catalog)
     {
         JsonObject obj = JsonHelpers.LegacyObjectToJsonNode(data) as JsonObject ?? new JsonObject();
-        return LoadWorkflowData(obj, registry);
+        return LoadWorkflowData(obj, catalog);
     }
 
     /// <summary>
@@ -108,15 +106,15 @@ public static class WorkflowIo
         IReadOnlyDictionary<string, (float X, float Y)>? Positions,
         IReadOnlyDictionary<string, (float W, float H)>? Sizes,
         IReadOnlyDictionary<string, NodeTypeDef> Fallbacks
-        ) PrepareLoad(JsonObject data, NodeRegistry registry)
+        ) PrepareLoad(JsonObject data, NodeCatalog catalog)
     {
         if (IsWebFormat(data))
-            return LoadWebFormat(data, registry);
+            return LoadWebFormat(data, catalog);
 
         ComfyPromptDocument                              document  = ComfyPromptDocument.FromJson(data);
         IReadOnlyDictionary<string, (float X, float Y)>? positions = ReadVec2Map(data["_positions"] as JsonObject);
         IReadOnlyDictionary<string, (float X, float Y)>? sizes     = ReadVec2Map(data["_sizes"] as JsonObject);
-        Dictionary<string, NodeTypeDef>                  fallbacks = SynthesizeApiFallbackTypes(registry, document);
+        Dictionary<string, NodeTypeDef>                  fallbacks = SynthesizeApiFallbackTypes(catalog, document);
         return (document, positions, sizes, fallbacks);
     }
 
@@ -136,7 +134,7 @@ public static class WorkflowIo
         IReadOnlyDictionary<string, (float X, float Y)>? Positions,
         IReadOnlyDictionary<string, (float W, float H)>? Sizes,
         IReadOnlyDictionary<string, NodeTypeDef> Fallbacks
-        ) LoadWebFormat(JsonObject data, NodeRegistry registry)
+        ) LoadWebFormat(JsonObject data, NodeCatalog catalog)
     {
         JsonArray nodesList = data["nodes"] as JsonArray ?? [];
         JsonArray linksList = data["links"] as JsonArray ?? [];
@@ -182,7 +180,7 @@ public static class WorkflowIo
 
             // Widget values: stored in order of non-connected inputs.
             if (widgetValues.Count > 0)
-                ApplyWidgetValues(inputs, widgetValues, nid, ct, registry);
+                ApplyWidgetValues(inputs, widgetValues, nid, ct, catalog);
 
             JsonObject? flags = node["flags"] is JsonObject flagsObj && flagsObj.Count > 0
                 ? (JsonObject)flagsObj.DeepClone()
@@ -213,7 +211,7 @@ public static class WorkflowIo
         }
 
         // Synthesize fallback NodeTypeDefs from web format pin info.
-        Dictionary<string, NodeTypeDef> fallbacks = SynthesizeFallbackTypes(registry, nodesList);
+        Dictionary<string, NodeTypeDef> fallbacks = SynthesizeFallbackTypes(catalog, nodesList);
 
         return (
             new ComfyPromptDocument(prompt),
@@ -254,9 +252,9 @@ public static class WorkflowIo
         IReadOnlyList<ComfyValue> widgetValues,
         string nodeId,
         string classType,
-        NodeRegistry registry)
+        NodeCatalog catalog)
     {
-        ComfyNodeDef? cdef = registry.Get(classType);
+        ComfyNodeDef? cdef = catalog.Get(classType);
         if (cdef is null)
         {
             // No definition — preserve positional data for fallback synthesis.
@@ -353,7 +351,7 @@ public static class WorkflowIo
     /// this is a no-op when the server is connected.
     /// </summary>
     private static Dictionary<string, NodeTypeDef> SynthesizeFallbackTypes(
-        NodeRegistry registry,
+        NodeCatalog catalog,
         JsonArray nodesList)
     {
         Dictionary<string, NodeTypeDef> fallbacks = new(StringComparer.Ordinal);
@@ -364,7 +362,7 @@ public static class WorkflowIo
             if (nodeObj is not JsonObject node) continue;
             string ct = ReadString(node["type"]);
             if (string.IsNullOrEmpty(ct) || !seen.Add(ct)) continue;
-            if (registry.Get(ct) is not null) continue;
+            if (catalog.Get(ct) is not null) continue;
 
             JsonArray                 nodeInputs   = node["inputs"] as JsonArray ?? [];
             JsonArray                 nodeOutputs  = node["outputs"] as JsonArray ?? [];
@@ -467,7 +465,7 @@ public static class WorkflowIo
     /// native editor.</para>
     /// </summary>
     internal static Dictionary<string, NodeTypeDef> SynthesizeApiFallbackTypes(
-        NodeRegistry registry,
+        NodeCatalog catalog,
         ComfyPromptDocument document)
     {
         Dictionary<string, HashSet<int>> outputsByNode = new();
@@ -488,7 +486,7 @@ public static class WorkflowIo
         foreach ((string nid, ComfyPromptNode ndata) in document.Nodes)
         {
             string ct = ndata.ClassType;
-            if (string.IsNullOrEmpty(ct) || registry.Get(ct) is not null) continue;
+            if (string.IsNullOrEmpty(ct) || catalog.Get(ct) is not null) continue;
 
             if (!classes.TryGetValue(ct, out (string Label, Dictionary<string, (bool IsLink, ComfyValue? Sample)> Inputs, HashSet<int> Outputs) bucket))
             {
@@ -507,8 +505,7 @@ public static class WorkflowIo
                 if (val is ComfyValue.Link)
                 {
                     entry.IsLink = true;
-                }
-                else if (entry.Sample is null)
+                } else if (entry.Sample is null)
                 {
                     entry.Sample = val;
                 }
@@ -616,7 +613,7 @@ public static class WorkflowIo
     /// parsing below keeps the loader useful for encoder variants that leave
     /// text chunks outside ImageSharp's exposed shape.
     /// </summary>
-    public static WorkflowGraph? LoadWorkflowFromPng(string path, NodeRegistry registry)
+    public static WorkflowGraph? LoadWorkflowFromPng(string path, NodeCatalog catalog)
     {
         using IDisposable span = _log.TraceSpan("workflow.load_png");
 
@@ -630,8 +627,7 @@ public static class WorkflowIo
         try
         {
             textChunks = ReadPngTextViaImageSharp(path);
-        }
-        catch (Exception ex) when (ex is IOException or InvalidImageContentException or UnknownImageFormatException)
+        } catch (Exception ex) when (ex is IOException or InvalidImageContentException or UnknownImageFormatException)
         {
             _log.TraceWarn("workflow.load_png.metadata_error", $"path={path}; source=imagesharp; {ex.GetType().Name}");
             textChunks = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -643,8 +639,7 @@ public static class WorkflowIo
             {
                 foreach ((string key, string value) in ReadPngTextChunksRaw(path))
                     textChunks.TryAdd(key, value);
-            }
-            catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException)
+            } catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException)
             {
                 _log.TraceWarn("workflow.load_png.metadata_error", $"path={path}; source=raw_chunks; {ex.GetType().Name}");
             }
@@ -670,19 +665,18 @@ public static class WorkflowIo
                 return null;
             }
 
-            WorkflowGraph wf = LoadWorkflowData(data, registry);
+            WorkflowGraph wf = LoadWorkflowData(data, catalog);
             _log.TraceEffect("workflow.load_png.result", $"path={path}; source_key={sourceKey}; nodes={wf.NodeCount}");
             return wf;
-        }
-        catch (JsonException)
+        } catch (JsonException)
         {
             _log.TraceWarn("workflow.load_png.malformed", $"path={path}; source_key={sourceKey}");
             return null;
         }
     }
 
-    public static WorkflowGraph? LoadFromPng(string path, NodeRegistry registry) =>
-        LoadWorkflowFromPng(path, registry);
+    public static WorkflowGraph? LoadFromPng(string path, NodeCatalog catalog) =>
+        LoadWorkflowFromPng(path, catalog);
 
     /// <summary>
     /// Convert a <see cref="WorkflowGraph"/> to ComfyUI API prompt format.
@@ -698,9 +692,9 @@ public static class WorkflowIo
     private static bool IsWebFormat(JsonObject data) =>
         data["nodes"] is JsonArray && data["links"] is JsonArray;
 
-    private static JsonObject ConvertWebFormatToDocument(JsonObject data, NodeRegistry? registry)
+    private static JsonObject ConvertWebFormatToDocument(JsonObject data, NodeCatalog? registry)
     {
-        (ComfyPromptDocument Document, IReadOnlyDictionary<string, (float X, float Y)>? Positions, IReadOnlyDictionary<string, (float W, float H)>? Sizes, IReadOnlyDictionary<string, NodeTypeDef> Fallbacks) prepared = LoadWebFormat(data, registry ?? new NodeRegistry());
+        (ComfyPromptDocument Document, IReadOnlyDictionary<string, (float X, float Y)>? Positions, IReadOnlyDictionary<string, (float W, float H)>? Sizes, IReadOnlyDictionary<string, NodeTypeDef> Fallbacks) prepared = LoadWebFormat(data, registry ?? new NodeCatalog());
         return prepared.Document.ToJson();
     }
 
@@ -854,8 +848,7 @@ public static class WorkflowIo
             keyword = Encoding.Latin1.GetString(data, 0, split);
             value   = InflateZlibText(data.AsSpan(split + 2));
             return !string.IsNullOrEmpty(keyword);
-        }
-        catch (InvalidDataException)
+        } catch (InvalidDataException)
         {
             keyword = "";
             value   = "";
@@ -890,15 +883,13 @@ public static class WorkflowIo
             try
             {
                 value = InflateZlibText(textBytes);
-            }
-            catch (InvalidDataException)
+            } catch (InvalidDataException)
             {
                 keyword = "";
                 value   = "";
                 return false;
             }
-        }
-        else
+        } else
         {
             value = Encoding.UTF8.GetString(textBytes);
         }

@@ -25,30 +25,7 @@ public sealed record QueuePeekState(
     public int QueuedCount => Math.Max(0, QueueRemaining - (Executing ? 1 : 0));
 }
 
-public delegate string WorkflowLabelFn(string? workflowId);
-
-/// <summary>
-/// Structural shape read from WorkflowOutputHistory.run_for_prompt.
-///
-/// Kept as an interface so the listing doesn't pull the full output-history
-/// machinery. Only these three properties are read.
-/// </summary>
-public interface IRunLabel
-{
-    string  WorkflowLabel { get; }
-    string? WorkflowId    { get; }
-    string  Status        { get; }
-}
-
-public delegate IRunLabel? WorkflowLabelLookup(string? promptId);
-
-/// <summary>Structural slice of the live execution view used by queue hosts.</summary>
-public interface IQueueLiveView
-{
-    bool    Executing      { get; }
-    int     QueueRemaining { get; }
-    string? PromptId       { get; }
-}
+public delegate string WorkflowLabelFn(string? wid);
 
 /// <summary>Queue listing + queue peek body for queue-oriented hosts.</summary>
 public static class QueuePeek
@@ -56,7 +33,7 @@ public static class QueuePeek
     private static readonly TraceLogger log = TraceLogger.Get("oomfi.queue.peek");
 
     /// <summary>Build queue peek truth from live execution state + optional snapshot.</summary>
-    public static QueuePeekState BuildState(IQueueLiveView view, QueueStatus? snapshot) => new(view.Executing, Math.Max(0, view.QueueRemaining), view.PromptId, snapshot);
+    public static QueuePeekState BuildState(ServerExecutionView view, QueueStatus? snapshot) => new(view.Executing, Math.Max(0, view.QueueRemaining), view.PromptId, snapshot);
 
     /// <summary>
     /// Approximate body rows for a queue peek host. Live execution state
@@ -226,7 +203,7 @@ public static class QueuePeek
         {
             workflowLabelText = !string.IsNullOrEmpty(run.WorkflowLabel)
                 ? run.WorkflowLabel
-                : workflowLabel(run.WorkflowId);
+                : workflowLabel(run.Wid);
             statusText = run.Status;
         }
 
@@ -246,7 +223,7 @@ public static class QueuePeek
             {
                 log.TraceEvent(
                     "queue.peek.reveal.clicked",
-                    $"prompt_id={promptId} workflow_id={run?.WorkflowId} " +
+                    $"prompt_id={promptId} workflow_id={run?.Wid} " +
                     $"workflow_label={NullIfEmpty(workflowLabelText)} status={statusText}");
                 onReveal(promptId);
             }
@@ -278,7 +255,7 @@ public static class QueuePeek
             {
                 workflowLabelText = !string.IsNullOrEmpty(run.WorkflowLabel)
                     ? run.WorkflowLabel
-                    : workflowLabel(run.WorkflowId);
+                    : workflowLabel(run.Wid);
                 statusText = run.Status;
             }
 
@@ -299,7 +276,7 @@ public static class QueuePeek
                     log.TraceEvent(
                         "queue.item.reveal.clicked",
                         $"prompt_id={item.promptId} prompt_number={item.number} running={running} " +
-                        $"workflow_id={run?.WorkflowId} workflow_label={NullIfEmpty(workflowLabelText)} " +
+                        $"workflow_id={run?.Wid} workflow_label={NullIfEmpty(workflowLabelText)} " +
                         $"status={statusText}");
                     onReveal(item.promptId);
                 }
@@ -313,7 +290,7 @@ public static class QueuePeek
                     log.TraceEvent(
                         "queue.item.remove.clicked",
                         $"prompt_id={item.promptId} prompt_number={item.number} running={running} " +
-                        $"workflow_id={run?.WorkflowId} workflow_label={NullIfEmpty(workflowLabelText)} " +
+                        $"workflow_id={run?.Wid} workflow_label={NullIfEmpty(workflowLabelText)} " +
                         $"status={statusText}");
                     onRemove(item.promptId);
                 }

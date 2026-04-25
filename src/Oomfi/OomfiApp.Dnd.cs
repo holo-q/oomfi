@@ -1,21 +1,122 @@
-// File-drop classification actor.
-//
-// AppDndHandlers owns the modifier-capture frame loop and per-path routing
-// policy (workflow JSON vs workflow-PNG vs media-image) with modifier keys
-// letting the user force a classification at drop time. The live instance is
-// constructed in OnSetup with its collaborators injected, so the router never
-// reaches through the app shell.
-//
-// Only the field + accessor live here. The AppKit lifecycle hooks that feed
-// the router (OnFrameBegin → CaptureModifiers, OnFileDrop → Route) stay in
-// OomfiApp.EventHandlers.cs because they are event-handler shaped, not
-// DnD-scoped — ClearWorkflowFileState likewise stays in OomfiApp.Workspace.cs
-// since it resets both the workflow file-ops and the drop state together.
 namespace Oomfi;
 
-public partial class OomfiApp {
-    private AppDndHandlers _dnd;
+/// <summary>
+/// File-drop classification actor.
+///
+/// Owns the modifier-capture frame loop and per-path routing policy that
+/// decides whether a dropped file is a workflow JSON, a workflow-embedded
+/// PNG, or a plain media image. Modifier keys (Shift/Ctrl/Alt) sampled
+/// each frame let the user force a particular classification at drop time.
+///
+/// Collaborators are injected at construction so the router never reaches
+/// through the app shell.
+/// </summary>
+public partial class OomfiApp
+{
+    private static readonly TraceLogger _logDnd = TraceLogger.Get(nameof(OomfiApp));
 
-    public AppDndHandlers Dnd =>
-        _dnd ?? throw new InvalidOperationException("OomfiApp.Dnd accessed before OnSetup.");
+    private static readonly HashSet<string> _imageSuffixes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".png", ".jpg", ".jpeg", ".webp", ".bmp"
+    };
+
+    // private readonly NodeImageStore     _nodeImages;
+    // private readonly Notifier           _notifier;
+    // private readonly Func<EditorPrefs>  _editorPrefs;
+    // private readonly NodeCatalog        _registry;
+    // Modifier keys sampled each frame so the drop callback (which fires
+    // asynchronously) sees what was held.
+    private HashSet<string> _dndMods = [];
+
+    /// <summary>Sample modifier keys each frame for drop classification.</summary>
+    public void CaptureModifiers()
+    {
+        ImGuiIOPtr      io   = ig.GetIO();
+        HashSet<string> mods = new();
+        if (io.KeyShift) mods.Add("shift");
+        if (io.KeyCtrl) mods.Add("ctrl");
+        if (io.KeyAlt) mods.Add("alt");
+        _dndMods = mods;
+    }
+
+    /// <summary>Classify and dispatch a batch of dropped file paths.</summary>
+    public void Route(IReadOnlyList<string> paths)
+    {
+        _log.TraceEvent("workflow.file_drop",
+            $"count={paths.Count} mods=[{string.Join(",", _dndMods.OrderBy(s => s))}]");
+        foreach (string pathStr in paths)
+        {
+            Classify(pathStr);
+        }
+    }
+
+    /// <summary>Reset drop modifier state (called on app exit).</summary>
+    public void ClearDnd()
+    {
+        _dndMods.Clear();
+    }
+
+    private bool ModifierActive(string name) => name != "none" && _dndMods.Contains(name);
+
+    private bool PrefersNewTab() => ModifierActive(_editorPrefs().DropNewTabModifier);
+    private bool ForcesMedia() => ModifierActive(_editorPrefs().DropForceMediaModifier);
+    private bool ForcesWorkflow() => ModifierActive(_editorPrefs().DropForceWorkflowModifier);
+
+    /// <summary>Route a single dropped path to the appropriate handler.</summary>
+    private void Classify(string path)
+    {
+        if (!File.Exists(path))
+        {
+            _log.TraceEvent("workflow.file_drop.missing", $"path={path}");
+            notifier.Push($"Missing drop target: {Path.GetFileName(path)}", 3.0);
+            return;
+        }
+
+        string suffix        = Path.GetExtension(path).ToLowerInvariant();
+        bool   forceMedia    = ForcesMedia();
+        bool   forceWorkflow = ForcesWorkflow();
+        bool   forceNewTab   = PrefersNewTab();
+
+        if (suffix == ".json")
+        {
+            _log.TraceEvent("workflow.file_drop.classified",
+                $"path={path} kind=workflow_json new_tab={forceNewTab}");
+            _fileOps.Open(path);
+            return;
+        }
+
+        if (_imageSuffixes.Contains(suffix))
+        {
+            WorkflowGraph? workflow = null;
+            if (suffix == ".png" && !forceMedia)
+            {
+                // TODO[integration]: load_workflow_from_png in oomfi.graph.workflow_io.
+                workflow = WorkflowIO.LoadWorkflowFromPng(path, net.nodeCatalog);
+            }
+            if (workflow is not null && forceWorkflow && !forceMedia)
+            {
+                _log.TraceEvent("workflow.file_drop.classified",
+                    $"path={path} kind=workflow_png_forced new_tab={forceNewTab}");
+                _fileOps.OpenFromPng(path, workflow);
+                return;
+            }
+            if (workflow is not null && !forceMedia)
+            {
+                _log.TraceEvent("workflow.file_drop.classified",
+                    $"path={path} kind=workflow_png new_tab={forceNewTab}");
+                _fileOps.OpenFromPng(path, workflow);
+                return;
+            }
+            _log.TraceEvent("workflow.file_drop.classified",
+                $"path={path} kind=media_image new_tab={forceNewTab} " +
+                $"force_media={forceMedia} force_workflow={forceWorkflow}");
+            _nodeImages.RouteImagePath(path, forceNewTab: forceNewTab);
+            return;
+        }
+
+        _log.TraceEvent("workflow.file_drop.unsupported", $"suffix={suffix}");
+        notifier.Push(
+            $"Unsupported: {Path.GetExtension(path)} (need workflow json or image)",
+            3.0);
+    }
 }

@@ -1,5 +1,5 @@
 // Port of oomfi/windows/nodes/node_editor_window.py -- the central node graph
-// editing window. Wraps Vibekit.Nodes.NodeEditorWidget with an oomfi-specific
+// editing window. Wraps Vibekit.Widgets.Nodes.NodeEditorWidget with an oomfi-specific
 // toolbar, palette sidebar, and ComfyUI render delegate. The Python class name
 // was `NodesWindow` and every consumer in OomfiApp / AppWindowSet / the layout
 // registry references it by that exact name, so we keep it as NodesWindow.cs
@@ -34,6 +34,16 @@ namespace Oomfi;
 /// identity, camera, and selection instead of coming back amnesiac and
 /// pretending the app is "waiting for server connection".
 ///
+/// Layout state-as-field:
+///   <see cref="NodesWindowLayoutState"/> is a class-with-fields that
+///   <see cref="SectionSerializer"/> walks directly (showPalette, topToolbarMode,
+///   queuePlacement, editorSessions). EditorSessionState itself is a plain
+///   class-with-fields in vibekit so the nested Dictionary&lt;string, EditorSessionState&gt;
+///   round-trips through SectionSerializer's generalized nested-class branch
+///   (no ToDict/FromDict shuttle, no handwritten JSON keys). Capture overrides
+///   to blend in live per-widget snapshots; Restore overrides to fan out to
+///   _layoutEditorSessions + push active session into _widget.
+///
 /// Lifecycle:
 ///   1. <see cref="OomfiApp"/> creates <c>new NodesWindow(this)</c>
 ///   2. App bootstraps workflow tabs immediately, even before registry hydrate
@@ -46,7 +56,7 @@ namespace Oomfi;
 /// through narrow typed methods on this window instead of leaking Python-era
 /// manager internals back into OomfiApp.
 /// </summary>
-public sealed class NodesWindow : BaseWindow<OomfiApp>
+public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
 {
     private static readonly TraceLogger _trace       = TraceLogger.Get("oomfi.nodes.editor");
     private static readonly TraceLogger _windowTrace = TraceLogger.Get("oomfi.nodes.editor.window");
@@ -74,8 +84,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     private readonly Dictionary<string, EditorSessionState> _tabSessions = new();
 
     // --- Palette sidebar state ----------------------------------------------
-    private string        _searchText  = "";
-    private bool          _showPalette = true;
+    private string        _searchText = "";
     private CategoryNode? _catTree;
 
     // --- Render delegate + font source --------------------------------------
@@ -84,12 +93,13 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     // because Oomfi.Platform.ComfyNodeRenderDelegate is a lean implementer
     // (like ComfyParityDelegate) that doesn't inherit NodeRenderDelegate.
     // `_fontSource` is injected so the widget can share the app's font atlas.
-    private INodeRenderer? _delegate;
-    private INodeFontSource?     _fontSource;
+    private INodeRenderer?   _delegate;
+    private INodeFontSource? _fontSource;
 
     // --- Layout-owned overrides ---------------------------------------------
     // Layout preset owns workspace-scoped editor camera/session overrides,
-    // while app-session tab state remains the restart fallback.
+    // while app-session tab state remains the restart fallback. Rehydrated
+    // from state.editorSessions by RestoreLayoutState.
     private readonly Dictionary<string, EditorSessionState> _layoutEditorSessions = new();
 
     // The C# outer window still uses OmfiBaseWindow, not CanvasWindowBase, so
@@ -102,7 +112,6 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
 
     // --- Node rename dialog binding -----------------------------------------
     private (INodeGraph Model, string NodeId, string CurrentTitle)? _pendingNodeRename;
-    private NodesWindowLayoutState                                  _layoutState = new();
     private TraceSpanFactory?                                       _windowSpans;
     private GizmoContext?                                           _pendingGizmoCtx;
 
@@ -136,8 +145,8 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     /// </summary>
     public IReadOnlyDictionary<string, EditorSessionState> Widgets => _tabSessions;
 
-    public bool ShowPalette => _showPalette;
-    public void SetPaletteVisible(bool value) => _showPalette = value;
+    public bool ShowPalette => state.showPalette;
+    public void SetPaletteVisible(bool value) => state.showPalette = value;
 
     /// <summary>
     /// Current font source for node labels; setting this also pushes into the
@@ -325,7 +334,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     /// mode + queue placement). Read by OomfiApp during editor rewiring to
     /// trace where the shared toolbar actor is currently routed.
     /// </summary>
-    public CanvasChromeRouting GetCanvasChromeRouting() => new(_layoutState.TopToolbarMode, _layoutState.QueuePlacement);
+    public CanvasChromeRouting GetCanvasChromeRouting() => new(state.topToolbarMode, state.queuePlacement);
 
     public TopToolbarMode GetTopToolbarMode() => GetCanvasChromeRouting().TopToolbarMode;
 
@@ -346,60 +355,48 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
             "nodes.canvas_chrome",
             $"{current.TopToolbarMode}/{current.QueuePlacement}",
             $"{newMode}/{newQueue}");
-        _layoutState = _layoutState with
-        {
-            TopToolbarMode = newMode,
-            QueuePlacement = newQueue
-        };
+        state.topToolbarMode = newMode;
+        state.queuePlacement = newQueue;
         return true;
     }
 
     private string ToolsLayout() => CanvasChromeRouting.LegacyToolsLayout(GetTopToolbarMode());
 
+    /// <summary>
+    /// Blend the live per-widget session snapshots into <c>state.editorSessions</c>
+    /// before the base's reflective encode runs. Inactive tabs already sit in
+    /// _tabSessions; the active tab needs a fresh capture so layout persistence
+    /// matches the widget's current camera/selection.
+    /// </summary>
     public override JsonObject? CaptureLayoutState()
     {
-        IReadOnlyDictionary<string, EditorSessionState> sessions       = CaptureTabStates();
-        JsonObject                                      editorSessions = new();
-        foreach ((string tabId, EditorSessionState state) in sessions)
-            editorSessions[tabId] = JsonSerializer.SerializeToNode(state.ToDict());
-
-        return new JsonObject
-        {
-            ["show_palette"] = _showPalette,
-            ["top_toolbar_mode"] = CanvasChromeRouting.LegacyToolsLayout(_layoutState.TopToolbarMode) == "above"
-                ? "inline"
-                : CanvasChromeRouting.LegacyToolsLayout(_layoutState.TopToolbarMode),
-            ["queue_placement"] = _layoutState.QueuePlacement switch
-            {
-                QueuePlacement.Toolbar => "toolbar",
-                QueuePlacement.Card    => "card",
-                QueuePlacement.Off     => "off",
-                var _                  => "card"
-            },
-            ["tools_layout"]    = ToolsLayout(),
-            ["editor_sessions"] = editorSessions
-        };
+        state.editorSessions.Clear();
+        foreach ((string tabId, EditorSessionState snap) in CaptureTabStates())
+            state.editorSessions[tabId] = snap;
+        return base.CaptureLayoutState();
     }
 
+    /// <summary>
+    /// After the base hydrates <c>state</c> from JSON, fan the decoded
+    /// editorSessions dictionary into the layout-scoped override map and
+    /// push the active-tab session into the live widget so the user lands
+    /// back on the same camera/selection as the preset recorded.
+    /// </summary>
     public override void RestoreLayoutState(JsonObject? config)
     {
-        _layoutState = config is not null
-            ? NodesWindowLayoutState.FromConfig(config)
-            : new NodesWindowLayoutState();
-        _showPalette = _layoutState.ShowPalette;
+        base.RestoreLayoutState(config);
         _layoutEditorSessions.Clear();
-        if (_layoutState.EditorSessions is not null)
-            foreach ((string tabId, EditorSessionState session) in _layoutState.EditorSessions)
-                _layoutEditorSessions[tabId] = session;
+        foreach ((string tabId, EditorSessionState session) in state.editorSessions)
+            _layoutEditorSessions[tabId] = session;
         if (_widget is not null &&
             !string.IsNullOrEmpty(_activeTabId) &&
             _layoutEditorSessions.TryGetValue(_activeTabId, out EditorSessionState? activeState))
             _widget.RestoreState(activeState);
         _trace.TraceEvent(
             "nodes.layout.restore",
-            $"show_palette={_showPalette} tabs={_layoutEditorSessions.Count} " +
-            $"active_tab={_activeTabId} top_toolbar={_layoutState.TopToolbarMode} " +
-            $"queue={_layoutState.QueuePlacement}");
+            $"show_palette={state.showPalette} tabs={_layoutEditorSessions.Count} " +
+            $"active_tab={_activeTabId} top_toolbar={state.topToolbarMode} " +
+            $"queue={state.queuePlacement}");
     }
 
     // ── GUI ────────────────────────────────────────────────────────────────
@@ -411,7 +408,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
         using (WindowSpan(
                    "nodes.editor.window",
                    "nodes.editor",
-                   ("palette_visible", _showPalette),
+                   ("palette_visible", state.showPalette),
                    ("top_toolbar_mode", routing.TopToolbarMode),
                    ("queue_placement", routing.QueuePlacement)))
         {
@@ -436,7 +433,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
                     // while the preference projection remains owned elsewhere.
                 }
             }
-            if (_showPalette && widget is not null)
+            if (state.showPalette && widget is not null)
             {
                 Vec2 avail        = ig.GetContentRegionAvail();
                 float     paletteWidth = MathF.Min(PALETTE_WIDTH, avail.X * 0.4f);
@@ -502,10 +499,10 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     private NodeEditorWidget? EnsureActiveWidget(string reason)
     {
         if (_widget is not null) return _widget;
-        string? workflowId = App.Workspace.ActiveId;
-        if (workflowId is null) return null;
-        _trace.TraceEvent("workflow.window.rebind", $"reason={reason} workflow_id={workflowId}");
-        App.Workspace.Activate(workflowId);
+        string? wid = App.Workspace.ActiveId;
+        if (wid is null) return null;
+        _trace.TraceEvent("workflow.window.rebind", $"reason={reason} workflow_id={wid}");
+        App.Workspace.Activate(wid);
         return _widget;
     }
 
@@ -513,7 +510,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     {
         NodeToolsGui.GuiTitle();
         ig.SameLine();
-        NodeToolsGui.GuiPanel(_widget, _showPalette, SetPaletteVisible);
+        NodeToolsGui.GuiPanel(_widget, state.showPalette, SetPaletteVisible);
         ig.Separator();
     }
 
@@ -747,7 +744,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     {
         _trace.TraceEvent(
             "nodes.window.closed",
-            $"active_tab={_activeTabId} has_widget={_widget is not null} palette={_showPalette}");
+            $"active_tab={_activeTabId} has_widget={_widget is not null} palette={state.showPalette}");
     }
 
     /// <summary>Rebind the app's active workflow when the window comes back.</summary>
@@ -755,7 +752,7 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
     {
         _trace.TraceEvent(
             "nodes.window.opened",
-            $"active_tab={_activeTabId} has_widget={_widget is not null} palette={_showPalette}");
+            $"active_tab={_activeTabId} has_widget={_widget is not null} palette={state.showPalette}");
         EnsureActiveWidget("window_open");
     }
 
@@ -804,137 +801,21 @@ public sealed class NodesWindow : BaseWindow<OomfiApp>
 }
 
 /// <summary>
-/// Typed layout-owned state for the nodes window. The layout preset owns
-/// workspace-scoped editor camera/session overrides, while app-session tab
-/// state remains the restart fallback.
+/// Typed layout-owned state for the nodes window. Class-with-fields shape —
+/// SectionSerializer walks the public lowerCamelCase fields verbatim, nested
+/// enums serialize via their .ToString(), and the editorSessions dictionary
+/// round-trips through SectionSerializer's generalized nested-class branch
+/// (EditorSessionState is a plain class-with-fields in vibekit). No ToDict
+/// shuttle, no handwritten JSON keys — the state is the JSON.
+///
+/// The layout preset owns workspace-scoped editor camera/session overrides;
+/// app-session tab state remains the restart fallback maintained by
+/// NodesWindow._tabSessions.
 /// </summary>
-public sealed record NodesWindowLayoutState(
-    bool ShowPalette = true,
-    IReadOnlyDictionary<string, EditorSessionState>? EditorSessions = null,
-    TopToolbarMode TopToolbarMode = TopToolbarMode.Floating,
-    QueuePlacement QueuePlacement = QueuePlacement.Card)
+public sealed class NodesWindowLayoutState
 {
-    public JsonObject ToJsonObject()
-    {
-        JsonObject editorSessions = new();
-        if (EditorSessions is not null)
-        {
-            foreach ((string tabId, EditorSessionState state) in EditorSessions)
-                editorSessions[tabId] = JsonSerializer.SerializeToNode(state.ToDict());
-        }
-
-        return new JsonObject
-        {
-            ["show_palette"] = ShowPalette,
-            ["top_toolbar_mode"] = CanvasChromeRouting.LegacyToolsLayout(TopToolbarMode) == "above"
-                ? "inline"
-                : CanvasChromeRouting.LegacyToolsLayout(TopToolbarMode),
-            ["queue_placement"] = QueuePlacement switch
-            {
-                QueuePlacement.Toolbar => "toolbar",
-                QueuePlacement.Card    => "card",
-                QueuePlacement.Off     => "off",
-                var _                  => "card"
-            },
-            ["tools_layout"]    = CanvasChromeRouting.LegacyToolsLayout(TopToolbarMode),
-            ["editor_sessions"] = editorSessions
-        };
-    }
-
-    public static NodesWindowLayoutState FromConfig(JsonObject raw)
-    {
-        bool                                    showPalette = ReadBool(raw, "show_palette", true);
-        CanvasChromeRouting                    routing     = CanvasChromeRouting.FromLayoutConfig(raw);
-        Dictionary<string, EditorSessionState> sessions    = new();
-        JsonNode?                              rawSessions = raw.TryGetPropertyValue("editor_sessions", out JsonNode? value) ? value : null;
-        foreach ((string tabId, JsonNode? payload) in ReadSessionPayloads(rawSessions))
-            sessions[tabId] = EditorSessionFromPayload(payload);
-        return new NodesWindowLayoutState(
-            showPalette,
-            sessions,
-            routing.TopToolbarMode,
-            routing.QueuePlacement);
-    }
-
-    private static bool ReadBool(JsonObject raw, string key, bool fallback)
-    {
-        if (!raw.TryGetPropertyValue(key, out JsonNode? value) || value is null) return fallback;
-        if (value is JsonValue jsonValue)
-        {
-            if (jsonValue.TryGetValue<bool>(out bool parsedBool)) return parsedBool;
-            if (jsonValue.TryGetValue<string>(out string? parsedString)
-                && bool.TryParse(parsedString, out bool parsed))
-                return parsed;
-        }
-        return fallback;
-    }
-
-    private static IEnumerable<(string TabId, JsonNode? Payload)> ReadSessionPayloads(JsonNode? raw)
-    {
-        if (raw is not JsonObject jsonObject) yield break;
-        foreach ((string key, JsonNode? value) in jsonObject)
-            yield return (key, value);
-    }
-
-    private static EditorSessionState EditorSessionFromPayload(JsonNode? payload)
-    {
-        if (payload is not JsonObject raw) return new EditorSessionState();
-
-        Dictionary<string, object> dict = new();
-        if (raw.TryGetPropertyValue("pan", out JsonNode? pan))
-            dict["pan"] = ReadFloatList(pan);
-        if (raw.TryGetPropertyValue("zoom", out JsonNode? zoom))
-            dict["zoom"] = ReadFloat(zoom, 1.0f);
-        if (raw.TryGetPropertyValue("selected_nodes", out JsonNode? selectedNodes))
-            dict["selected_nodes"] = ReadStringList(selectedNodes);
-        if (raw.TryGetPropertyValue("selected_edges", out JsonNode? selectedEdges))
-            dict["selected_edges"] = ReadStringList(selectedEdges);
-
-        return EditorSessionState.FromDict(dict);
-    }
-
-    private static IReadOnlyList<float> ReadFloatList(JsonNode? value)
-    {
-        List<float> result = new();
-        if (value is not JsonArray array) return result;
-        foreach (JsonNode? item in array)
-            result.Add(ReadFloat(item, 0.0f));
-        return result;
-    }
-
-    private static float ReadFloat(JsonNode? value, float fallback)
-    {
-        if (value is not JsonValue jsonValue) return fallback;
-        if (jsonValue.TryGetValue<float>(out float f)) return f;
-        if (jsonValue.TryGetValue<double>(out double d)) return (float)d;
-        if (jsonValue.TryGetValue<int>(out int i)) return i;
-        if (jsonValue.TryGetValue<long>(out long l)) return l;
-        if (jsonValue.TryGetValue<string>(out string? s)
-            && float.TryParse(
-                s,
-                System.Globalization.NumberStyles.Float,
-                System.Globalization.CultureInfo.InvariantCulture,
-                out float parsed))
-            return parsed;
-        return fallback;
-    }
-
-    private static IReadOnlyList<string> ReadStringList(JsonNode? value)
-    {
-        List<string> result = new();
-        if (value is not JsonArray array) return result;
-        foreach (JsonNode? item in array)
-        {
-            string? text = ReadString(item);
-            if (!string.IsNullOrEmpty(text)) result.Add(text);
-        }
-        return result;
-    }
-
-    private static string? ReadString(JsonNode? value)
-    {
-        if (value is null) return null;
-        if (value is JsonValue jsonValue && jsonValue.TryGetValue<string>(out string? s)) return s;
-        return value.ToString();
-    }
+    public bool                                   showPalette    = true;
+    public TopToolbarMode                         topToolbarMode = TopToolbarMode.Floating;
+    public QueuePlacement                         queuePlacement = QueuePlacement.Card;
+    public Dictionary<string, EditorSessionState> editorSessions = new();
 }

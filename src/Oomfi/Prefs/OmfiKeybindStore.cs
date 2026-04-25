@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Text;
 using Vibekit.Platform.Keybinds;
 
 namespace Oomfi;
@@ -30,13 +29,20 @@ public sealed class OmfiKeybindStore : IKeybindStore
             [KeybindContext.AppKit] = "Framework",
             [KeybindContext.Node]   = "Node Selection"
         };
-    private static IReadOnlyDictionary<KeybindContext, IReadOnlyDictionary<string, ActionSpec>>? _actionSpecs;
 
     private readonly PrefsRegistry _prefs;
+    // Main-context action registry — populated lazily from the generated
+    // IActionProvider on first request. Used to live as a static scan
+    // `typeof(OomfiApp).GetMethods(Public|Instance)` over MenuCommand attrs;
+    // that reflection kill is now a compile-time emission in
+    // Vibekit.Platform.Actions.Sourcegen.
+    private readonly IActionProvider?                                                   _mainActionsProvider;
+    private          IReadOnlyDictionary<KeybindContext, IReadOnlyDictionary<string, ActionSpec>>? _actionSpecs;
 
-    public OmfiKeybindStore(PrefsRegistry prefs)
+    public OmfiKeybindStore(PrefsRegistry prefs, IActionProvider? mainActions = null)
     {
-        _prefs = prefs;
+        _prefs                = prefs;
+        _mainActionsProvider  = mainActions;
     }
 
     public ChordDisplayStyle DisplayStyle
@@ -173,36 +179,57 @@ public sealed class OmfiKeybindStore : IKeybindStore
 
     private void Persist(KeybindPrefs keyPrefs) => _prefs.Save(keyPrefs);
 
-    private static IReadOnlyDictionary<KeybindContext, IReadOnlyDictionary<string, ActionSpec>> ActionSpecs()
+    private IReadOnlyDictionary<KeybindContext, IReadOnlyDictionary<string, ActionSpec>> ActionSpecs()
     {
         if (_actionSpecs is not null) return _actionSpecs;
         _actionSpecs = new Dictionary<KeybindContext, IReadOnlyDictionary<string, ActionSpec>>
         {
-            [KeybindContext.Main]   = ScanMenuActionSpecs(typeof(OomfiApp), SerializeContext(KeybindContext.Main)),
+            [KeybindContext.Main]   = MainActionSpecs(),
             [KeybindContext.AppKit] = AppKitActionSpecs(),
             [KeybindContext.Node]   = NodeActionSpecs()
         };
         return _actionSpecs;
     }
 
-    private static IReadOnlyDictionary<string, ActionSpec> ScanMenuActionSpecs(Type targetType, string context)
+    /// <summary>
+    /// Collect the main-context action specs by driving the generated
+    /// <see cref="IActionProvider"/>. Falls back to an empty map when the
+    /// construction seam didn't carry a provider — only the
+    /// <see cref="FormatEffectiveKeybind"/> helper instantiates the store
+    /// without an app reference, and that path never reads action specs.
+    /// </summary>
+    private IReadOnlyDictionary<string, ActionSpec> MainActionSpecs()
     {
-        Dictionary<string, ActionSpec> result  = new(StringComparer.Ordinal);
-        MethodInfo[]                   methods = targetType.GetMethods(BindingFlags.Public | BindingFlags.Instance);
-        for (int i = 0; i < methods.Length; i++)
+        if (_mainActionsProvider is null)
+            return new Dictionary<string, ActionSpec>(StringComparer.Ordinal);
+
+        MainActionSink sink = new(SerializeContext(KeybindContext.Main));
+        _mainActionsProvider.RegisterActions(sink);
+        return sink.Specs;
+    }
+
+    /// <summary>
+    /// Private <see cref="IActionRegistry"/> that folds generated
+    /// <c>registry.Register(action,label,icon,path)</c> calls into a
+    /// <c>context</c>-tagged <see cref="ActionSpec"/> map. Mirrors the
+    /// record shape the old reflection scan used to build per method.
+    /// </summary>
+    private sealed class MainActionSink : IActionRegistry
+    {
+        private readonly string                             _context;
+        private readonly Dictionary<string, ActionSpec>     _specs = new(StringComparer.Ordinal);
+
+        public MainActionSink(string context)
         {
-            MethodInfo            method = methods[i];
-            MenuCommandAttribute? attr   = method.GetCustomAttribute<MenuCommandAttribute>();
-            if (attr is null || string.IsNullOrEmpty(attr.Path) || string.IsNullOrEmpty(attr.Icon)) continue;
-            string action = ToSnakeCase(method.Name);
-            result[action] = new ActionSpec(
-                action,
-                attr.Path.Split('/')[^1],
-                attr.Icon ?? string.Empty,
-                context,
-                attr.Path);
+            _context = context;
         }
-        return result;
+
+        public IReadOnlyDictionary<string, ActionSpec> Specs => _specs;
+
+        public void Register(string action, string label, string icon, string path)
+        {
+            _specs[action] = new ActionSpec(action, label, icon, _context, path);
+        }
     }
 
     private static IReadOnlyDictionary<string, ActionSpec> AppKitActionSpecs()
@@ -358,17 +385,6 @@ public sealed class OmfiKeybindStore : IKeybindStore
         var _                   => "short"
     };
 
-    private static string ToSnakeCase(string name)
-    {
-        StringBuilder sb = new(name.Length + 4);
-        for (int i = 0; i < name.Length; i++)
-        {
-            char ch = name[i];
-            if (char.IsUpper(ch) && i > 0) sb.Append('_');
-            sb.Append(char.ToLowerInvariant(ch));
-        }
-        return sb.ToString();
-    }
 }
 
 /// <summary>

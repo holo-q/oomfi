@@ -3,7 +3,7 @@ namespace Oomfi;
 /// <summary>
 /// Runner window — dockable tool surface for the execution control panel.
 ///
-/// A thin host: `GuiInside` delegates to <see cref="GuiRunnerPanel"/>.
+/// A thin host: `GuiInside` delegates to <see cref="RunnerGUI"/>.
 /// Pairs with <see cref="RunnerGizmo"/>, which embeds the same panel as
 /// a canvas overlay. Keeping both hosts thin means the Runner's vocabulary
 /// lives in one place (runner_panel.py) and neither host accidentally grows
@@ -18,14 +18,14 @@ public sealed class RunnerWindow : BaseWindow<OomfiApp>
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.runner");
 
-    private AppNet? _server;
+    private ComfyNet? _server;
 
     public override string  Title => "Runner";
     public override string? Icon  => null;
 
     public RunnerWindow(OomfiApp app) : base(app) { }
 
-    public void BindServer(AppNet server)
+    public void BindServer(ComfyNet server)
     {
         _server = server;
         _log.TraceEvent("runner.window.bound", $"address={server.Address}");
@@ -33,7 +33,7 @@ public sealed class RunnerWindow : BaseWindow<OomfiApp>
 
     public override void GUI_Inside()
     {
-        AppNet? server = _server;
+        ComfyNet? server = _server;
         if (server is null)
         {
             ig.TextDisabled("Runner: server not bound");
@@ -43,6 +43,6 @@ public sealed class RunnerWindow : BaseWindow<OomfiApp>
         // oomfi/src/Oomfi/Windows/GuiRunnerPanel.cs; this window now mirrors
         // python runner_window.py by hosting that shared panel with a live
         // AppNet + per-frame ServerExecutionView snapshot.
-        GuiRunnerPanel.Gui(server, server.ExecutionView());
+        RunnerGUI.GUI(server, server.ExecutionView());
     }
 }

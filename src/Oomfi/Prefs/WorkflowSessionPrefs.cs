@@ -36,7 +36,7 @@ public sealed class WorkflowTabSessionPrefs : IEquatable<WorkflowTabSessionPrefs
     public string             TabId        { get; init; } = string.Empty;
     public string             Name         { get; init; } = string.Empty;
     public string             BirthName    { get; init; } = string.Empty;
-    public WorkflowNameOrigin NameOrigin   { get; init; } = WorkflowNameOrigin.Explicit;
+    public SessionNameOrigin NameOrigin   { get; init; } = SessionNameOrigin.Explicit;
     public string?            SavePath     { get; init; }
     public JsonObject?        WorkflowData { get; init; }
     public EditorSessionState Editor       { get; init; } = new();
