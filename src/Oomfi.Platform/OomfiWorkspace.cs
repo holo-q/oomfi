@@ -50,6 +50,32 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
         _log.TraceEvent("workspace.tab.activated", $"id={tab.ID} name={tab.Name}");
     }
 
+    protected override void OnClosed(WorkflowTab tab)
+    {
+        List<OutputId> outputs = tab.outputs.Select(entry => entry.output).ToList();
+        if (tab.livePreview is { } livePreview)
+            outputs.Add(livePreview.output);
+        foreach (OutputId output in outputs)
+        {
+            _outputToTab.Remove(output);
+            _globalOutputIds.Remove(output);
+        }
+
+        foreach (PromptId prompt in _promptToTab
+                     .Where(kv => ReferenceEquals(kv.Value, tab))
+                     .Select(kv => kv.Key)
+                     .ToList())
+        {
+            _promptToTab.Remove(prompt);
+        }
+
+        if (_selectedGlobalOutput is { } selected && outputs.Contains(selected))
+            _selectedGlobalOutput = null;
+        base.OnClosed(tab);
+        SyncGlobalSelection();
+        _log.TraceEvent("workspace.tab.media_disposed", $"id={tab.ID} outputs={outputs.Count}");
+    }
+
     /// <summary>Open the initial tab set once startup dependencies have settled.</summary>
     public void Bootstrap()
     {

@@ -4,7 +4,7 @@ using Vibekit.Core.Render;
 
 namespace Oomfi;
 
-public class WorkflowTab : WorkspaceTab
+public class WorkflowTab : WorkspaceTab, IDisposable
 {
     private static readonly TraceLogger _log = TraceLogger.Get(nameof(WorkflowTab));
 
@@ -261,6 +261,18 @@ public class WorkflowTab : WorkspaceTab
     public void ClearState()
     {
         _pendingSavePath = null;
+    }
+
+    public void Dispose()
+    {
+        foreach (NodeOutput output in outputs)
+            output.Dispose();
+        outputs.Clear();
+        livePreview?.Dispose();
+        livePreview = null;
+        runs.Clear();
+        selectedOutput = null;
+        outputVersion++;
     }
 
     // ════════════════════════════════════════════════════════════════════
