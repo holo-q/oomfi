@@ -86,6 +86,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     // --- Palette sidebar state ----------------------------------------------
     private string        _searchText = "";
     private CategoryNode? _catTree;
+    private NewNodeRequestInfo? _pendingCreationRequest;
 
     // --- Render delegate + font source --------------------------------------
     // `_delegate` is the ComfyUI-aware render delegate wired by OomfiApp.
@@ -245,6 +246,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
         }
 
         _activeTabId            = tabId;
+        ConfigureWidgetInteraction(_widget);
         _widget.OnNodeRenameReq = OnNodeRename;
         _widget.OnNodeInfoReq   = OnNodeInfo;
         _catTree                = BuildCategoryTree(model);
@@ -673,8 +675,38 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
 
     private void AddNode(string typeId)
     {
-        INodeGraph? model = _widget?.Model;
-        model?.AddNode(typeId, new Vec2(400.0f, 300.0f));
+        NodeEditorWidget? widget = _widget;
+        INodeGraph?       model  = widget?.Model;
+        if (model is null) return;
+        NewNodeRequestInfo? request = _pendingCreationRequest;
+        Vec2 position = request?.CanvasPos ?? new Vec2(400.0f, 300.0f);
+        GraphNode? created = model.AddNode(typeId, position);
+        if (created is not null && request is not null)
+        {
+            widget?.Creation.CompleteNewNode(created.id, request);
+            _pendingCreationRequest = null;
+        }
+    }
+
+    private void ConfigureWidgetInteraction(NodeEditorWidget widget)
+    {
+        widget.InteractionPolicy = widget.InteractionPolicy with
+        {
+            EnableInternalNodePalette = false,
+            EnableNodeHoverFeedback = false
+        };
+        widget.OnNodeCreationRequested = OnNodeCreationRequested;
+    }
+
+    private void OnNodeCreationRequested(NewNodeRequestInfo request)
+    {
+        _pendingCreationRequest = request;
+        state.showPalette = true;
+        _searchText = "";
+        _trace.TraceEvent(
+            "nodes.creation.requested",
+            $"source_node={request.SourceNodeId} source_pin={request.SourcePinName} " +
+            $"canvas={request.CanvasPos.X:0.0},{request.CanvasPos.Y:0.0}");
     }
 
     private void OnNodeRename(string nodeId, string currentTitle)
