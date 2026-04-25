@@ -143,7 +143,7 @@ public static class WorkflowNaming
 
     public static WorkflowNameSignal? ResolveWorkflowNameSignal(WorkflowGraph workflow)
     {
-        Dictionary<string, GraphNode> nodes = workflow.GetNodes().ToDictionary(n => n.id, n => n);
+        Dictionary<string, GraphNode> nodes = workflow.GetNodes().ToDictionary(n => (string)n.id, n => n);
         if (nodes.Count == 0) return null;
 
         Dictionary<string, List<string>> incoming  = nodes.Keys.ToDictionary(k => k, _ => new List<string>());

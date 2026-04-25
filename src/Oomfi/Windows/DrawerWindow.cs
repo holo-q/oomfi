@@ -170,7 +170,7 @@ public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
                     ig.Separator();
                 }
 
-                if (ig.BeginTable($"##drawer_params_{nodeId}", 2, ImGuiTableFlags.SizingFixedFit))
+                if (ig.BeginTable($"##drawer_params_{node}", 2, ImGuiTableFlags.SizingFixedFit))
                 {
                     try
                     {

@@ -134,11 +134,12 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 
     public void GUI_Body(GraphNode node, NodeTypeDef typeDef)
     {
+        string type = node.typeId;
         if (!IsMissing(typeDef))
         {
-            if (node.typeId.StartsWith("LoadImage", StringComparison.Ordinal))
+            if (type.StartsWith("LoadImage", StringComparison.Ordinal))
                 GUI_LoadImageBody(node, typeDef);
-            else if (node.typeId.StartsWith("SaveImage", StringComparison.Ordinal))
+            else if (type.StartsWith("SaveImage", StringComparison.Ordinal))
                 GUI_SaveImageBody(node);
             return;
         }
@@ -425,12 +426,12 @@ public sealed class ComfyNodeRenderer : INodeRenderer
             return;
         }
 
-        string? nid            = overlayHost.NodeId;
+        if (overlayHost.NodeId is not { } nid) return;
         bool    hasMissing     = _missingNodeIds.Contains(nid);
         bool    hasBodyBalloon = _hoveredBodyBalloons.ContainsKey(nid);
         if (!hasMissing && !hasBodyBalloon) return;
 
-        NodeState? state = overlayHost.Scene.Node(nid);
+        NodeState? state = overlayHost.Scene.Node(NodeKey.New(nid));
         if (state is null || state.bodyBounds.w <= 0.0f || state.bodyBounds.h <= 0.0f)
             return;
         Rect canvasClip = overlayHost.Canvas.View.GetScreenViewportRect();

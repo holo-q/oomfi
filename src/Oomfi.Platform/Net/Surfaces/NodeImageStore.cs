@@ -243,7 +243,8 @@ public sealed class NodeImageStore
         NodeKey?       node       = selectedNode;
         if (workflow is null || workflowId is not { } selectedWorkflow || node is null) return null;
         GraphNode? graphNode = workflow.GetNode(node.Value);
-        if (graphNode is null || !graphNode.typeId.StartsWith("LoadImage", StringComparison.Ordinal)) return null;
+        string type = graphNode?.typeId ?? "";
+        if (graphNode is null || !type.StartsWith("LoadImage", StringComparison.Ordinal)) return null;
         string? pinName = ImageInputPinName(workflow, node.Value);
         return pinName is null ? null : (selectedWorkflow, NodeId.From(node.Value), pinName);
     }
