@@ -1,3 +1,5 @@
+using Oomfi;
+
 namespace Oomfi.Platform;
 
 /// <summary>
@@ -17,5 +19,5 @@ namespace Oomfi.Platform;
 public static class ExecutionProgress
 {
     /// <summary>Whether oomfi currently has live execution signal worth surfacing.</summary>
-    public static bool IsVisible(ServerExecutionView view) => view.Executing || view.ActiveCount > 0;
+    public static bool IsVisible(ComfyNet net) => net.ExecutionProgressVisible();
 }

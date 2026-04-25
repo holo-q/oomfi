@@ -13,7 +13,6 @@ public sealed class QueueController
 
     public INotifier? notifier;
 
-    // TODO wrong place for this, this is UI/UX
     private RunMode _runMode    = RunMode.Manual;
     private int     _batchCount = 1;
 
@@ -28,29 +27,30 @@ public sealed class QueueController
         _listener = listener;
     }
 
-    // TODO wrong place for this, this is UI/UX
-    // public RunMode RunMode
-    // {
-    //     get => _runMode;
-    //     set
-    //     {
-    //         if (_runMode == value) return;
-    //         _log.TraceEvent("runner.mode.change", value.ToString());
-    //         _runMode = value;
-    //     }
-    // }
-    //
-    // public int BatchCount
-    // {
-    //     get => _batchCount;
-    //     set
-    //     {
-    //         int clamped = Math.Max(1, Math.Min(BATCH_COUNT_LIMIT, value));
-    //         if (clamped == _batchCount) return;
-    //         _log.TraceEvent("runner.batch.change", $"count={clamped}");
-    //         _batchCount = clamped;
-    //     }
-    // }
+    // Runner-side queue policy. It lives with the queue actor because these
+    // values decide how the next prompt is queued; renderers only project it.
+    public RunMode RunMode
+    {
+        get => _runMode;
+        set
+        {
+            if (_runMode == value) return;
+            _log.TraceEvent("runner.mode.change", value.ToString());
+            _runMode = value;
+        }
+    }
+
+    public int BatchCount
+    {
+        get => _batchCount;
+        set
+        {
+            int clamped = Math.Max(1, Math.Min(BATCH_COUNT_LIMIT, value));
+            if (clamped == _batchCount) return;
+            _log.TraceEvent("runner.batch.change", $"count={clamped}");
+            _batchCount = clamped;
+        }
+    }
 
     /// <summary>
     /// Running + pending queue items. Matches ComfyUI frontend's

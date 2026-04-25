@@ -57,28 +57,28 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         PollQueue();
         DrainQueue();
 
-        GUI_StatusLine(view);
+        GUI_StatusLine(_net);
         ig.Separator();
 
-        if (view.Executing) GUI_Execution(view);
-        if (view.Error is not null) GUI_Error(view);
+        if (_net.Executing) GUI_Execution(_net);
+        if (_net.LastError is not null) GUI_Error(_net);
 
         GUI_Queue();
         ig.Separator();
-        GUI_Stats(view);
-        GUI_ServerStatus(server);
+        GUI_Stats(_net);
+        GUI_ServerStatus(_net);
         GUI_Controls();
     }
 
-    private static void GUI_StatusLine(ServerExecutionView view)
+    private static void GUI_StatusLine(ComfyNet net)
     {
-        if (view.Reconnecting)
+        if (net.Reconnecting)
         {
             ig.TextColored(new Vec4(1.0f, 0.75f, 0.2f, 1.0f), "Reconnecting");
-        } else if (!view.Connected)
+        } else if (!net.Connected)
         {
             ig.TextDisabled("Disconnected");
-        } else if (view.Executing)
+        } else if (net.Executing)
         {
             ig.TextColored(colExecuting, "Executing");
         } else
@@ -86,30 +86,30 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
             ig.Text("Idle");
         }
         ig.SameLine();
-        ig.TextDisabled($"Queue: {view.QueueRemaining}");
+        ig.TextDisabled($"Queue: {net.QueueRemaining}");
     }
 
-    private static void GUI_Execution(ServerExecutionView view)
+    private static void GUI_Execution(ComfyNet net)
     {
-        string? promptId = view.PromptId;
+        string? promptId = net.PromptId;
         if (!string.IsNullOrEmpty(promptId))
         {
             string shortId = promptId.Length > 16 ? $"{promptId[..12]}..." : promptId;
             ig.Text($"Prompt: {shortId}");
         }
 
-        if (!string.IsNullOrEmpty(view.NodeId))
+        if (!string.IsNullOrEmpty(net.NodeId))
         {
-            ig.Text($"Node: {view.NodeId}");
-            string overlay = $"{view.ProgressValue}/{view.ProgressMax}";
-            ig.ProgressBar((float)view.Progress, new Vec2(-1, 0), overlay);
+            ig.Text($"Node: {net.NodeId}");
+            string overlay = $"{net.ProgressValue}/{net.ProgressMax}";
+            ig.ProgressBar((float)net.Progress, new Vec2(-1, 0), overlay);
         }
         ig.Spacing();
     }
 
-    private static void GUI_Error(ServerExecutionView view)
+    private static void GUI_Error(ComfyNet net)
     {
-        RunError? err = view.Error;
+        RunError? err = net.LastError;
         if (err is null) return;
         ig.Separator();
         ig.TextColored(colError, "Last Error:");
@@ -124,8 +124,8 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
             promptId => _net.DeleteQueueItems([promptId]));
     }
 
-    private static void GUI_Stats(ServerExecutionView view) =>
-        ig.Text($"Cached: {view.CachedCount}  Executed: {view.ExecutedCount}");
+    private static void GUI_Stats(ComfyNet net) =>
+        ig.Text($"Cached: {net.CachedCount}  Executed: {net.ExecutedCount}");
 
     private static void GUI_ServerStatus(ComfyNet server)
     {

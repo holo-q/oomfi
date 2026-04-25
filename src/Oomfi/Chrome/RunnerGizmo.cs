@@ -26,7 +26,8 @@ public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
     private const    float  BAR_STRIP_PX     = 12.0f;
     private const    float  COMPACT_WIDTH_PX = 520.0f;
 
-    private ComfyNet?      _server;
+    private ComfyNet?    _net;
+    private RunnerGUI?   _runner;
     private NodesWindow? _editor;
     private bool         _compact;
     private bool         _showProgress = true;
@@ -37,10 +38,11 @@ public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
     public override GizmoAnchor GizmoAnchor    => GizmoAnchor.TopBar;
     public override bool        DefaultVisible => true;
 
-    public void Bind(object server, NodesWindow? editor = null)
+    public void Bind(ComfyNet net, NodesWindow? editor = null)
     {
-        if (server is ComfyNet appNet) _server = appNet;
-        if (editor is not null) _editor      = editor;
+        _net    = net;
+        _runner = new RunnerGUI(net);
+        if (editor is not null) _editor = editor;
     }
 
     public void Bind(object target)
@@ -48,12 +50,12 @@ public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
         if (target is GizmoBindArgs args)
         {
             IReadOnlyList<object> values                                     = args.Values;
-            if (values.Count > 0 && values[0] is ComfyNet server) _server      = server;
+            if (values.Count > 0 && values[0] is ComfyNet net) Bind(net);
             if (values.Count > 1 && values[1] is NodesWindow editor) _editor = editor;
             return;
         }
 
-        if (target is ComfyNet appNet) _server = appNet;
+        if (target is ComfyNet appNet) Bind(appNet);
     }
 
     private bool ShowNodeToolsSection()
@@ -65,15 +67,14 @@ public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
 
     public override GizmoSize? Measure(GizmoContext ctx)
     {
-        ComfyNet? server       = _server;
-        bool     hasRunner    = server is not null;
+        RunnerGUI? runner      = _runner;
+        bool     hasRunner    = runner is not null;
         bool     hasNodeTools = ShowNodeToolsSection();
         if (!hasRunner && !hasNodeTools) return null;
 
         float width    = MathF.Max(1.0f, ctx.FrameSize.X - ctx.Pad * 2) / MathF.Max(ctx.ScaleX, 1e-6f);
         float heightPx = ROW_HEIGHT_PX;
-        if (hasRunner && _showProgress && server is not null &&
-            RunnerGUI.ProgressVisible(server.ExecutionView()))
+        if (hasRunner && _showProgress && runner is not null && runner.ProgressVisible())
             heightPx += BAR_STRIP_PX;
         return new GizmoSize(width, heightPx / MathF.Max(ctx.ScaleY, 1e-6f));
     }
@@ -105,14 +106,13 @@ public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
 
     public override void Draw(GizmoContext ctx)
     {
-        ComfyNet?      server        = _server;
+        RunnerGUI?   runner        = _runner;
         NodesWindow? editor        = _editor;
         bool          showNodeTools = ShowNodeToolsSection();
-        if (server is null && !showNodeTools) return;
+        if (runner is null && !showNodeTools) return;
 
         float                  widthPx = MathF.Max(64.0f, (ctx.Right - ctx.Left) * ctx.ScaleX);
         bool                  compact = _compact || widthPx < COMPACT_WIDTH_PX;
-        ServerExecutionView? view    = server?.ExecutionView();
 
         using FloatingHostScope opened = FloatingGizmoWindow.OpenFloatingHostWindow(
             $"##nodes_top_toolbar_{GetHashCode()}",
@@ -132,12 +132,12 @@ public class RunnerGizmo : Gizmo, IBindableCanvasGizmo
                 editor is null ? _ => { } : editor.SetPaletteVisible);
         }
 
-        if (server is not null && view is not null)
+        if (runner is not null)
         {
             if (showNodeTools) ig.SameLine();
-            RunnerGUI.GUI_ToolbarSection(server, view, compact);
+            runner.GUI_ToolbarSection(compact);
             if (_showProgress)
-                RunnerGUI.GUI_ProgressStrip(view);
+                runner.GUI_ProgressStrip();
         }
     }
 }

@@ -65,8 +65,38 @@ public sealed class ComfyNet
     }
 
     // -- shortcuts --
-    public string Address     => client.Address;
-    public bool   IsConnected => client.IsConnected;
+    public string Address        => client.Address;
+    public bool   IsConnected    => client.IsConnected;
+    public QueueStatus QueueStatus => queue.Status;
+    public bool   Connected      => listener.serverConnected;
+    public bool   Reconnecting   => listener.serverReconnecting;
+    public bool   Executing      => listener.isExecuting;
+    public int    QueueRemaining => listener.queueRemaining;
+    public int    ActiveCount    => queue.GetActiveCount();
+    public string? PromptId      => listener.currentPromptId;
+    public string? NodeId        => listener.currentNode;
+    public double Progress       => listener.progress;
+    public int    ProgressValue  => listener.progressValue;
+    public int    ProgressMax    => listener.progressMax;
+    public int    CachedCount    => listener.cachedNodes.Count;
+    public int    ExecutedCount  => listener.executedNodes.Count;
+    public RunError? LastError   => listener.lastError;
+
+    public RunMode RunMode
+    {
+        get => queue.RunMode;
+        set => queue.RunMode = value;
+    }
+
+    public int BatchCount
+    {
+        get => queue.BatchCount;
+        set => queue.BatchCount = value;
+    }
+
+    public bool WorkspaceHasWorkflow() => workspace.Active is WorkflowTab;
+
+    public bool ExecutionProgressVisible() => Executing || ActiveCount > 0;
 
     public void Clear()
     {
@@ -539,6 +569,20 @@ public sealed class ComfyNet
             if (accepted > 1) notifier?.Push($"Queued {accepted} prompts", 2.0);
         });
     }
+
+    public void QueuePrompt(int? count = null, bool front = false)
+    {
+        if (workspace.Active is not WorkflowTab tab)
+        {
+            log.TraceEvent("workflow.queue.rejected", "reason=no_active_workflow");
+            notifier?.Push("No workflow loaded", 3.0);
+            return;
+        }
+
+        QueuePrompt(tab, count ?? BatchCount, front);
+    }
+
+    public void Interrupt() => InterruptQueue();
 
     public void InterruptQueue()
     {

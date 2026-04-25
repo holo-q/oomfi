@@ -33,7 +33,8 @@ public static class QueuePeek
     private static readonly TraceLogger log = TraceLogger.Get("oomfi.queue.peek");
 
     /// <summary>Build queue peek truth from live execution state + optional snapshot.</summary>
-    public static QueuePeekState BuildState(ServerExecutionView view, QueueStatus? snapshot) => new(view.Executing, Math.Max(0, view.QueueRemaining), view.PromptId, snapshot);
+    public static QueuePeekState BuildState(ComfyNet net, QueueStatus? snapshot) =>
+        new(net.Executing, Math.Max(0, net.QueueRemaining), net.PromptId, snapshot);
 
     /// <summary>
     /// Approximate body rows for a queue peek host. Live execution state

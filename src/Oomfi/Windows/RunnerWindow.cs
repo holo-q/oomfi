@@ -18,7 +18,8 @@ public sealed class RunnerWindow : BaseWindow<OomfiApp>
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.runner");
 
-    private ComfyNet? _server;
+    private ComfyNet?  _net;
+    private RunnerGUI? _runner;
 
     public override string  Title => "Runner";
     public override string? Icon  => null;
@@ -27,22 +28,19 @@ public sealed class RunnerWindow : BaseWindow<OomfiApp>
 
     public void BindServer(ComfyNet server)
     {
-        _server = server;
+        _net    = server;
+        _runner = new RunnerGUI(server);
         _log.TraceEvent("runner.window.bound", $"address={server.Address}");
     }
 
     public override void GUI_Inside()
     {
-        ComfyNet? server = _server;
-        if (server is null)
+        RunnerGUI? runner = _runner;
+        if (runner is null)
         {
             ig.TextDisabled("Runner: server not bound");
             return;
         }
-        // TODO[integration]: GuiRunnerPanel.Gui is still partially stubbed in
-        // oomfi/src/Oomfi/Windows/GuiRunnerPanel.cs; this window now mirrors
-        // python runner_window.py by hosting that shared panel with a live
-        // AppNet + per-frame ServerExecutionView snapshot.
-        RunnerGUI.GUI(server, server.ExecutionView());
+        runner.GUI();
     }
 }

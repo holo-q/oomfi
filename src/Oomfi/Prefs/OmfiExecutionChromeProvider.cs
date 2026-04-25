@@ -28,19 +28,19 @@ public sealed class OmfiExecutionChromeProvider : ChromeRailProvider
     public override string ProviderId => ID;
     public override int    Priority   => RAIL_PRIORITY;
 
-    private readonly Func<ServerExecutionView> _getView;
+    private readonly ComfyNet _net;
 
-    public OmfiExecutionChromeProvider(Func<ServerExecutionView> getView)
+    public OmfiExecutionChromeProvider(ComfyNet net)
     {
-        _getView = getView;
+        _net = net;
     }
 
     /// <summary>
     /// Whether oomfi currently has live execution signal worth surfacing.
-    /// Port of Python <c>execution_progress_visible(view)</c>.
+    /// Port of Python <c>execution_progress_visible(view)</c>, collapsed onto
+    /// the net actor so callers do not manufacture per-frame view objects.
     /// </summary>
-    public static bool IsVisible(ServerExecutionView view) =>
-        view.Executing || view.ActiveCount > 0;
+    public static bool IsVisible(ComfyNet net) => net.ExecutionProgressVisible();
 
-    public override object? GetFrameSignature() => IsVisible(_getView());
+    public override object? GetFrameSignature() => IsVisible(_net);
 }

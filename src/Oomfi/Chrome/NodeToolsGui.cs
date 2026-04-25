@@ -46,18 +46,20 @@ public static class NodeToolsGui
         object? widget,
         bool paletteVisible,
         Action<bool> onPaletteToggle,
-        object? server = null,
-        object? view = null,
+        RunnerGUI? runner = null,
         bool compact = false,
         bool showProgress = true,
         bool showNodeTools = true)
     {
         bool hasNodeTools = showNodeTools;
-        bool hasRunner    = server is not null && view is not null;
+        bool hasRunner    = runner is not null;
         if (!hasNodeTools && !hasRunner) return;
 
         if (hasNodeTools) GuiPanel(widget, paletteVisible, onPaletteToggle);
 
-        // TODO[integration]: gui_runner_toolbar_section + gui_runner_progress_strip
+        if (runner is null) return;
+        if (hasNodeTools) ig.SameLine();
+        runner.GUI_ToolbarSection(compact);
+        if (showProgress) runner.GUI_ProgressStrip();
     }
 }

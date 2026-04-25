@@ -66,7 +66,7 @@ public sealed class QueueGizmo : Gizmo, IBindableCanvasGizmo
     {
         ComfyNet? liveServer = _server;
         if (liveServer is null) return null;
-        return QueuePeek.BuildState(liveServer.ExecutionView(), liveServer.QueueStatus);
+        return QueuePeek.BuildState(liveServer, liveServer.QueueStatus);
     }
 
     // GUI

@@ -164,7 +164,7 @@ public partial class OomfiApp :
             nodeOutputs, notifier);
 
         workspace.BindStartupLoad(_fileOps.AutoLoadStartupFile);
-        _executionChrome = new OmfiExecutionChromeProvider(net.ExecutionView);
+        _executionChrome = new OmfiExecutionChromeProvider(net);
 
         _theme       = new OmfiTheme(Prefs, () => null);
         _themeChrome = new OmfiThemeChromeProvider(_theme);
