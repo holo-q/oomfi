@@ -34,8 +34,8 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
 {
     private static readonly TraceLogger _bridgeTrace = TraceLogger.Get("oomfi.comfy.bridge");
 
-    private readonly Dictionary<string, NodeTypeDef>                    _fallbackTypes = new();
-    private readonly Dictionary<string, Dictionary<string, ComfyValue>> _nodeParams    = new();
+    private readonly Dictionary<string, NodeTypeDef>                     _fallbackTypes = new();
+    private readonly Dictionary<NodeKey, Dictionary<string, ComfyValue>> _nodeParams    = new();
 
     /// <summary>Number of nodes in the graph — public read-only accessor.</summary>
     public int NodeCount => graphNodes.Count;
@@ -67,11 +67,11 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
     }
 
     /// <summary>Return the effective node title after default-title normalization.</summary>
-    public string DetNodeTitle(string nodeId, string? typeId = null, NodeTypeDef? tdef = null)
+    public string DetNodeTitle(NodeKey node, string? typeId = null, NodeTypeDef? tdef = null)
     {
-        graphNodes.TryGetValue(nodeId, out GraphNode? node);
-        string resolvedTypeId = typeId ?? node?.typeId ?? string.Empty;
-        string storedTitle    = node?.title ?? string.Empty;
+        graphNodes.TryGetValue(node, out GraphNode? graphNode);
+        string resolvedTypeId = typeId ?? graphNode?.typeId ?? string.Empty;
+        string storedTitle    = graphNode?.title ?? string.Empty;
         string defaultTitle = tdef is not null && !string.IsNullOrEmpty(tdef.Label)
             ? tdef.Label
             : DefaultNodeTitle(resolvedTypeId);
@@ -81,6 +81,9 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
             return defaultTitle;
         return storedTitle;
     }
+
+    public string DetNodeTitle(string nodeId, string? typeId = null, NodeTypeDef? tdef = null) =>
+        DetNodeTitle(NodeKey.New(nodeId), typeId, tdef);
 
     // ────────────────────────────────────────────────────────────────────
     // Type resolution — graph-local fallbacks only
@@ -148,38 +151,38 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
     /// <para>Topology is derived from <c>_edges</c> rather than scanning
     /// inline link values in node inputs.</para>
     /// </summary>
-    public List<string> ExecutionOrderNodeIds()
+    public List<NodeKey> ExecutionOrderNodes()
     {
-        Dictionary<string, int>          indegree = graphNodes.Keys.ToDictionary(nid => nid, _ => 0);
-        Dictionary<string, List<string>> outgoing = graphNodes.Keys.ToDictionary(nid => nid, _ => new List<string>());
+        Dictionary<NodeKey, int>          indegree = graphNodes.Keys.ToDictionary(nid => nid, _ => 0);
+        Dictionary<NodeKey, List<NodeKey>> outgoing = graphNodes.Keys.ToDictionary(nid => nid, _ => new List<NodeKey>());
 
         foreach (GraphEdge edge in edges.Values)
         {
-            if (!outgoing.ContainsKey(edge.srcNode)) outgoing[edge.srcNode] = new List<string>();
+            if (!outgoing.ContainsKey(edge.srcNode)) outgoing[edge.srcNode] = new List<NodeKey>();
             outgoing[edge.srcNode].Add(edge.dstNode);
             indegree[edge.dstNode] = indegree.GetValueOrDefault(edge.dstNode, 0) + 1;
         }
 
-        static int Cmp(string a, string b)
+        static int Cmp(NodeKey a, NodeKey b)
         {
-            return NodeIdSortKey(a).CompareTo(NodeIdSortKey(b));
+            return NodeIdSortKey(a.Value).CompareTo(NodeIdSortKey(b.Value));
         }
 
-        List<string> ready = indegree.Where(kv => kv.Value == 0)
+        List<NodeKey> ready = indegree.Where(kv => kv.Value == 0)
             .Select(kv => kv.Key)
             .ToList();
         ready.Sort(Cmp);
-        List<string> ordered = new();
+        List<NodeKey> ordered = new();
         while (ready.Count > 0)
         {
-            string nid = ready[0];
+            NodeKey nid = ready[0];
             ready.RemoveAt(0);
             ordered.Add(nid);
-            if (outgoing.TryGetValue(nid, out List<string>? outs))
+            if (outgoing.TryGetValue(nid, out List<NodeKey>? outs))
             {
-                List<string> outsSorted = new(outs);
+                List<NodeKey> outsSorted = new(outs);
                 outsSorted.Sort(Cmp);
-                foreach (string dst in outsSorted)
+                foreach (NodeKey dst in outsSorted)
                 {
                     indegree[dst] -= 1;
                     if (indegree[dst] == 0)
@@ -191,12 +194,15 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
             }
         }
 
-        HashSet<string> seen      = new(ordered);
-        List<string>    leftovers = graphNodes.Keys.Where(nid => !seen.Contains(nid)).ToList();
+        HashSet<NodeKey> seen      = new(ordered);
+        List<NodeKey>    leftovers = graphNodes.Keys.Where(nid => !seen.Contains(nid)).ToList();
         leftovers.Sort(Cmp);
         ordered.AddRange(leftovers);
         return ordered;
     }
+
+    public List<string> ExecutionOrderNodeIds() =>
+        ExecutionOrderNodes().Select(nid => nid.Value).ToList();
 
     // ────────────────────────────────────────────────────────────────────
     // Loading — from ComfyUI API format
@@ -271,23 +277,12 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
 
         foreach ((string nid, ComfyPromptNode ndata) in prompt)
         {
+            NodeKey nodeKey = NodeKey.New(nid);
             Dictionary<string, ComfyValue> parameters = new(StringComparer.Ordinal);
             foreach ((string key, ComfyValue val) in ndata.Inputs)
             {
-                if (val is ComfyValue.Link link)
-                {
-                    string srcPin = OutputPinName(link.SourceNodeId, link.OutputIndex, catalog);
-                    string eid    = $"e_{nid}_{key}";
-                    edges[eid] = new GraphEdge(
-                        EdgeKey.New(eid),
-                        NodeKey.New(link.SourceNodeId),
-                        PinKey.New(srcPin),
-                        NodeKey.New(nid),
-                        PinKey.New(key));
-                } else
-                {
+                if (val is not ComfyValue.Link)
                     parameters[key] = val;
-                }
             }
             (float X, float Y) pos = (0f, 0f);
             if (positions is not null && positions.TryGetValue(nid, out (float X, float Y) p))
@@ -302,9 +297,9 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
                 ? NodeFlags.Coerce(JsonHelpers.JsonNodeToLegacyObject(ndata.Flags))
                 : new NodeFlags();
 
-            _nodeParams[nid] = parameters;
-            graphNodes[nid] = new GraphNode(
-                NodeKey.New(nid),
+            _nodeParams[nodeKey] = parameters;
+            graphNodes[nodeKey] = new GraphNode(
+                nodeKey,
                 NodeTypeKey.New(ndata.ClassType),
                 new Vec2(pos.X, pos.Y),
                 ToGraphParams(parameters),
@@ -313,6 +308,21 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
                 flags);
             if (int.TryParse(nid, out int intId) && intId >= nextId)
                 nextId = intId + 1;
+        }
+
+        foreach ((string nid, ComfyPromptNode ndata) in prompt)
+        {
+            NodeKey dstNode = NodeKey.New(nid);
+            foreach ((string key, ComfyValue val) in ndata.Inputs)
+            {
+                if (val is not ComfyValue.Link link) continue;
+
+                NodeKey srcNode = NodeKey.New(link.SourceNodeId);
+                PinKey  srcPin  = OutputPinName(srcNode, link.OutputIndex, catalog);
+                PinKey  dstPin  = PinKey.New(key);
+                EdgeKey edge    = EdgeKey.New($"e_{dstNode}_{dstPin}");
+                edges[edge] = new GraphEdge(edge, srcNode, srcPin, dstNode, dstPin);
+            }
         }
 
         if (positions is null) AutoLayout();
@@ -333,23 +343,23 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
     /// when translating ComfyUI's output-slot indexes back to editor pin names;
     /// otherwise we fall back to synthesized missing-node definitions.
     /// </summary>
-    private string OutputPinName(string nodeId, int index, NodeCatalog? catalog)
+    private PinKey OutputPinName(NodeKey nodeId, int index, NodeCatalog? catalog)
     {
         if (!graphNodes.TryGetValue(nodeId, out GraphNode? node))
-            return $"output_{index}";
+            return PinKey.New($"output_{index}");
         string ct = node.typeId;
 
         ComfyNodeDef? cdef = catalog?.Get(ct);
         if (cdef is not null && index < cdef.OutputName.Count)
-            return cdef.OutputName[index];
+            return PinKey.New(cdef.OutputName[index]);
 
         if (_fallbackTypes.TryGetValue(ct, out NodeTypeDef? fb))
         {
             List<PinDef> outPins = fb.Outputs.Where(p => p.Direction == PinDirection.Output).ToList();
-            if (index < outPins.Count) return outPins[index].Name;
+            if (index < outPins.Count) return PinKey.New(outPins[index].Name);
         }
 
-        return $"output_{index}";
+        return PinKey.New($"output_{index}");
     }
 
     public override string ToString() =>
