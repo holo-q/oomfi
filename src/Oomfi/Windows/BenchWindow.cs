@@ -32,7 +32,9 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
     public override IMediaEntry? GetMediaEntry()
     {
         NodeOutput? entry = ActiveEntry();
-        return entry is null ? null : new OutputMediaEntry(entry);
+        if (entry is null) return null;
+        nint texture = App.workspace.outputImages?.GetTextureForOutput(entry.output)?.ImGuiId ?? 0;
+        return new OutputMediaEntry(entry, texture);
     }
 
     public override string? GetMediaSignature(IMediaEntry entry)
@@ -51,14 +53,14 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
     private string? GetMediaSignature(NodeOutput? entry)
     {
         _ = entry;
-        WorkflowId?  workflow = App.ActiveWorkflow;
-        WorkflowTab? tab      = workflow is { } workflowId ? App.workspace[workflowId] : null;
-        if (tab is null) return null;
-        if (tab.livePreview is not null)
-            return $"preview:{tab.livePreview.prompt?.ToString() ?? workflow?.ToString() ?? ""}";
-
-        NodeOutput? selected = App.workspace.GetDisplayEntry(workflow);
-        return selected is null ? null : $"output:{selected.output}";
+        WorkflowId? workflow = App.ActiveWorkflow;
+        if (workflow is not { } workflowId) return null;
+        NodeOutput? selected = App.workspace.GetDisplayEntry(workflowId);
+        if (selected is null) return null;
+        NodeOutput? preview = App.workspace.outputImages?.GetLivePreviewForWorkflow(workflowId);
+        return preview?.output == selected.output
+            ? $"preview:{selected.prompt?.ToString() ?? workflowId.ToString()}"
+            : $"output:{selected.output}";
     }
 
     private void GUI_Toolbar()
@@ -105,13 +107,15 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
     private readonly struct OutputMediaEntry : IMediaEntry
     {
         private readonly NodeOutput _entry;
+        private readonly nint       _texture;
 
-        public OutputMediaEntry(NodeOutput entry)
+        public OutputMediaEntry(NodeOutput entry, nint texture)
         {
-            _entry = entry;
+            _entry   = entry;
+            _texture = texture;
         }
 
-        public nint TextureId => _entry.texture?.ImGuiId ?? 0;
+        public nint TextureId => _texture;
         public int  Width     => _entry.width;
         public int  Height    => _entry.height;
     }
@@ -122,7 +126,6 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
     private void TraceMediaTarget()
     {
         WorkflowId?  workflow  = App.ActiveWorkflow;
-        WorkflowTab? tab       = workflow is { } workflowId ? App.workspace[workflowId] : null;
         NodeOutput?  entry     = ActiveEntry();
         string?      signature = GetMediaSignature(entry);
         string?      prev      = _lastMediaSignature;
@@ -139,7 +142,12 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
             "bench.media.target.detail",
             $"workflow={workflow} workflow_label={workflowLabel} " +
             $"output={entry?.output} prompt={entry?.prompt} node={entry?.node} " +
-            $"live_preview={tab?.livePreview?.output}");
+            $"live_preview={LivePreviewId(workflow)}");
         _lastMediaSignature = signature;
     }
+
+    private OutputId? LivePreviewId(WorkflowId? workflow) =>
+        workflow is { } workflowId
+            ? App.workspace.outputImages?.GetLivePreviewForWorkflow(workflowId)?.output
+            : null;
 }

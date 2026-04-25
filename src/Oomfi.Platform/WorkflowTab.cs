@@ -1,5 +1,4 @@
 using Oomfi.Platform;
-using Vibekit.Core.Render;
 
 
 namespace Oomfi;
@@ -14,14 +13,11 @@ public class WorkflowTab : WorkspaceTab, IDisposable
     public Action<WorkflowGraph, string>? saveWorkflow;
 
     // Workflow-local output/run timeline. Cross-tab routing lives on
-    // OomfiWorkspace; renderer texture lifetime is held by each NodeOutput.
-    // Keeping this state on the tab makes the tab the owner of its own generated
-    // history instead of mirroring workflow IDs through a second workspace-shaped
-    // store.
+    // OomfiWorkspace; renderer texture lifetime and transient live previews are
+    // held by WorkflowOutputImages so history stays metadata-only.
     public readonly List<NodeOutput>                outputs = [];
     public readonly Dictionary<PromptId, PromptRun> runs    = new();
 
-    public NodeOutput? livePreview;
     public OutputId?   selectedOutput;
     public int         outputVersion;
 
@@ -64,7 +60,6 @@ public class WorkflowTab : WorkspaceTab, IDisposable
         prompt is not { } promptId ? null : runs.GetValueOrDefault(promptId);
 
     public NodeOutput AddOutput(
-        TextureRef texture,
         int width,
         int height,
         string filename,
@@ -78,7 +73,6 @@ public class WorkflowTab : WorkspaceTab, IDisposable
             prompt     = prompt,
             node       = outputNode,
             ordinal    = _nextOutputOrdinal++,
-            texture    = texture,
             width      = width,
             height     = height,
             filename   = filename,
@@ -95,47 +89,23 @@ public class WorkflowTab : WorkspaceTab, IDisposable
             run.lastOutputAt = entry.createdAt;
         }
 
-        livePreview?.Dispose();
-        livePreview = null;
         _log.TraceEvent("workflow.output.added", $"workflow={ID} output={entry.output}");
         return entry;
     }
 
-    public NodeOutput SetLivePreview(
-        TextureRef texture,
-        int width,
-        int height,
-        PromptId? prompt = null,
-        NodeId? node = null,
-        byte[]? imageBytes = null)
+    public void RecordLivePreview(PromptId? prompt, double createdAt)
     {
-        NodeOutput entry = new()
-        {
-            workflow   = WorkflowId.From(ID),
-            prompt     = prompt,
-            node       = node,
-            ordinal    = _nextOutputOrdinal++,
-            texture    = texture,
-            width      = width,
-            height     = height,
-            filename   = "preview.jpg",
-            imageBytes = imageBytes
-        };
-        livePreview?.Dispose();
-        livePreview = entry;
         outputVersion++;
-
         if (prompt is { } promptId && GetRun(promptId) is { } run)
-            run.lastPreviewAt = entry.createdAt;
+            run.lastPreviewAt = createdAt;
 
-        _log.TraceEvent("workflow.preview.set", $"workflow={ID} output={entry.output}");
-        return entry;
+        _log.TraceEvent("workflow.preview.recorded", $"workflow={ID} prompt={prompt}");
     }
 
     public IReadOnlyList<NodeOutput> Entries() => outputs;
 
     public NodeOutput? DisplayEntry() =>
-        livePreview ?? SelectedOutput() ?? (outputs.Count > 0 ? outputs[^1] : null);
+        SelectedOutput() ?? (outputs.Count > 0 ? outputs[^1] : null);
 
     public NodeOutput? SelectedOutput()
     {
@@ -160,7 +130,6 @@ public class WorkflowTab : WorkspaceTab, IDisposable
 
     public NodeOutput? GetOutput(OutputId output)
     {
-        if (livePreview?.output == output) return livePreview;
         for (int i = outputs.Count - 1; i >= 0; i--)
             if (outputs[i].output == output)
                 return outputs[i];
@@ -188,11 +157,6 @@ public class WorkflowTab : WorkspaceTab, IDisposable
         outputs.RemoveAll(entry => doomed.Contains(entry.output));
         if (selectedOutput is { } selected && doomed.Contains(selected))
             selectedOutput = outputs.Count > 0 ? outputs[^1].output : null;
-        if (livePreview?.prompt == prompt)
-        {
-            livePreview.Dispose();
-            livePreview = null;
-        }
         runs.Remove(prompt);
         outputVersion++;
         _log.TraceEvent("workflow.prompt.outputs.removed", $"workflow={ID} prompt={prompt} count={removed.Count}");
@@ -265,11 +229,7 @@ public class WorkflowTab : WorkspaceTab, IDisposable
 
     public void Dispose()
     {
-        foreach (NodeOutput output in outputs)
-            output.Dispose();
         outputs.Clear();
-        livePreview?.Dispose();
-        livePreview = null;
         runs.Clear();
         selectedOutput = null;
         outputVersion++;

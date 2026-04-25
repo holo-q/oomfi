@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
 
 using Oomfi.Platform;
-using Vibekit.Core.Render;
 
 using Vibekit.Platform.Storage;
 
@@ -21,6 +20,7 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
     private OutputId? _selectedGlobalOutput;
 
     public NodeCatalog? nodeCatalog;
+    public WorkflowOutputImages? outputImages;
 
     public OomfiWorkspace(PrefsRegistry prefs, Notifier? notifier)
     {
@@ -52,13 +52,13 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
     protected override void OnClosed(WorkflowTab tab)
     {
         List<OutputId> outputs = tab.outputs.Select(entry => entry.output).ToList();
-        if (tab.livePreview is { } livePreview)
-            outputs.Add(livePreview.output);
         foreach (OutputId output in outputs)
         {
             _outputToTab.Remove(output);
             _globalOutputIds.Remove(output);
+            outputImages?.DiscardOutput(output);
         }
+        outputImages?.DiscardWorkflow(WorkflowId.From(tab.ID));
 
         foreach (PromptId prompt in _promptToTab
                      .Where(kv => ReferenceEquals(kv.Value, tab))
@@ -149,7 +149,6 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
 
     public NodeOutput AddOutput(
         WorkflowTab tab,
-        TextureRef texture,
         int width,
         int height,
         string filename,
@@ -157,9 +156,7 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
         NodeId? outputNode = null,
         byte[]? imageBytes = null)
     {
-        NodeOutput? oldPreview = tab.livePreview;
-        NodeOutput entry = tab.AddOutput(texture, width, height, filename, prompt, outputNode, imageBytes);
-        if (oldPreview is not null) _outputToTab.Remove(oldPreview.output);
+        NodeOutput entry = tab.AddOutput(width, height, filename, prompt, outputNode, imageBytes);
         _outputToTab[entry.output] = tab;
         _globalOutputIds.Add(entry.output);
         if (prompt is { } promptId && !promptId.IsEmpty)
@@ -168,22 +165,11 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
         return entry;
     }
 
-    public NodeOutput SetLivePreview(
-        WorkflowTab tab,
-        TextureRef texture,
-        int width,
-        int height,
-        PromptId? prompt = null,
-        NodeId? node = null,
-        byte[]? imageBytes = null)
+    public void RecordLivePreview(WorkflowTab tab, PromptId? prompt, double createdAt)
     {
-        NodeOutput? oldPreview = tab.livePreview;
-        NodeOutput entry = tab.SetLivePreview(texture, width, height, prompt, node, imageBytes);
-        if (oldPreview is not null) _outputToTab.Remove(oldPreview.output);
-        _outputToTab[entry.output] = tab;
+        tab.RecordLivePreview(prompt, createdAt);
         if (prompt is { } promptId && !promptId.IsEmpty)
             _promptToTab.TryAdd(promptId, tab);
-        return entry;
     }
 
     public IReadOnlyList<NodeOutput> EntriesForWorkflow(string? workflow) =>
@@ -230,8 +216,9 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
         {
             _outputToTab.Remove(entry.output);
             _globalOutputIds.Remove(entry.output);
-            entry.Dispose();
+            outputImages?.DiscardOutput(entry.output);
         }
+        outputImages?.DiscardPrompt(prompt);
         _promptToTab.Remove(prompt);
         SyncGlobalSelection();
     }
@@ -312,7 +299,7 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
     public NodeOutput? GetSelectedHistoryEntry(WorkflowId? workflow = null)
     {
         if (workflow is { } workflowId)
-            return this[workflowId]?.DisplayEntry();
+            return outputImages?.GetLivePreviewForWorkflow(workflowId) ?? this[workflowId]?.DisplayEntry();
         return GetOutput(_selectedGlobalOutput)
                ?? (_globalOutputIds.Count > 0 ? GetOutput(_globalOutputIds[^1]) : null);
     }
@@ -351,7 +338,9 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
 
     public NodeOutput? GetDisplayEntry(WorkflowId? workflow)
     {
-        return workflow is { } workflowId ? this[workflowId]?.DisplayEntry() : null;
+        return workflow is { } workflowId
+            ? outputImages?.GetLivePreviewForWorkflow(workflowId) ?? this[workflowId]?.DisplayEntry()
+            : null;
     }
 
     public NodeOutput? GetDisplayEntry(string? workflow) =>

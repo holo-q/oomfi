@@ -23,6 +23,9 @@ public partial class OomfiApp {
         if (workflow is null) return null;
 
         NodeOutput? entry = workspace.GetLatestOutput(workflow, NodeId.From(node));
+        nint textureId = entry is null
+            ? 0
+            : workspace.outputImages?.GetTextureForOutput(entry.output)?.ImGuiId ?? 0;
         return entry is null
             ? null
             : new ComfyRenderImage(
@@ -30,7 +33,7 @@ public partial class OomfiApp {
                 entry.width,
                 entry.height,
                 entry.filename,
-                entry.texture?.ImGuiId ?? 0);
+                textureId);
     }
 
     public void RevealOutputEntry(ComfyRenderImage output, string target) {

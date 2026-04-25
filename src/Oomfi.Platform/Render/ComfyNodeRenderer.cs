@@ -684,7 +684,8 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         // Output history is protocol/media state keyed by ComfyUI node ids.
         // Keep the editor graph identity local until this lookup boundary.
         NodeOutput? source = _net.workspace.GetLatestOutput(workflow, NodeId.From(node));
-        if (source?.texture is not { IsDisposed: false } texture) return null;
+        if (source is null) return null;
+        if (_net.workspace.outputImages?.GetTextureForOutput(source.output) is not { IsDisposed: false } texture) return null;
         return new PreviewRecord(
             source,
             source.width,

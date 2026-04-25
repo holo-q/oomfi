@@ -168,6 +168,7 @@ public partial class OomfiApp :
         // ── Live workspace ───────────────────────────────────────────
 
         _outputImages = new WorkflowOutputImages(workspace, Textures);
+        workspace.outputImages = _outputImages;
 
         net = new ComfyNet(
             Prefs.Get<ServerConfig>().Address,
