@@ -16,9 +16,10 @@ public static class WorkflowNodeFactory
     public static GraphNode? AddNode(
         WorkflowGraph workflow,
         NodeCatalog catalog,
-        string typeId,
+        NodeTypeKey type,
         Vec2 position)
     {
+        string typeId = type;
         ComfyNodeDef? cdef = catalog.Get(typeId);
         if (cdef is null)
         {
@@ -26,7 +27,7 @@ public static class WorkflowNodeFactory
             return null;
         }
 
-        GraphNode? node = workflow.AddNode(typeId, position);
+        GraphNode? node = workflow.AddNode(type, position);
         if (node is null) return null;
 
         Dictionary<string, ComfyValue> comfyParameters = new(StringComparer.Ordinal);

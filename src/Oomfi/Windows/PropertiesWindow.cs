@@ -57,19 +57,19 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
                 return;
             }
 
-            List<string> selectedNodes = widget.SelectedNodes;
+            List<NodeKey> selectedNodes = widget.SelectedNodes;
             if (selectedNodes.Count == 0)
             {
                 ig.TextDisabled("Select a node to edit properties");
                 return;
             }
 
-            string        nodeId = selectedNodes[0];
-            GraphNode? node   = workflow.GetNode(nodeId);
+            NodeKey key = selectedNodes[0];
+            GraphNode? node = workflow.GetNode(key);
             if (node is null)
             {
-                ig.TextDisabled($"Node {nodeId} not found");
-                log.TraceWarn("properties.node_missing", $"node={nodeId}");
+                ig.TextDisabled($"Node {key} not found");
+                log.TraceWarn("properties.node_missing", $"node={key}");
                 return;
             }
 
@@ -79,7 +79,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
                 : typeDef.Label;
 
             ig.TextUnformatted(label);
-            ig.TextDisabled($"ID: {nodeId}  Type: {node.typeId}");
+            ig.TextDisabled($"ID: {key}  Type: {node.typeId}");
             if (typeDef is not null && !string.IsNullOrWhiteSpace(typeDef.Description))
             {
                 string description = typeDef.Description
@@ -102,7 +102,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
             {
                 PinDef pin = inputs[i];
                 if (!ComfyParamSurfaceHelpers.IsEditable(pin)) continue;
-                GuiParam(workflow, nodeId, pin, node.@params);
+                GuiParam(workflow, key, pin, node.@params);
                 rendered++;
             }
 
@@ -116,12 +116,12 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
     }
 
     /// <summary>Render a single parameter: label + full-width widget.</summary>
-    private void GuiParam(WorkflowGraph workflow, string nodeId, PinDef pin, IReadOnlyDictionary<string, NodeValue> parameters)
+    private void GuiParam(WorkflowGraph workflow, NodeKey node, PinDef pin, IReadOnlyDictionary<string, NodeValue> parameters)
     {
         ig.PushID(pin.Name);
         try
         {
-            ParamEditContext ctx = ComfyParamSurfaceHelpers.CreateEditContext(workflow, nodeId, parameters);
+            ParamEditContext ctx = ComfyParamSurfaceHelpers.CreateEditContext(workflow, node, parameters);
             _params.GuiParamLabel(pin);
             GuiBrowseButton(pin);
             _params.GuiParamControl(ctx, pin);

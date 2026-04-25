@@ -55,7 +55,7 @@ public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
                 for (int i = 0; i < ordered.Count; i++)
                 {
                     string        nodeId = ordered[i];
-                    GraphNode? node   = workflow.GetNode(nodeId);
+                    GraphNode? node   = workflow.GetNode(NodeKey.New(nodeId));
                     if (node is null) continue;
                     NodeTypeDef? typeDef = workflow.GetNodeType(node.typeId);
                     if (typeDef is null) continue;
@@ -70,7 +70,7 @@ public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
 
                     shown++;
                     string title = string.IsNullOrEmpty(typeDef.Label) ? node.typeId : typeDef.Label;
-                    GuiNodeCard(workflow, nodeId, node.typeId, title, inputs, node.@params);
+                    GuiNodeCard(workflow, node.id, node.typeId, title, inputs, node.@params);
                 }
             }
             finally
@@ -141,7 +141,7 @@ public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
     /// lines up across the whole node instead of drifting per widget type.
     /// </summary>
     private void GuiNodeCard(WorkflowGraph workflow,
-                             string nodeId,
+                             NodeKey node,
                              string nodeTypeId,
                              string title,
                              IReadOnlyList<PinDef> inputs,
@@ -157,14 +157,14 @@ public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
         ig.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vec2(8.0f, 6.0f));
         try
         {
-            ParamEditContext ctx = ComfyParamSurfaceHelpers.CreateEditContext(workflow, nodeId, parameters);
-            CardGrid.BeginChildCard($"##drawer_card_{nodeId}");
+            ParamEditContext ctx = ComfyParamSurfaceHelpers.CreateEditContext(workflow, node, parameters);
+            CardGrid.BeginChildCard($"##drawer_card_{node}");
             try
             {
                 ig.TextUnformatted(title);
                 if (state.ShowNodeMeta)
                 {
-                    string meta                      = $"ID: {nodeId}";
+                    string meta                      = $"ID: {node}";
                     if (title != nodeTypeId) meta = $"{meta}  Type: {nodeTypeId}";
                     ig.TextDisabled(meta);
                     ig.Separator();

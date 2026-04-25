@@ -334,7 +334,7 @@ public partial class OomfiApp :
         Dictionary<string, GraphNode> allNodes                            = new();
         foreach (GraphNode node in workflow.GetNodes()) allNodes[node.id] = node;
         List<GraphEdge> allEdges                                          = workflow.GetEdges();
-        List<string>    selectedNodeIds                                   = widget.SelectedNodes;
+        List<string>    selectedNodeIds                                   = widget.SelectedNodes.Select(node => (string)node).ToList();
         List<string>    nodeIds                                           = selectedNodeIds.Count > 0 ? selectedNodeIds : allNodes.Keys.ToList();
         string          copyScope                                         = selectedNodeIds.Count > 0 ? "selection" : "workflow";
 

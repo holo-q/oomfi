@@ -443,7 +443,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 
         if (hasMissing && overlayHost.IsNodeHovered())
         {
-            GraphNode?   node = overlayHost.Widget.Model.GetNode(nid);
+            GraphNode?   node = overlayHost.Widget.Model.GetNode(NodeKey.New(nid));
             NodeTypeDef? tdef = node is null ? null : overlayHost.Widget.ResolveNodeType(node.typeId);
             if (tdef is not null && IsMissing(tdef))
                 DrawAnchoredBalloon(overlayHost, "Missing node type", MissingNodeOverlayDetail(tdef), BalloonVariant.Danger, bodyClip, canvasClip, $"##balloon_missing:{nid}");
@@ -530,7 +530,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
                     return;
                 ParamEditContext ctx = ComfyParamSurfaceHelpers.CreateEditContext(
                     paramHost,
-                    state.NodeId,
+                    NodeKey.New(state.NodeId),
                     state.Params);
                 state.CaptureActive = ComfyDynamicComboRender.GuiDynamicCombo(
                     ctx,
@@ -617,7 +617,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         if (parts.Length < 3) return null;
         string     nodeId  = parts[0];
         string     pinName = parts[1];
-        GraphNode? node    = _editor?.Model.GetNode(nodeId);
+        GraphNode? node    = _editor?.Model.GetNode(NodeKey.New(nodeId));
         if (node is null || _editor is null)
             return null;
         NodeTypeDef? tdef = _editor.ResolveNodeType(node.typeId);

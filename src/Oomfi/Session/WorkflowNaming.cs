@@ -197,7 +197,7 @@ public static class WorkflowNaming
 
     private static NodeFacts ComputeNodeFacts(WorkflowGraph workflow, string nodeId)
     {
-        GraphNode       node      = workflow.GetNode(nodeId) ?? throw new InvalidOperationException($"node {nodeId} not found");
+        GraphNode       node      = workflow.GetNode(NodeKey.New(nodeId)) ?? throw new InvalidOperationException($"node {nodeId} not found");
         NodeTypeDef?    tdef      = workflow.GetNodeType(node.typeId);
         List<string>    textParts = [node.typeId];
         HashSet<string> pinTypes  = new(StringComparer.Ordinal);

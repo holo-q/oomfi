@@ -782,7 +782,7 @@ public static class WorkflowIO
 
     private static int? OutputPinIndex(WorkflowGraph wf, NodeCatalog catalog, string nodeId, string pinName)
     {
-        GraphNode? node = wf.GetNode(nodeId);
+        GraphNode? node = wf.GetNode(NodeKey.New(nodeId));
         if (node is null) return null;
         string ct = node.typeId;
 

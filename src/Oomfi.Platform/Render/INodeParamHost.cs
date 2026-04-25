@@ -9,8 +9,8 @@ namespace Oomfi.Platform;
 /// </summary>
 public interface INodeParamHost
 {
-    void SetNodeParam(string nodeId, string key, ComfyValue? value);
-    ComfyValue? GetNodeParam(string nodeId, string key);
+    void SetNodeParam(NodeKey node, string key, ComfyValue? value);
+    ComfyValue? GetNodeParam(NodeKey node, string key);
 }
 
 /// <summary>
@@ -19,5 +19,5 @@ public interface INodeParamHost
 /// </summary>
 public sealed record ParamEditContext(
     INodeParamHost Host,
-    string NodeId,
+    NodeKey Node,
     IReadOnlyDictionary<string, ComfyValue?> Parameters);

@@ -70,7 +70,7 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
 
     private string DefaultNodeTitle(string typeId)
     {
-        NodeTypeDef? tdef = GetNodeType(typeId);
+        NodeTypeDef? tdef = GetNodeType(NodeTypeKey.New(typeId));
         if (tdef is not null && !string.IsNullOrEmpty(tdef.Label)) return tdef.Label;
         ComfyNodeDef? cdef = _catalog.Get(typeId);
         if (cdef is not null && !string.IsNullOrEmpty(cdef.DisplayName)) return cdef.DisplayName;
@@ -97,8 +97,9 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
     // Type resolution — ComfyUI registry bridge
     // ────────────────────────────────────────────────────────────────────
 
-    public override NodeTypeDef? GetNodeType(string typeId)
+    public override NodeTypeDef? GetNodeType(NodeTypeKey type)
     {
+        string typeId = type;
         if (_typeCache.TryGetValue(typeId, out NodeTypeDef? cached)) return cached;
         ComfyNodeDef? cdef = _catalog.Get(typeId);
         if (cdef is not null)
@@ -116,7 +117,7 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
         List<NodeTypeDef> result = new();
         foreach (string name in _catalog.Defs.Keys)
         {
-            NodeTypeDef? tdef = GetNodeType(name);
+            NodeTypeDef? tdef = GetNodeType(NodeTypeKey.New(name));
             if (tdef is not null) result.Add(tdef);
         }
         return result;
@@ -139,7 +140,7 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
         {
             if (cdef.Category == category)
             {
-                NodeTypeDef? tdef = GetNodeType(cdef.Name);
+                NodeTypeDef? tdef = GetNodeType(NodeTypeKey.New(cdef.Name));
                 if (tdef is not null) result.Add(tdef);
             }
         }
@@ -151,24 +152,24 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
         return result;
     }
 
-    public (float W, float H)? GetNodeMinBodySize(string nodeId, string typeId, string? title = null)
+    public override Vec2? GetNodeMinBodySize(NodeKey node, NodeTypeKey type, string? title = null)
     {
-        NodeTypeDef? tdef = GetNodeType(typeId);
+        NodeTypeDef? tdef = GetNodeType(type);
         if (tdef is null) return null;
 
         string? resolvedTitle = title;
         if (string.IsNullOrEmpty(resolvedTitle))
         {
-            if (graphNodes.TryGetValue(nodeId, out GraphNode? node))
-                resolvedTitle = node.title ?? "";
+            if (graphNodes.TryGetValue(node, out GraphNode? graphNode))
+                resolvedTitle = graphNode.title ?? "";
         }
         if ((tdef.Description ?? "").StartsWith("[missing-node]"))
         {
             Vec2 fallbackSize = NodeSizing.CalcNodeBodySize(tdef, resolvedTitle);
-            return (fallbackSize.X, fallbackSize.Y);
+            return fallbackSize;
         }
         Vec2 size = NodeSizing.CalcNodeBodySize(tdef, resolvedTitle);
-        return (size.X, size.Y);
+        return size;
     }
 
     /// <summary>
@@ -238,18 +239,18 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
     // NodeGraphModel — mutate
     // ────────────────────────────────────────────────────────────────────
 
-    public override GraphNode? AddNode(string typeId, Vec2 position)
+    public override GraphNode? AddNode(NodeTypeKey type, Vec2 position)
     {
-        string nid = nextId.ToString();
+        NodeKey nid = NodeKey.New(nextId.ToString());
         nextId += 1;
 
         GraphNode node = new(
             nid,
-            typeId,
+            type,
             position,
             new Dictionary<string, NodeValue>(),
             null,
-            typeId,
+            type,
             new NodeFlags());
         graphNodes[nid] =  node;
         version         += 1;
@@ -329,7 +330,12 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
                 {
                     string srcPin = OutputPinName(link.SourceNodeId, link.OutputIndex);
                     string eid    = $"e_{nid}_{key}";
-                    edges[eid] = new GraphEdge(eid, link.SourceNodeId, srcPin, nid, key);
+                    edges[eid] = new GraphEdge(
+                        EdgeKey.New(eid),
+                        NodeKey.New(link.SourceNodeId),
+                        PinKey.New(srcPin),
+                        NodeKey.New(nid),
+                        PinKey.New(key));
                 } else
                 {
                     parameters[key] = val;
@@ -350,8 +356,8 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
 
             _nodeParams[nid] = parameters;
             graphNodes[nid] = new GraphNode(
-                nid,
-                ndata.ClassType,
+                NodeKey.New(nid),
+                NodeTypeKey.New(ndata.ClassType),
                 new Vec2(pos.X, pos.Y),
                 ToGraphParams(parameters),
                 sz,
@@ -430,40 +436,40 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
         return isStr && isInt;
     }
 
-    public ComfyValue? GetComfyNodeParam(string nodeId, string key)
+    public ComfyValue? GetComfyNodeParam(NodeKey node, string key)
     {
-        Dictionary<string, ComfyValue> parameters = GetComfyParams(nodeId);
+        Dictionary<string, ComfyValue> parameters = GetComfyParams(node);
         return parameters.TryGetValue(key, out ComfyValue? value) ? value : null;
     }
 
-    public void SetNodeParam(string nodeId, string key, ComfyValue? value)
+    public void SetNodeParam(NodeKey nodeKey, string key, ComfyValue? value)
     {
-        if (!graphNodes.TryGetValue(nodeId, out GraphNode? node)) return;
+        if (!graphNodes.TryGetValue(nodeKey, out GraphNode? node)) return;
         ComfyValue                     comfyValue = value ?? new ComfyValue.Null();
-        Dictionary<string, ComfyValue> parameters = GetComfyParams(nodeId);
+        Dictionary<string, ComfyValue> parameters = GetComfyParams(nodeKey);
         parameters[key]   = comfyValue;
         node.@params[key] = ToGraphParam(comfyValue);
         version++;
     }
 
-    ComfyValue? INodeParamHost.GetNodeParam(string nodeId, string key) =>
-        GetComfyNodeParam(nodeId, key);
+    ComfyValue? INodeParamHost.GetNodeParam(NodeKey node, string key) =>
+        GetComfyNodeParam(node, key);
 
-    public override void SetNodeParam(string nodeId, string key, NodeValue value) =>
-        SetNodeParam(nodeId, key, ToComfyValue(value));
+    public override void SetNodeParam(NodeKey node, string key, NodeValue value) =>
+        SetNodeParam(node, key, ToComfyValue(value));
 
-    private Dictionary<string, ComfyValue> GetComfyParams(string nodeId)
+    private Dictionary<string, ComfyValue> GetComfyParams(NodeKey nodeKey)
     {
-        if (_nodeParams.TryGetValue(nodeId, out Dictionary<string, ComfyValue>? parameters))
+        if (_nodeParams.TryGetValue(nodeKey, out Dictionary<string, ComfyValue>? parameters))
             return parameters;
 
         parameters = new Dictionary<string, ComfyValue>(StringComparer.Ordinal);
-        if (graphNodes.TryGetValue(nodeId, out GraphNode? node))
+        if (graphNodes.TryGetValue(nodeKey, out GraphNode? node))
         {
             foreach ((string key, NodeValue value) in node.@params)
                 parameters[key] = ToComfyValue(value);
         }
-        _nodeParams[nodeId] = parameters;
+        _nodeParams[nodeKey] = parameters;
         return parameters;
     }
 

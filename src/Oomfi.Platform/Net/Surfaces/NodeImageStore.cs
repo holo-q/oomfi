@@ -61,7 +61,7 @@ public sealed class NodeImageStore
     private OomfiWorkspace workspace        => _net.workspace;
     private WorkflowTab?   activeTab        => _net.workspace.Active;
     private WorkflowId?    activeWorkflowId => WorkflowId.FromNullable(_net.workspace.ActiveID);
-    private string?        selectedNodeId   => _editor.SelectedNodeId;
+    private NodeKey?       selectedNode     => _editor.SelectedNode;
     private NodeCatalog    schemas          => _net.nodeCatalog;
 
     public void Reset()
@@ -221,11 +221,11 @@ public sealed class NodeImageStore
             path);
     }
 
-    private string? ImageInputPinName(WorkflowGraph workflow, string nodeId)
+    private string? ImageInputPinName(WorkflowGraph workflow, NodeKey node)
     {
-        GraphNode? node = workflow.GetNode(nodeId);
-        if (node is null) return null;
-        NodeTypeDef? tdef = workflow.GetNodeType(node.typeId);
+        GraphNode? graphNode = workflow.GetNode(node);
+        if (graphNode is null) return null;
+        NodeTypeDef? tdef = workflow.GetNodeType(graphNode.typeId);
         if (tdef is null) return null;
         foreach (PinDef pin in tdef.Inputs)
             if (string.Equals(pin.Name, "image", StringComparison.OrdinalIgnoreCase))
@@ -240,12 +240,12 @@ public sealed class NodeImageStore
     {
         WorkflowGraph? workflow   = activeTab?.graph;
         WorkflowId?    workflowId = activeWorkflowId;
-        string?        nodeId     = selectedNodeId;
-        if (workflow is null || workflowId is not { } selectedWorkflow || nodeId is null) return null;
-        GraphNode? node = workflow.GetNode(nodeId);
-        if (node is null || !node.typeId.StartsWith("LoadImage", StringComparison.Ordinal)) return null;
-        string? pinName = ImageInputPinName(workflow, nodeId);
-        return pinName is null ? null : (selectedWorkflow, NodeId.From(nodeId), pinName);
+        NodeKey?       node       = selectedNode;
+        if (workflow is null || workflowId is not { } selectedWorkflow || node is null) return null;
+        GraphNode? graphNode = workflow.GetNode(node.Value);
+        if (graphNode is null || !graphNode.typeId.StartsWith("LoadImage", StringComparison.Ordinal)) return null;
+        string? pinName = ImageInputPinName(workflow, node.Value);
+        return pinName is null ? null : (selectedWorkflow, NodeId.From(node.Value), pinName);
     }
 
     private (WorkflowId Workflow, NodeId Node, string PinName)? EnsureTarget(string path, bool forceNewTab)
@@ -272,7 +272,7 @@ public sealed class NodeImageStore
         }
         if (workflowId is not { } ensuredWorkflow) return null;
 
-        GraphNode? node = WorkflowNodeFactory.AddNode(workflow, schemas, "LoadImage", new Vec2(400.0f, 300.0f));
+        GraphNode? node = WorkflowNodeFactory.AddNode(workflow, schemas, NodeTypeKey.New("LoadImage"), new Vec2(400.0f, 300.0f));
         if (node is null)
         {
             PushNotify("LoadImage node is unavailable on this server", 4.0);
@@ -297,7 +297,7 @@ public sealed class NodeImageStore
         WorkflowTab?   tab   = workspace[assignment.Workflow];
         WorkflowGraph? model = tab?.graph;
         if (model is null) return;
-        model.SetNodeParam(assignment.Node, assignment.PinName, new ComfyValue.Text(assignment.ImagePath));
+        model.SetNodeParam(NodeKey.New(assignment.Node), assignment.PinName, new ComfyValue.Text(assignment.ImagePath));
         _previewMisses.Remove((assignment.FolderType, assignment.ImagePath));
         _pendingPreviews.Add(new PendingNodeImagePreview(
             assignment.ImagePath,

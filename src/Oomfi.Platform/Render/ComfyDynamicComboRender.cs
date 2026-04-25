@@ -110,7 +110,7 @@ public static class ComfyDynamicComboRender
         float             labelW    = style.widget.labelMinWidth;
         float             inlineGap = MathF.Max(0.0f, style.widget.inlineGap);
 
-        GraphNode? node = widget.Model.GetNode(nodeId);
+        GraphNode? node = widget.Model.GetNode(NodeKey.New(nodeId));
         if (node is null) return (pinColW, labelW, inlineGap, rowGap);
         NodeTypeDef? tdef = widget.ResolveNodeType(node.typeId);
         if (tdef is null) return (pinColW, labelW, inlineGap, rowGap);
@@ -184,7 +184,7 @@ public static class ComfyDynamicComboRender
         if (string.IsNullOrEmpty(preview)) preview = options[0].Key;
 
         bool changed = false;
-        if (ImGui.BeginCombo($"##dyncombo_{ctx.NodeId}_{parent.Name}", preview))
+        if (ImGui.BeginCombo($"##dyncombo_{ctx.Node}_{parent.Name}", preview))
         {
             try
             {
@@ -212,7 +212,7 @@ public static class ComfyDynamicComboRender
         (string Key, IReadOnlyList<PinDef> Children) resolved = ResolvedDynamicComboBranch(parent, currentValue);
         _log.TraceEvent(
             "nodes.editor.widget.dynamic_combo",
-            $"node={ctx.NodeId} pin={parent.Name} branch={resolved.Key} children={resolved.Children.Count}");
+            $"node={ctx.Node} pin={parent.Name} branch={resolved.Key} children={resolved.Children.Count}");
 
         for (int i = 0; i < resolved.Children.Count; i++)
         {
@@ -246,7 +246,7 @@ public static class ComfyDynamicComboRender
         Action<string, NodeValue>? setParam)
     {
         ComfyValue? value = ComfyParamSurface.ParamValue(ctx.Parameters, pin.Name) ?? ComfyParamSurfaceHelpers.ToComfyValue(pin.Default);
-        string         wid   = $"##dyncombo_{ctx.NodeId}_{pin.Name}";
+        string         wid   = $"##dyncombo_{ctx.Node}_{pin.Name}";
 
         if (pin.Options is { Count: > 0 })
         {
@@ -332,7 +332,7 @@ public static class ComfyDynamicComboRender
             setParam(key, ComfyParamSurfaceHelpers.ToNodeValue(value));
             return;
         }
-        ctx.Host.SetNodeParam(ctx.NodeId, key, value);
+        ctx.Host.SetNodeParam(ctx.Node, key, value);
     }
 
     private static IReadOnlyList<DynamicComboOption> DynamicComboOptions(PinDef pin) =>

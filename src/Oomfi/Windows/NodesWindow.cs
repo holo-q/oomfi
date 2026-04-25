@@ -112,7 +112,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     };
 
     // --- Node rename dialog binding -----------------------------------------
-    private (INodeGraph Model, string NodeId, string CurrentTitle)? _pendingNodeRename;
+    private (INodeGraph Model, NodeKey Node, string CurrentTitle)? _pendingNodeRename;
     private TraceSpanFactory?                                       _windowSpans;
     private GizmoContext?                                           _pendingGizmoCtx;
 
@@ -680,9 +680,10 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
         if (model is null) return;
         NewNodeRequestInfo? request = _pendingCreationRequest;
         Vec2 position = request?.CanvasPos ?? new Vec2(400.0f, 300.0f);
+        NodeTypeKey type = NodeTypeKey.New(typeId);
         GraphNode? created = model is WorkflowGraph workflow
-            ? WorkflowNodeFactory.AddNode(workflow, App.net.nodeCatalog, typeId, position)
-            : model.AddNode(typeId, position);
+            ? WorkflowNodeFactory.AddNode(workflow, App.net.nodeCatalog, type, position)
+            : model.AddNode(type, position);
         if (created is not null && request is not null)
         {
             widget?.Creation.CompleteNewNode(created.id, request);
@@ -703,15 +704,15 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
         widget.OnNodeCreationRequested = OnNodeCreationRequested;
     }
 
-    private NodeTypeDef? ResolveNodeType(string typeId) =>
+    private NodeTypeDef? ResolveNodeType(NodeTypeKey typeId) =>
         App.net.nodeCatalog.GetNodeType(typeId) ??
         (_widget?.Model as WorkflowGraph)?.GetNodeType(typeId);
 
-    private Vec2? ResolveNodeMinBodySize(string nodeId, string typeId, string? title)
+    private Vec2? ResolveNodeMinBodySize(NodeKey node, NodeTypeKey type, string? title)
     {
-        NodeTypeDef? tdef = ResolveNodeType(typeId);
+        NodeTypeDef? tdef = ResolveNodeType(type);
         if (tdef is null) return null;
-        string resolvedTitle = title ?? typeId;
+        string resolvedTitle = title ?? type;
         return NodeSizing.CalcNodeBodySize(tdef, resolvedTitle);
     }
 
@@ -722,16 +723,16 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
         _searchText = "";
         _trace.TraceEvent(
             "nodes.creation.requested",
-            $"source_node={request.SourceNodeId} source_pin={request.SourcePinName} " +
+            $"source_node={request.SourceNode} source_pin={request.SourcePin} " +
             $"canvas={request.CanvasPos.X:0.0},{request.CanvasPos.Y:0.0}");
     }
 
-    private void OnNodeRename(string nodeId, string currentTitle)
+    private void OnNodeRename(NodeKey node, string currentTitle)
     {
         NodeEditorWidget? widget = _widget;
         if (widget is null) return;
-        _pendingNodeRename = (widget.Model, nodeId, currentTitle);
-        _trace.TraceEvent("nodes.rename.request", $"node_id={nodeId} current_title={currentTitle}");
+        _pendingNodeRename = (widget.Model, node, currentTitle);
+        _trace.TraceEvent("nodes.rename.request", $"node={node} current_title={currentTitle}");
         DialogWindow wnd = new(App);
         wnd.Setup(
             "Rename Node",
@@ -744,9 +745,9 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
         App.OpenWindow(wnd);
     }
 
-    private void OnNodeInfo(string nodeId)
+    private void OnNodeInfo(NodeKey node)
     {
-        _trace.TraceEvent("nodes.info.open", $"node_id={nodeId}");
+        _trace.TraceEvent("nodes.info.open", $"node={node}");
         if (App.properties is not null)
             App.OpenWindow(App.properties);
     }
@@ -760,12 +761,12 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
 
     private void ConfirmNodeRename(BaseWindow _, string? value)
     {
-        (INodeGraph Model, string NodeId, string CurrentTitle)? pending = _pendingNodeRename;
+        (INodeGraph Model, NodeKey Node, string CurrentTitle)? pending = _pendingNodeRename;
         _pendingNodeRename = null;
         if (pending is null) return;
         string newTitle = (value as string ?? "").Trim();
         if (newTitle == (pending.Value.CurrentTitle ?? "").Trim()) return;
-        pending.Value.Model.SetNodeTitle(pending.Value.NodeId, newTitle);
+        pending.Value.Model.SetNodeTitle(pending.Value.Node, newTitle);
         string resolvedTitle = string.IsNullOrEmpty(newTitle) ? "default title" : newTitle;
         _trace.TraceTransition(
             "nodes.rename",

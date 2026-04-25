@@ -96,7 +96,7 @@ public class ComfyParamSurface
             }
         } catch (Exception exc)
         {
-            log.TraceErr("params.widget.failed", $"node={ctx.NodeId} pin={pin.Name} type={pin.TypeName} error={exc.GetType().Name}");
+            log.TraceErr("params.widget.failed", $"node={ctx.Node} pin={pin.Name} type={pin.TypeName} error={exc.GetType().Name}");
             ImGui.BeginDisabled();
             try
             {
@@ -113,7 +113,7 @@ public class ComfyParamSurface
     private string MultilineEditorKey(ParamEditContext ctx, string key)
     {
         string workflowScope = WorkflowScopeFn()?.ToString() ?? $"host:{ctx.Host.GetHashCode():x}";
-        return $"{SurfaceID}:{workflowScope}:{ctx.NodeId}:{key}";
+        return $"{SurfaceID}:{workflowScope}:{ctx.Node}:{key}";
     }
 
     private string SyncMultilineEditor(ParamEditContext ctx, string key, string value)
@@ -243,8 +243,8 @@ public class ComfyParamSurface
 
     private static void CommitParam(ParamEditContext ctx, string key, ComfyValue? value)
     {
-        ctx.Host.SetNodeParam(ctx.NodeId, key, value);
-        log.TraceEvent("params.commit", $"node={ctx.NodeId} key={key} value={value?.GetType().Name ?? "null"}");
+        ctx.Host.SetNodeParam(ctx.Node, key, value);
+        log.TraceEvent("params.commit", $"node={ctx.Node} key={key} value={value?.GetType().Name ?? "null"}");
     }
 
     internal static ComfyValue? ParamValue(IReadOnlyDictionary<string, ComfyValue?> parameters, string key) => parameters.TryGetValue(key, out ComfyValue? value) ? value : null;
@@ -346,13 +346,13 @@ public static class ComfyParamSurfaceHelpers
 
     public static ParamEditContext CreateEditContext(
         INodeParamHost host,
-        string nodeId,
+        NodeKey node,
         IReadOnlyDictionary<string, NodeValue> parameters)
     {
         Dictionary<string, ComfyValue?> typed = new(StringComparer.Ordinal);
         foreach ((string key, NodeValue value) in parameters)
             typed[key] = ToComfyValue(value);
-        return new ParamEditContext(host, nodeId, typed);
+        return new ParamEditContext(host, node, typed);
     }
 
 
