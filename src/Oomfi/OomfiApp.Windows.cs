@@ -2,15 +2,13 @@ using Vibekit.Platform.Layout;
 
 // Window construction + long-lived window slots.
 //
-// The former AppWindowSet wrapper has been collapsed into the app shell —
-// window handles live as plain typed fields directly on `OomfiApp`, and
-// `CreateWindows` runs once during OnSetup to build/register them with
-// AppKit's window manager so the base's post-setup scan can menu/layout them.
+// Window handles live as plain typed fields directly on `OomfiApp`, and
+// `CreateWindows` runs once during OnSetup to build/register them with AppKit's
+// window manager so the base post-setup scan can menu/layout them.
 //
 // Construction stays on the app because the windows use app-scoped
 // collaborators (server, workspace, prefs, theme, renderer, gallery-drag
-// resolver). Routing those through a dedicated WindowSet wrapper added a
-// hop without isolating any of the wiring, so the wrapper is gone.
+// resolver).
 namespace Oomfi;
 
 public partial class OomfiApp
@@ -36,12 +34,7 @@ public partial class OomfiApp
     // ════════════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// Build and wire the long-lived window set.
-    ///
-    /// ``AppWindowSet`` owns durable window handles plus the small runtime
-    /// query/update surface other actors need. Construction stays here
-    /// because the app shell already owns the server, workspace, prefs,
-    /// delegate, and workflow ingress actors that windows need.
+    /// Build and wire the long-lived windows.
     /// </summary>
     private void CreateWindows()
     {
@@ -96,19 +89,3 @@ public partial class OomfiApp
 
     private void AddWindow(BaseWindow w) => OpenWindow(w);
 }
-
-/// <summary>
-/// Own the app's long-lived window handles and expressive window surface.
-///
-/// The app shell builds and wires windows because it already owns the
-/// server, workspace, theme, prefs, and other collaborators. This actor
-/// keeps the durable window handles plus the small public API other
-/// actors need at runtime.
-///
-/// Window slots are plain typed fields — assign directly rather than going
-/// through wrapper methods. The previous attach_* ceremony was pure
-/// setattr residue that added no validation or side effects.
-/// </summary>
-// public class AppWindowSet
-// {
-// }

@@ -18,28 +18,18 @@ using KeybindManager = Vibekit.Platform.Keybinds.KeybindManager;
 
 // Port of oomfi/app.py — `OmfiApp(AppEventHandlers, AppMenuMixin, AppKit)`.
 //
-// Python used multi-base mixin inheritance to spread the composition root
-// across several `app_*.py` files while all methods ran with `self` bound to
-// the same live app. C# has no multi-inheritance; the faithful 1:1 port is
-// `partial class OomfiApp` spread across multiple files in this directory:
+// Python spread the composition root across `app_*.py` mixins. C# keeps the
+// single app shell as partials grouped by responsibility:
 //
-//     OomfiApp.cs                — composition root (this file): ctor, identity,
-//                                  trace presentation, Prefs, shell keybinds,
-//                                  clipboard, Quit, and the residual glue
-//                                  fields that don't warrant their own partial
-//                                  (_theme, _keybindStore, _themeChrome)
-//     OomfiApp.EventHandlers.cs  — AppKit lifecycle hooks (OnSetup, OnGui, …)
+//     OomfiApp.cs                — ctor/setup, prefs, keybinds, clipboard, quit
+//     OomfiApp.Handlers.cs       — AppKit lifecycle hooks
 //     OomfiApp.Menu.cs           — [MenuCommand] decorated methods + tab strip
 //     OomfiApp.Layouts.cs        — layout blueprint statics + migration
-//     OomfiApp.NodeRender.cs     — _nodeRegistry, _nodeRenderer + delegate
-//                                  rebind + editor rewire (hot reload)
-//     OomfiApp.Workspace.cs      — workspace file/session helpers +
-//                                  shell-facing Workflow / ActiveWorkflow
-//     OomfiApp.WindowSet.cs      — _windowset + CreateWindows construction
+//     OomfiApp.NodeRender.cs     — node renderer refresh + editor rewire
+//     OomfiApp.Workspace.cs      — workspace/session helpers + active workflow
+//     OomfiApp.Windows.cs        — typed window fields + CreateWindows
 //     OomfiApp.Dnd.cs            — _dnd file-drop router
-//     OomfiApp.Net.cs            — _net, _modelCatalog, _executionChrome
-//     OomfiApp.Media.cs          — workflow output images + the IComfyRenderHost
-//                                  image surface (delegates into the two actors)
+//     OomfiApp.Media.cs          — workflow output images + render host surface
 namespace Oomfi;
 
 /// <summary>
@@ -51,8 +41,8 @@ namespace Oomfi;
 ///
 /// Wiring (from Python docstring):
 ///   OomfiApp creates and owns all subsystems:
-///     - AppNet for server communication + lifecycle
-///     - NodeRegistry + WorkflowGraph for the graph model
+///     - ComfyNet for server communication + lifecycle
+///     - Comfy node catalog + WorkflowGraph for the graph model
 ///     - NodesWindow, QueueWindow, PreviewWindow, etc.
 ///
 ///   Connection flow: Server menu → Connect() → fetch /object_info →
