@@ -68,7 +68,7 @@ public partial class OomfiApp
             OnLoadWorkflow = p => OpenFromPng(p)
         });
 
-        AddWindow(modelBrowser = new ModelBrowserWindow(this, net, () => Workflow, GetSelectedEditorNode));
+        AddWindow(modelBrowser = new ModelBrowserWindow(this, net, () => Workflow, () => ActiveTab, GetSelectedEditorNode));
 
         AddWindow(prefs = new PreferencesWindow(
             this,

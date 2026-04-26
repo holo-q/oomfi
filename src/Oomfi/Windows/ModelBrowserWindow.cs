@@ -12,6 +12,7 @@ public sealed class ModelBrowserWindow : BaseWindow
     private readonly ComfyNet                           _net;
     private readonly Dictionary<string, List<string>> _models = new();
     private readonly Func<WorkflowGraph?>             _getActiveWorkflow;
+    private readonly Func<INodeProvider?>             _getNodeProvider;
     private readonly Func<NodeKey?>                   _getSelectedNode;
 
     public string filterText = "";
@@ -28,11 +29,13 @@ public sealed class ModelBrowserWindow : BaseWindow
         AppKit app,
         ComfyNet net,
         Func<WorkflowGraph?> getActiveWorkflow,
+        Func<INodeProvider?> getNodeProvider,
         Func<NodeKey?> getSelectedNode)
         : base(app)
     {
         _net               = net;
         _getActiveWorkflow = getActiveWorkflow;
+        _getNodeProvider   = getNodeProvider;
         _getSelectedNode   = getSelectedNode;
 
         ImmutableArray<ModelCatalog.Section> sections = ModelCatalog.GetSections();
@@ -163,7 +166,7 @@ public sealed class ModelBrowserWindow : BaseWindow
         if (workflow is null || node is null) return new List<ModelAssignmentTarget>();
         return ModelCatalog.QueryTargets(
             workflow,
-            _net.nodeCatalog,
+            _getNodeProvider() ?? _net.nodeCatalog,
             node.Value,
             ComfyParamSurfaceHelpers.IsEditable);
     }
