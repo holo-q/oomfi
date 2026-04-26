@@ -19,7 +19,19 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
 
     private OutputId? _selectedGlobalOutput;
 
-    public NodeCatalog? nodeCatalog;
+    private NodeCatalog? _nodeCatalog;
+
+    public NodeCatalog? nodeCatalog
+    {
+        get => _nodeCatalog;
+        set
+        {
+            _nodeCatalog = value;
+            foreach (WorkflowTab tab in Tabs)
+                tab.nodeCatalog = value;
+        }
+    }
+
     public WorkflowOutputImages? outputImages;
 
     public OomfiWorkspace(PrefsRegistry prefs, Notifier? notifier)
@@ -33,15 +45,27 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
         WorkflowTab tab = new(new WorkflowGraph())
         {
             notifier     = _notifier,
-            saveWorkflow = SaveWorkflow
+            saveWorkflow = SaveWorkflow,
+            nodeCatalog  = nodeCatalog
         };
         return tab;
+    }
+
+    public new WorkflowTab AddTab(WorkflowTab tab)
+    {
+        tab.nodeCatalog = nodeCatalog;
+        tab.graph.BindNodeProvider(tab);
+        return base.AddTab(tab);
     }
 
     public void SaveWorkflow(WorkflowGraph graph, string path)
     {
         NodeCatalog catalog = nodeCatalog ?? new NodeCatalog();
-        WorkflowIO.SaveWorkflow(graph, path, catalog);
+        IReadOnlyDictionary<string, NodeDef> fallbacks = Tabs
+            .FirstOrDefault(tab => ReferenceEquals(tab.graph, graph))
+            ?.FallbackTypes
+            ?? new Dictionary<string, NodeDef>(StringComparer.Ordinal);
+        WorkflowIO.SaveWorkflow(graph, path, catalog, fallbacks);
     }
 
     protected override void OnActivated(WorkflowTab tab)

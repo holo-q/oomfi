@@ -33,14 +33,12 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
 {
     private static readonly TraceLogger _bridgeTrace = TraceLogger.Get("oomfi.comfy.bridge");
 
-    private readonly Dictionary<string, NodeDef>                     _fallbackTypes = new();
+    private          INodeProvider?                                 _nodeProvider;
+    private          IReadOnlyDictionary<string, NodeDef>?           _loadFallbackTypes;
     private readonly Dictionary<NodeKey, Dictionary<string, ComfyValue>> _nodeParams    = new();
 
     /// <summary>Number of nodes in the graph — public read-only accessor.</summary>
     public int NodeCount => graphNodes.Count;
-
-    /// <summary>Read-only view of synthesized fallback types for missing nodes.</summary>
-    public IReadOnlyDictionary<string, NodeDef> FallbackTypes => _fallbackTypes;
 
     /// <summary>
     /// One-shot factory: format dispatch + fallback synthesis + load.
@@ -80,25 +78,32 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
         DetNodeTitle(NodeKey.New(nodeId), typeId, tdef);
 
     // ────────────────────────────────────────────────────────────────────
-    // Node definition resolution — graph-local fallbacks only
+    // Node definition resolution — host-owned provider
     // ────────────────────────────────────────────────────────────────────
+
+    internal void BindNodeProvider(INodeProvider? provider) => _nodeProvider = provider;
 
     public override NodeDef? GetNodeDef(NodeTypeKey type)
     {
-        string typeId = type;
-        return _fallbackTypes.GetValueOrDefault(typeId);
+        NodeDef? provided = _nodeProvider?.GetNodeDef(type);
+        if (provided is not null) return provided;
+        return _loadFallbackTypes is not null && _loadFallbackTypes.TryGetValue(type, out NodeDef? fallback)
+            ? fallback
+            : null;
     }
 
-    public override List<NodeDef> GetNodeDefs() => _fallbackTypes.Values.ToList();
+    public override List<NodeDef> GetNodeDefs() =>
+        _nodeProvider?.GetNodeDefs().ToList() ?? new List<NodeDef>();
 
     public List<string> GetCategories()
     {
-        List<string> cats = _fallbackTypes.Values
+        List<NodeDef> defs = GetNodeDefs();
+        List<string> cats = defs
             .Select(t => t.Category)
             .Where(c => !string.IsNullOrEmpty(c))
             .Distinct(StringComparer.Ordinal)
             .ToList();
-        if (_fallbackTypes.Values.Any(t => (t.Description ?? "").StartsWith("[missing-node]")))
+        if (defs.Any(t => (t.Description ?? "").StartsWith("[missing-node]")))
         {
             if (!cats.Contains("(missing)")) cats.Add("(missing)");
         }
@@ -107,7 +112,7 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
 
     public List<NodeDef> GetNodeDefsInCategory(string category)
     {
-        return _fallbackTypes.Values
+        return GetNodeDefs()
             .Where(t => t.Category == category)
             .ToList();
     }
@@ -198,7 +203,11 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
     public List<string> ExecutionOrderNodeIds() =>
         ExecutionOrderNodes().Select(nid => nid.Value).ToList();
 
-    /// <summary>Replace the current workflow with nodes and links already resolved by serde.</summary>
+    /// <summary>
+    /// Replace the current workflow with nodes and links already resolved by serde.
+    /// Fallback defs are a direct load-time input for auto-layout only; the tab owns
+    /// their durable lifetime.
+    /// </summary>
     internal void LoadResolvedGraph(
         IReadOnlyList<GraphNode> nodes,
         IReadOnlyList<GraphEdge> resolvedEdges,
@@ -210,9 +219,6 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
         edges.Clear();
         _nodeParams.Clear();
         nextId = 1;
-        _fallbackTypes.Clear();
-        foreach ((string k, NodeDef v) in fallbackTypes)
-            _fallbackTypes[k] = v;
 
         foreach (GraphNode node in nodes)
         {
@@ -226,7 +232,17 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
         foreach (GraphEdge edge in resolvedEdges)
             edges[edge.id] = edge;
 
-        if (autoLayout) AutoLayout();
+        if (autoLayout)
+        {
+            _loadFallbackTypes = fallbackTypes;
+            try
+            {
+                AutoLayout();
+            } finally
+            {
+                _loadFallbackTypes = null;
+            }
+        }
 
         version += 1;
     }

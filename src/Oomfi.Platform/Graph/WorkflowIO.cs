@@ -45,6 +45,8 @@ namespace Oomfi.Platform;
 public static class WorkflowIO
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.workflow_io");
+    private static readonly IReadOnlyDictionary<string, NodeDef> NoFallbackTypes =
+        new Dictionary<string, NodeDef>(StringComparer.Ordinal);
 
     /// <summary>
     /// Load a workflow from a ComfyUI JSON file.
@@ -52,9 +54,16 @@ public static class WorkflowIO
     /// Auto-detects the format: if the top-level dict has <c>nodes</c> and
     /// <c>links</c> keys, it's the web format. Otherwise it's the API format.
     /// </summary>
-    public static WorkflowGraph LoadWorkflow(string path, NodeCatalog catalog)
+    public static WorkflowGraph LoadWorkflow(string path, NodeCatalog catalog) =>
+        LoadWorkflow(path, catalog, out _);
+
+    public static WorkflowGraph LoadWorkflow(
+        string path,
+        NodeCatalog catalog,
+        out Dictionary<string, NodeDef> fallbackTypes)
     {
         using IDisposable span = _log.TraceSpan("workflow.load");
+        fallbackTypes = new Dictionary<string, NodeDef>(StringComparer.Ordinal);
 
         if (!File.Exists(path))
         {
@@ -67,7 +76,7 @@ public static class WorkflowIO
         if (data is null)
             return new WorkflowGraph();
 
-        return LoadWorkflowData(data, catalog);
+        return LoadWorkflowData(data, catalog, out fallbackTypes);
     }
 
     public static ComfyPromptDocument LoadWorkflowDocument(JsonObject data) =>
@@ -80,10 +89,16 @@ public static class WorkflowIO
     }
 
     /// <summary>Hydrate a workflow from already-parsed ComfyUI payload data.</summary>
-    public static WorkflowGraph LoadWorkflowData(JsonObject data, NodeCatalog catalog)
+    public static WorkflowGraph LoadWorkflowData(JsonObject data, NodeCatalog catalog) =>
+        LoadWorkflowData(data, catalog, out _);
+
+    public static WorkflowGraph LoadWorkflowData(
+        JsonObject data,
+        NodeCatalog catalog,
+        out Dictionary<string, NodeDef> fallbackTypes)
     {
         WorkflowGraph wf = new();
-        LoadInto(wf, data, catalog);
+        LoadInto(wf, data, catalog, out fallbackTypes);
         return wf;
     }
 
@@ -93,37 +108,63 @@ public static class WorkflowIO
         return LoadWorkflowData(obj, catalog);
     }
 
-    private static void LoadInto(WorkflowGraph wf, JsonObject data, NodeCatalog catalog)
+    public static WorkflowGraph LoadWorkflowData(
+        IReadOnlyDictionary<string, object?> data,
+        NodeCatalog catalog,
+        out Dictionary<string, NodeDef> fallbackTypes)
+    {
+        JsonObject obj = JsonHelpers.LegacyObjectToJsonNode(data) as JsonObject ?? new JsonObject();
+        return LoadWorkflowData(obj, catalog, out fallbackTypes);
+    }
+
+    private static void LoadInto(
+        WorkflowGraph wf,
+        JsonObject data,
+        NodeCatalog catalog,
+        out Dictionary<string, NodeDef> fallbackTypes)
     {
         if (IsWebFormat(data))
         {
-            LoadWebFormatInto(wf, data, catalog);
+            LoadWebFormatInto(wf, data, catalog, out fallbackTypes);
             return;
         }
 
         ComfyPromptDocument                              document  = ComfyPromptDocument.FromJson(data);
         IReadOnlyDictionary<string, (float X, float Y)>? positions = ReadVec2Map(data["_positions"] as JsonObject);
         IReadOnlyDictionary<string, (float X, float Y)>? sizes     = ReadVec2Map(data["_sizes"] as JsonObject);
-        Dictionary<string, NodeDef>                  fallbacks = SynthesizeApiFallbackTypes(catalog, document);
-        LoadPromptDocumentInto(wf, document, catalog, positions, sizes, fallbacks);
+        fallbackTypes = SynthesizeApiFallbackTypes(catalog, document);
+        LoadPromptDocumentInto(wf, document, catalog, positions, sizes, fallbackTypes);
     }
 
-    public static WorkflowGraph LoadPromptDocument(ComfyPromptDocument document, NodeCatalog catalog)
+    public static WorkflowGraph LoadPromptDocument(ComfyPromptDocument document, NodeCatalog catalog) =>
+        LoadPromptDocument(document, catalog, out _);
+
+    public static WorkflowGraph LoadPromptDocument(
+        ComfyPromptDocument document,
+        NodeCatalog catalog,
+        out Dictionary<string, NodeDef> fallbackTypes)
     {
         WorkflowGraph wf = new();
+        fallbackTypes = SynthesizeApiFallbackTypes(catalog, document);
         LoadPromptDocumentInto(
             wf,
             document,
             catalog,
             positions: null,
             sizes: null,
-            SynthesizeApiFallbackTypes(catalog, document));
+            fallbackTypes);
         return wf;
     }
 
     /// <summary>Return the restart-stable JSON payload used for file and session saves.</summary>
     public static Dictionary<string, object?> SerializeWorkflowData(WorkflowGraph wf, NodeCatalog catalog) =>
         SerializeLegacy(wf, catalog);
+
+    public static Dictionary<string, object?> SerializeWorkflowData(
+        WorkflowGraph wf,
+        NodeCatalog catalog,
+        IReadOnlyDictionary<string, NodeDef> fallbackTypes) =>
+        SerializeLegacy(wf, catalog, fallbackTypes);
 
     /// <summary>
     /// Load the web/frontend format into a graph.
@@ -132,7 +173,11 @@ public static class WorkflowIO
     /// values, and link arrays. We convert it to the internal API-like
     /// representation.
     /// </summary>
-    private static void LoadWebFormatInto(WorkflowGraph wf, JsonObject data, NodeCatalog catalog)
+    private static void LoadWebFormatInto(
+        WorkflowGraph wf,
+        JsonObject data,
+        NodeCatalog catalog,
+        out Dictionary<string, NodeDef> fallbackTypes)
     {
         ComfyPromptDocument document = ReadWebPromptDocument(
             data,
@@ -142,7 +187,7 @@ public static class WorkflowIO
             out JsonArray nodesList);
 
         // Synthesize fallback NodeDefs from web format pin info.
-        Dictionary<string, NodeDef> fallbacks = SynthesizeFallbackTypes(catalog, nodesList);
+        fallbackTypes = SynthesizeFallbackTypes(catalog, nodesList);
 
         LoadPromptDocumentInto(
             wf,
@@ -150,7 +195,7 @@ public static class WorkflowIO
             catalog,
             positions.Count > 0 ? positions : null,
             sizes.Count > 0 ? sizes : null,
-            fallbacks);
+            fallbackTypes);
     }
 
     private static ComfyPromptDocument ReadWebPromptDocument(
@@ -713,14 +758,21 @@ public static class WorkflowIO
     /// Positions are stored in a sibling <c>_positions</c> key for
     /// round-tripping.
     /// </summary>
-    public static void SaveWorkflow(WorkflowGraph wf, string path, NodeCatalog catalog)
+    public static void SaveWorkflow(WorkflowGraph wf, string path, NodeCatalog catalog) =>
+        SaveWorkflow(wf, path, catalog, NoFallbackTypes);
+
+    public static void SaveWorkflow(
+        WorkflowGraph wf,
+        string path,
+        NodeCatalog catalog,
+        IReadOnlyDictionary<string, NodeDef> fallbackTypes)
     {
         using IDisposable span = _log.TraceSpan("workflow.save");
 
         string? dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
-        JsonObject           data   = Serialize(wf, catalog);
+        JsonObject           data   = Serialize(wf, catalog, fallbackTypes);
         using FileStream     stream = File.Create(path);
         using Utf8JsonWriter writer = new(stream, new JsonWriterOptions { Indented = true });
         data.WriteTo(writer, OomfiPlatformJson.Default.Options);
@@ -738,9 +790,16 @@ public static class WorkflowIO
     /// parsing below keeps the loader useful for encoder variants that leave
     /// text chunks outside ImageSharp's exposed shape.
     /// </summary>
-    public static WorkflowGraph? LoadWorkflowFromPng(string path, NodeCatalog catalog)
+    public static WorkflowGraph? LoadWorkflowFromPng(string path, NodeCatalog catalog) =>
+        LoadWorkflowFromPng(path, catalog, out _);
+
+    public static WorkflowGraph? LoadWorkflowFromPng(
+        string path,
+        NodeCatalog catalog,
+        out Dictionary<string, NodeDef> fallbackTypes)
     {
         using IDisposable span = _log.TraceSpan("workflow.load_png");
+        fallbackTypes = new Dictionary<string, NodeDef>(StringComparer.Ordinal);
 
         if (!File.Exists(path) || !string.Equals(Path.GetExtension(path), ".png", StringComparison.OrdinalIgnoreCase))
         {
@@ -790,7 +849,7 @@ public static class WorkflowIO
                 return null;
             }
 
-            WorkflowGraph wf = LoadWorkflowData(data, catalog);
+            WorkflowGraph wf = LoadWorkflowData(data, catalog, out fallbackTypes);
             _log.TraceEffect("workflow.load_png.result", $"path={path}; source_key={sourceKey}; nodes={wf.NodeCount}");
             return wf;
         } catch (JsonException)
@@ -808,7 +867,13 @@ public static class WorkflowIO
     /// Convenience function for POST /prompt submission.
     /// </summary>
     public static Dictionary<string, object?> WorkflowToApiFormat(WorkflowGraph wf, NodeCatalog catalog) =>
-        ToApiFormat(wf, catalog);
+        ToApiFormat(wf, catalog, NoFallbackTypes);
+
+    public static Dictionary<string, object?> WorkflowToApiFormat(
+        WorkflowGraph wf,
+        NodeCatalog catalog,
+        IReadOnlyDictionary<string, NodeDef> fallbackTypes) =>
+        ToApiFormat(wf, catalog, fallbackTypes);
 
     /// <summary>
     /// Rebuild ComfyUI API prompt format at the serialization boundary.
@@ -817,7 +882,13 @@ public static class WorkflowIO
     /// slot indexes for links, so the catalog lookup lives here with the
     /// Comfy serializer instead of leaking into WorkflowGraph state.
     /// </summary>
-    public static ComfyPromptDocument ToPromptDocument(WorkflowGraph wf, NodeCatalog catalog)
+    public static ComfyPromptDocument ToPromptDocument(WorkflowGraph wf, NodeCatalog catalog) =>
+        ToPromptDocument(wf, catalog, NoFallbackTypes);
+
+    public static ComfyPromptDocument ToPromptDocument(
+        WorkflowGraph wf,
+        NodeCatalog catalog,
+        IReadOnlyDictionary<string, NodeDef> fallbackTypes)
     {
         Dictionary<string, ComfyPromptNode> nodes = new(StringComparer.Ordinal);
         List<GraphEdge> edges = wf.GetEdges();
@@ -830,7 +901,7 @@ public static class WorkflowIO
             foreach (GraphEdge edge in edges)
             {
                 if (edge.dstNode != node.id) continue;
-                int? srcIdx = OutputPinIndex(wf, catalog, edge.srcNode, edge.srcPin);
+                int? srcIdx = OutputPinIndex(wf, catalog, fallbackTypes, edge.srcNode, edge.srcPin);
                 if (srcIdx is { } idx)
                     inputs[edge.dstPin] = new ComfyValue.Link(edge.srcNode, idx);
             }
@@ -861,15 +932,33 @@ public static class WorkflowIO
     }
 
     public static JsonObject ToApiJson(WorkflowGraph wf, NodeCatalog catalog) =>
-        ToPromptDocument(wf, catalog).ToJson();
+        ToPromptDocument(wf, catalog, NoFallbackTypes).ToJson();
+
+    public static JsonObject ToApiJson(
+        WorkflowGraph wf,
+        NodeCatalog catalog,
+        IReadOnlyDictionary<string, NodeDef> fallbackTypes) =>
+        ToPromptDocument(wf, catalog, fallbackTypes).ToJson();
 
     public static Dictionary<string, object?> ToApiFormat(WorkflowGraph wf, NodeCatalog catalog) =>
-        JsonHelpers.JsonObjectToLegacyDictionary(ToApiJson(wf, catalog));
+        JsonHelpers.JsonObjectToLegacyDictionary(ToApiJson(wf, catalog, NoFallbackTypes));
+
+    public static Dictionary<string, object?> ToApiFormat(
+        WorkflowGraph wf,
+        NodeCatalog catalog,
+        IReadOnlyDictionary<string, NodeDef> fallbackTypes) =>
+        JsonHelpers.JsonObjectToLegacyDictionary(ToApiJson(wf, catalog, fallbackTypes));
 
     /// <summary>Restart-stable JSON payload with positions and sizes.</summary>
-    public static JsonObject Serialize(WorkflowGraph wf, NodeCatalog catalog)
+    public static JsonObject Serialize(WorkflowGraph wf, NodeCatalog catalog) =>
+        Serialize(wf, catalog, NoFallbackTypes);
+
+    public static JsonObject Serialize(
+        WorkflowGraph wf,
+        NodeCatalog catalog,
+        IReadOnlyDictionary<string, NodeDef> fallbackTypes)
     {
-        JsonObject data    = ToApiJson(wf, catalog);
+        JsonObject data    = ToApiJson(wf, catalog, fallbackTypes);
         JsonObject posData = new();
         JsonObject szData  = new();
         foreach (GraphNode node in wf.GetNodes())
@@ -884,7 +973,13 @@ public static class WorkflowIO
     }
 
     public static Dictionary<string, object?> SerializeLegacy(WorkflowGraph wf, NodeCatalog catalog) =>
-        JsonHelpers.JsonObjectToLegacyDictionary(Serialize(wf, catalog));
+        JsonHelpers.JsonObjectToLegacyDictionary(Serialize(wf, catalog, NoFallbackTypes));
+
+    public static Dictionary<string, object?> SerializeLegacy(
+        WorkflowGraph wf,
+        NodeCatalog catalog,
+        IReadOnlyDictionary<string, NodeDef> fallbackTypes) =>
+        JsonHelpers.JsonObjectToLegacyDictionary(Serialize(wf, catalog, fallbackTypes));
 
     public static HashSet<string> GetMissingNodeTypes(WorkflowGraph wf, NodeCatalog catalog)
     {
@@ -904,7 +999,12 @@ public static class WorkflowIO
     private static bool IsWebFormat(JsonObject data) =>
         data["nodes"] is JsonArray && data["links"] is JsonArray;
 
-    private static int? OutputPinIndex(WorkflowGraph wf, NodeCatalog catalog, NodeKey nodeId, PinKey pinName)
+    private static int? OutputPinIndex(
+        WorkflowGraph wf,
+        NodeCatalog catalog,
+        IReadOnlyDictionary<string, NodeDef> fallbackTypes,
+        NodeKey nodeId,
+        PinKey pinName)
     {
         GraphNode? node = wf.GetNode(nodeId);
         if (node is null) return null;
@@ -922,7 +1022,7 @@ public static class WorkflowIO
                     return i;
         }
 
-        if (wf.FallbackTypes.TryGetValue(ct, out NodeDef? fb))
+        if (fallbackTypes.TryGetValue(ct, out NodeDef? fb))
         {
             List<PinDef> outPins = fb.Outputs.Where(p => p.Direction == PinDirection.Output).ToList();
             for (int i = 0; i < outPins.Count; i++)

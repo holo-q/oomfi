@@ -3,14 +3,16 @@ using Oomfi.Platform;
 
 namespace Oomfi;
 
-public class WorkflowTab : WorkspaceTab, IDisposable
+public class WorkflowTab : WorkspaceTab, IDisposable, INodeProvider
 {
     private static readonly TraceLogger _log = TraceLogger.Get(nameof(WorkflowTab));
 
     public readonly WorkflowGraph graph;
+    private readonly Dictionary<string, NodeDef> _fallbackTypes = new(StringComparer.Ordinal);
 
     public INotifier? notifier;
     public Action<WorkflowGraph, string>? saveWorkflow;
+    public NodeCatalog? nodeCatalog;
 
     // Workflow-local output/run timeline. Cross-tab routing lives on
     // OomfiWorkspace; renderer texture lifetime and transient live previews are
@@ -29,6 +31,39 @@ public class WorkflowTab : WorkspaceTab, IDisposable
     public WorkflowTab(WorkflowGraph graph)
     {
         this.graph = graph;
+        this.graph.BindNodeProvider(this);
+    }
+
+    /// <summary>
+    /// Missing-node schemas are workflow-tab state, not graph topology. WorkflowIO
+    /// synthesizes them at the serde boundary; this owner keeps them available for
+    /// editor rendering and for save-time named-pin to output-index conversion.
+    /// </summary>
+    public IReadOnlyDictionary<string, NodeDef> FallbackTypes => _fallbackTypes;
+
+    public void ReplaceFallbackTypes(IReadOnlyDictionary<string, NodeDef> fallbackTypes)
+    {
+        _fallbackTypes.Clear();
+        foreach ((string typeId, NodeDef def) in fallbackTypes)
+            _fallbackTypes[typeId] = def;
+    }
+
+    public NodeDef? GetNodeDef(NodeTypeKey type)
+    {
+        string typeId = type;
+        return nodeCatalog?.GetNodeDef(type) ?? _fallbackTypes.GetValueOrDefault(typeId);
+    }
+
+    public IReadOnlyList<NodeDef> GetNodeDefs()
+    {
+        List<NodeDef> defs = nodeCatalog?.GetNodeDefs().ToList() ?? [];
+        HashSet<string> seen = defs.Select(t => t.TypeId).ToHashSet(StringComparer.Ordinal);
+        foreach ((string typeId, NodeDef def) in _fallbackTypes)
+        {
+            if (seen.Add(typeId))
+                defs.Add(def);
+        }
+        return defs;
     }
 
     public HashSet<string> GetMissingNodeTypes(NodeCatalog catalog) =>
@@ -164,7 +199,7 @@ public class WorkflowTab : WorkspaceTab, IDisposable
     }
 
     public Dictionary<string, object?> ToFormatAPI(NodeCatalog catalog) =>
-        WorkflowIO.WorkflowToApiFormat(graph, catalog);
+        WorkflowIO.WorkflowToApiFormat(graph, catalog, FallbackTypes);
 
     /// <summary>Save to current path, or fall through to save_as if no path set.</summary>
     public void Save()
