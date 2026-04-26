@@ -110,7 +110,7 @@ public sealed class ModelCatalog
     {
         GraphNode? graphNode = workflow.GetNodes().FirstOrDefault(n => n.id == node);
         if (graphNode is null) return [];
-        NodeDef? tdef = nodeCatalog.GetNodeDef(graphNode.typeId) ?? workflow.GetNodeDef(graphNode.typeId);
+        NodeDef? tdef = ResolveNodeDef(nodeCatalog, workflow, graphNode.typeId);
         if (tdef is null) return [];
         string                      label   = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
         List<ModelAssignmentTarget> targets = [];
@@ -129,6 +129,12 @@ public sealed class ModelCatalog
         }
         return targets;
     }
+
+    private static NodeDef? ResolveNodeDef(
+        NodeCatalog catalog,
+        WorkflowGraph workflow,
+        NodeTypeKey type) =>
+        catalog.GetNodeDef(type) ?? workflow.GetNodeDef(type);
 
     public void Assign(WorkflowGraph workflow, NodeKey node, string pinName, string modelName)
     {

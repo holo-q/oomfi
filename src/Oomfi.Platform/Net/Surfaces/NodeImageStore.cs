@@ -295,7 +295,7 @@ public sealed class NodeImageStore : IDisposable
     {
         GraphNode? graphNode = workflow.GetNode(node);
         if (graphNode is null) return null;
-        NodeDef? tdef = schemas.GetNodeDef(graphNode.typeId) ?? workflow.GetNodeDef(graphNode.typeId);
+        NodeDef? tdef = ResolveNodeDef(workflow, graphNode.typeId);
         if (tdef is null) return null;
         foreach (PinDef pin in tdef.Inputs)
             if (string.Equals(pin.Name, "image", StringComparison.OrdinalIgnoreCase))
@@ -305,6 +305,9 @@ public sealed class NodeImageStore : IDisposable
                 return pin.Name;
         return null;
     }
+
+    private NodeDef? ResolveNodeDef(WorkflowGraph workflow, NodeTypeKey type) =>
+        schemas.GetNodeDef(type) ?? workflow.GetNodeDef(type);
 
     private (WorkflowId Workflow, NodeKey Node, string PinName)? SelectedLoadImageTarget()
     {

@@ -122,6 +122,21 @@ public partial class OomfiApp :
     /// </summary>
     public WorkflowGraph? Workflow => workspace.Active?.graph;
 
+    /// <summary>
+    /// Resolve node schemas through the live editor provider when it is
+    /// attached to this workflow; otherwise fall back to the explicit
+    /// catalog + workflow pair. This keeps app/window consumers on the same
+    /// provider path as the node renderer without making WorkflowGraph own
+    /// live catalog authority.
+    /// </summary>
+    public NodeDef? ResolveNodeDef(WorkflowGraph workflow, NodeTypeKey type)
+    {
+        NodeEditorWidget? widget = editor?.ActiveWidget;
+        if (widget is not null && ReferenceEquals(widget.Model, workflow))
+            return widget.ResolveNodeDef(type);
+        return net.nodeCatalog.GetNodeDef(type) ?? workflow.GetNodeDef(type);
+    }
+
     protected override IWorkspace CreateWorkspace()
     {
         return new OomfiWorkspace(Prefs, notifier);
@@ -350,7 +365,7 @@ public partial class OomfiApp :
             if (!allNodes.TryGetValue(nodeId, out GraphNode? node)) continue;
             copiedNodeIds.Add(nodeId);
 
-            NodeDef? tdef  = net.nodeCatalog.GetNodeDef(node.typeId) ?? workflow.GetNodeDef(node.typeId);
+            NodeDef? tdef  = ResolveNodeDef(workflow, node.typeId);
             string       label = !string.IsNullOrEmpty(tdef?.Label) ? tdef.Label : node.typeId;
             List<string> lines =
             [
