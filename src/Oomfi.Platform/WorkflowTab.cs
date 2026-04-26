@@ -137,6 +137,30 @@ public class WorkflowTab : WorkspaceTab, IDisposable, INodeProvider
         _log.TraceEvent("workflow.preview.recorded", $"workflow={ID} prompt={prompt}");
     }
 
+    public PromptId? LatestRunningPrompt()
+    {
+        PromptRun? latest = null;
+        foreach (PromptRun run in runs.Values)
+        {
+            if (run.finishedAt is not null) continue;
+            if (latest is null || (run.startedAt ?? run.queuedAt) > (latest.startedAt ?? latest.queuedAt))
+                latest = run;
+        }
+        return latest?.prompt;
+    }
+
+    public PromptId? LatestPreviewPrompt()
+    {
+        PromptRun? latest = null;
+        foreach (PromptRun run in runs.Values)
+        {
+            if (run.lastPreviewAt is null) continue;
+            if (latest is null || run.lastPreviewAt.Value > latest.lastPreviewAt!.Value)
+                latest = run;
+        }
+        return latest?.prompt;
+    }
+
     public IReadOnlyList<NodeOutput> Entries() => outputs;
 
     public NodeOutput? DisplayEntry() =>

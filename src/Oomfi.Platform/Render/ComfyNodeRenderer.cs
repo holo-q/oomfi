@@ -41,14 +41,20 @@ public sealed class ComfyNodeRenderer : INodeRenderer
     private readonly NodeEditorWidget _editor;
     private readonly ComfyNet         _net;
     private readonly TextureManager   _textures;
+    private readonly Func<OutputId, TextureRef?> _getOutputTexture;
 
     private sealed record PreviewRecord(object Source, int Width, int Height, string Filename, IntPtr TextureId);
 
-    public ComfyNodeRenderer(NodeEditorWidget editor, ComfyNet net, TextureManager textures)
+    public ComfyNodeRenderer(
+        NodeEditorWidget editor,
+        ComfyNet net,
+        TextureManager textures,
+        Func<OutputId, TextureRef?> getOutputTexture)
     {
         this._editor = editor;
         _net      = net;
         _textures = textures;
+        _getOutputTexture = getOutputTexture;
         _images   = new NodeImageStore(_net, _editor, _textures);
     }
 
@@ -685,7 +691,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         // Keep the editor graph identity local until this lookup boundary.
         NodeOutput? source = _net.workspace.GetLatestOutput(workflow, NodeId.From(node));
         if (source is null) return null;
-        if (_net.workspace.outputImages?.GetTextureForOutput(source.output) is not { IsDisposed: false } texture) return null;
+        if (_getOutputTexture(source.output) is not { IsDisposed: false } texture) return null;
         return new PreviewRecord(
             source,
             source.width,

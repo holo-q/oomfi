@@ -1,13 +1,17 @@
+using Vibekit.Core.Render;
+
 namespace Oomfi.Platform;
 
 /// <summary>
 /// The exact collaborators the shared history UI needs. Keep this surface
 /// narrow: workflow-local output state lives on WorkflowTab, and all
 /// cross-tab routing goes through the live <see cref="OomfiWorkspace"/>.
+/// Texture lookup is an injected media-cache read so workspace does not
+/// expose renderer-owned image state.
 /// </summary>
 /// <remarks>
 /// Bundling these into a context object keeps <see cref="HistoryUI"/> a
-/// pure surface — every method shares the same trio, so passing them
+/// pure surface — every method shares the same collaborators, so passing them
 /// individually is just noise. The active-workflow accessor is a
 /// <see cref="Func{TResult}"/> because the surface re-queries it every
 /// frame; capturing a stale value would silently drift.
@@ -16,13 +20,16 @@ public sealed class HistorySurfaceContext
 {
     public OomfiWorkspace    Workspace         { get; }
     public Func<WorkflowId?> GetActiveWorkflow { get; }
+    public Func<OutputId, TextureRef?> GetOutputTexture { get; }
 
     public HistorySurfaceContext(
         OomfiWorkspace workspace,
-        Func<WorkflowId?> getActiveWorkflow)
+        Func<WorkflowId?> getActiveWorkflow,
+        Func<OutputId, TextureRef?> getOutputTexture)
     {
         Workspace         = workspace         ?? throw new ArgumentNullException(nameof(workspace));
         GetActiveWorkflow = getActiveWorkflow ?? throw new ArgumentNullException(nameof(getActiveWorkflow));
+        GetOutputTexture  = getOutputTexture  ?? throw new ArgumentNullException(nameof(getOutputTexture));
     }
 
     public IReadOnlyList<NodeOutput> FilteredByWorkflow(WorkflowId workflow) =>
@@ -149,7 +156,7 @@ public class HistoryUI
         for (int i = 0; i < entries.Count; i++)
         {
             NodeOutput entry = entries[i];
-            if (_ctx.Workspace.outputImages?.GetTextureForOutput(entry.output) is not { IsDisposed: false } texture ||
+            if (_ctx.GetOutputTexture(entry.output) is not { IsDisposed: false } texture ||
                 entry.height <= 0)
                 continue;
             if (i > 0) ImGui.SameLine();
@@ -208,7 +215,7 @@ public class HistoryUI
 
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
-            if (_ctx.Workspace.outputImages?.GetTextureForOutput(entry.output) is { IsDisposed: false } texture &&
+            if (_ctx.GetOutputTexture(entry.output) is { IsDisposed: false } texture &&
                 entry.height > 0)
             {
                 float thumbW = TABLE_THUMB_H * (entry.width / Math.Max(1.0f, entry.height));

@@ -1,3 +1,5 @@
+using Vibekit.Core.Render;
+
 // WorkflowOutputImages — GUI-thread image staging for live previews and
 // workflow outputs. The live instance is owned here on the app because it's
 // fed asynchronously by ComfyNet media events and drained every frame from
@@ -18,6 +20,10 @@ namespace Oomfi;
 public partial class OomfiApp {
     private WorkflowOutputImages _outputImages;
 
+    public TextureRef? GetOutputTexture(OutputId output) => _outputImages.GetOutputTexture(output);
+
+    public TextureRef? GetLivePreviewTexture(PromptId prompt) => _outputImages.GetLivePreviewTexture(prompt);
+
     public ComfyRenderImage? LatestOutputForNode(NodeKey node) {
         WorkflowId? workflow = ActiveWorkflow;
         if (workflow is null) return null;
@@ -25,7 +31,7 @@ public partial class OomfiApp {
         NodeOutput? entry = workspace.GetLatestOutput(workflow, NodeId.From(node));
         nint textureId = entry is null
             ? 0
-            : workspace.outputImages?.GetTextureForOutput(entry.output)?.ImGuiId ?? 0;
+            : GetOutputTexture(entry.output)?.ImGuiId ?? 0;
         return entry is null
             ? null
             : new ComfyRenderImage(

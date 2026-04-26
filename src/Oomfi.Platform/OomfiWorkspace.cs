@@ -32,7 +32,9 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
         }
     }
 
-    public WorkflowOutputImages? outputImages;
+    public event Action<OutputId>?   OutputRemoved;
+    public event Action<PromptId>?   PromptRemoved;
+    public event Action<WorkflowId>? WorkflowClosed;
 
     public OomfiWorkspace(PrefsRegistry prefs, Notifier? notifier)
     {
@@ -75,14 +77,14 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
 
     protected override void OnClosed(WorkflowTab tab)
     {
+        WorkflowId workflow = WorkflowId.From(tab.ID);
         List<OutputId> outputs = tab.outputs.Select(entry => entry.output).ToList();
         foreach (OutputId output in outputs)
         {
             _outputToTab.Remove(output);
             _globalOutputIds.Remove(output);
-            outputImages?.DiscardOutput(output);
+            OutputRemoved?.Invoke(output);
         }
-        outputImages?.DiscardWorkflow(WorkflowId.From(tab.ID));
 
         foreach (PromptId prompt in _promptToTab
                      .Where(kv => ReferenceEquals(kv.Value, tab))
@@ -90,7 +92,9 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
                      .ToList())
         {
             _promptToTab.Remove(prompt);
+            PromptRemoved?.Invoke(prompt);
         }
+        WorkflowClosed?.Invoke(workflow);
 
         if (_selectedGlobalOutput is { } selected && outputs.Contains(selected))
             _selectedGlobalOutput = null;
@@ -240,9 +244,9 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
         {
             _outputToTab.Remove(entry.output);
             _globalOutputIds.Remove(entry.output);
-            outputImages?.DiscardOutput(entry.output);
+            OutputRemoved?.Invoke(entry.output);
         }
-        outputImages?.DiscardPrompt(prompt);
+        PromptRemoved?.Invoke(prompt);
         _promptToTab.Remove(prompt);
         SyncGlobalSelection();
     }
@@ -323,7 +327,7 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
     public NodeOutput? GetSelectedHistoryEntry(WorkflowId? workflow = null)
     {
         if (workflow is { } workflowId)
-            return outputImages?.GetLivePreviewForWorkflow(workflowId) ?? this[workflowId]?.DisplayEntry();
+            return this[workflowId]?.DisplayEntry();
         return GetOutput(_selectedGlobalOutput)
                ?? (_globalOutputIds.Count > 0 ? GetOutput(_globalOutputIds[^1]) : null);
     }
@@ -363,12 +367,15 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
     public NodeOutput? GetDisplayEntry(WorkflowId? workflow)
     {
         return workflow is { } workflowId
-            ? outputImages?.GetLivePreviewForWorkflow(workflowId) ?? this[workflowId]?.DisplayEntry()
+            ? this[workflowId]?.DisplayEntry()
             : null;
     }
 
     public NodeOutput? GetDisplayEntry(string? workflow) =>
         GetDisplayEntry(WorkflowId.FromNullable(workflow));
+
+    public PromptId? GetLivePreviewPrompt(WorkflowId? workflow) =>
+        workflow is { } workflowId ? this[workflowId]?.LatestPreviewPrompt() : null;
 
     private void SyncGlobalSelection()
     {

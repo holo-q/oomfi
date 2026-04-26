@@ -30,11 +30,13 @@ public sealed class ComfyNet
 
     private bool _isListening;
 
-    public delegate void LivePreviewReceivedHandler(PromptId? prompt, NodeId? node, byte[] data);
+    public delegate void LivePreviewReceivedHandler(PromptId? prompt, byte[] data);
+    public delegate void LivePreviewEndedHandler(PromptId prompt);
     public delegate void OutputImageLoadedHandler(PromptId prompt, NodeId node, string filename, byte[] data);
     public delegate void HistoryPromptRemovedHandler(PromptId prompt);
 
     public event LivePreviewReceivedHandler? LivePreviewReceived;
+    public event LivePreviewEndedHandler?    LivePreviewEnded;
     public event OutputImageLoadedHandler?  OutputImageLoaded;
     public event HistoryPromptRemovedHandler? HistoryPromptRemoved;
 
@@ -247,27 +249,24 @@ public sealed class ComfyNet
         GetRun(promptId)?.OnStart(nodeId);
     }
 
-    // public void ClearExecutionVisuals(string? promptId)
-    // {
-    //     // _windowset.SetExecutingNodes(new HashSet<string>());
-    //     // outputs.ClearLivePreviewForPrompt(promptId);
-    // }
+    private void EndLivePreview(string promptId) =>
+        LivePreviewEnded?.Invoke(global::Oomfi.PromptId.From(promptId));
 
     private void OnExecutionComplete(string promptId)
     {
-        // ClearExecutionVisuals(promptId);
+        EndLivePreview(promptId);
         GetRun(promptId)?.OnFinished("success");
     }
 
     private void OnExecutionError(string promptId, RunError error)
     {
-        // ClearExecutionVisuals(promptId);
+        EndLivePreview(promptId);
         GetRun(promptId)?.OnFinished("error", error.ExceptionMessage);
     }
 
     private void OnExecutionInterrupted(string promptId)
     {
-        // ClearExecutionVisuals(promptId);
+        EndLivePreview(promptId);
         GetRun(promptId)?.OnFinished("interrupted");
     }
 
@@ -278,7 +277,7 @@ public sealed class ComfyNet
         NodeId?   node   = global::Oomfi.NodeId.FromNullable(listener.currentNode);
         log.TraceEvent("workflow.preview.received",
             $"prompt={prompt} node={node} bytes={data.Length}");
-        LivePreviewReceived?.Invoke(prompt, node, data);
+        LivePreviewReceived?.Invoke(prompt, data);
     }
 
     private void OnNodeComplete(string promptId, string nodeId, IReadOnlyList<ImageRef> images)

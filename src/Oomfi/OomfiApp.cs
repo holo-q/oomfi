@@ -173,12 +173,15 @@ public partial class OomfiApp :
         // ── Live workspace ───────────────────────────────────────────
 
         _outputImages = new WorkflowOutputImages(workspace, Textures);
-        workspace.outputImages = _outputImages;
+        workspace.OutputRemoved  += _outputImages.DiscardOutput;
+        workspace.PromptRemoved  += _outputImages.DiscardPrompt;
+        workspace.WorkflowClosed += _outputImages.DiscardWorkflow;
 
         net = new ComfyNet(
             Prefs.Get<ServerConfig>().Address,
             workspace);
         net.LivePreviewReceived += _outputImages.StageLivePreview;
+        net.LivePreviewEnded    += _outputImages.StageLivePreviewEnd;
         net.OutputImageLoaded   += _outputImages.StageResultImage;
         net.HistoryPromptRemoved += _outputImages.StagePromptRemoval;
         net.notifier = notifier;
@@ -189,7 +192,8 @@ public partial class OomfiApp :
         // (HistoryWindow today, BenchWindow strip in the future).
         historyUI = new HistoryUI(new HistorySurfaceContext(
             workspace,
-            () => WorkflowId.FromNullable(workspace.ActiveID)));
+            () => WorkflowId.FromNullable(workspace.ActiveID),
+            _outputImages.GetOutputTexture));
 
         _executionChrome = new OmfiExecutionChromeProvider(net);
 
