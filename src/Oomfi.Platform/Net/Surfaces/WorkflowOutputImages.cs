@@ -11,7 +11,7 @@ namespace Oomfi.Platform;
 /// does not fetch from ComfyUI, assign LoadImage node params, or own
 /// gallery/picker state.
 /// </summary>
-public sealed class WorkflowOutputImages
+public sealed class WorkflowOutputImages : IDisposable
 {
     private static readonly TraceLogger log = TraceLogger.Get("oomfi.workflow_images");
 
@@ -24,6 +24,7 @@ public sealed class WorkflowOutputImages
     private readonly List<PromptId> _pendingRemovals = [];
     private readonly Dictionary<OutputId, TextureRef> _outputTextures = new();
     private readonly Dictionary<WorkflowId, (NodeOutput Entry, TextureRef Texture)> _livePreviews = new();
+    private bool _disposed;
 
     public WorkflowOutputImages(OomfiWorkspace workspace, TextureManager textures)
     {
@@ -49,29 +50,48 @@ public sealed class WorkflowOutputImages
         _livePreviews.Clear();
     }
 
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        ClearState();
+    }
+
     public void StageLivePreview(PromptId? prompt, NodeId? node, byte[] data)
     {
         lock (_pendingLock)
+        {
+            if (_disposed) return;
             _pendingPreview = (prompt, node, data);
+        }
     }
 
     public void StageResultImage(PromptId prompt, NodeId node, string filename, byte[] data)
     {
         lock (_pendingLock)
+        {
+            if (_disposed) return;
             _pendingImages.Add((prompt, node, data, filename));
+        }
     }
 
     public void StagePromptRemoval(PromptId prompt)
     {
         lock (_pendingLock)
+        {
+            if (_disposed) return;
             _pendingRemovals.Add(prompt);
+        }
     }
 
     public void Drain()
     {
         int pendingOutputCount;
         lock (_pendingLock)
+        {
+            if (_disposed) return;
             pendingOutputCount = _pendingImages.Count;
+        }
         using (log.TraceSpan("oomfi.workflow_images"))
         {
             using (log.TraceSpan("oomfi.workflow_images.removals"))
@@ -81,7 +101,7 @@ public sealed class WorkflowOutputImages
                     PromptId prompt;
                     lock (_pendingLock)
                     {
-                        if (_pendingRemovals.Count == 0) break;
+                        if (_disposed || _pendingRemovals.Count == 0) break;
                         prompt = _pendingRemovals[0];
                         _pendingRemovals.RemoveAt(0);
                     }
@@ -94,6 +114,7 @@ public sealed class WorkflowOutputImages
                 (PromptId? Prompt, NodeId? Node, byte[] Data)? pendingPreview;
                 lock (_pendingLock)
                 {
+                    if (_disposed) return;
                     pendingPreview = _pendingPreview;
                     _pendingPreview = null;
                 }
@@ -119,7 +140,7 @@ public sealed class WorkflowOutputImages
                     (PromptId Prompt, NodeId Node, byte[] Data, string Filename) pendingImage;
                     lock (_pendingLock)
                     {
-                        if (_pendingImages.Count == 0) break;
+                        if (_disposed || _pendingImages.Count == 0) break;
                         pendingImage = _pendingImages[0];
                         _pendingImages.RemoveAt(0);
                     }
@@ -152,11 +173,12 @@ public sealed class WorkflowOutputImages
     }
 
     public TextureRef? GetTextureForOutput(OutputId output) =>
-        _outputTextures.TryGetValue(output, out TextureRef? texture) && !texture.IsDisposed
+        !_disposed && _outputTextures.TryGetValue(output, out TextureRef? texture) && !texture.IsDisposed
             ? texture
             : null;
 
     public NodeOutput? GetLivePreviewForWorkflow(WorkflowId workflow) =>
+        !_disposed &&
         _livePreviews.TryGetValue(workflow, out (NodeOutput Entry, TextureRef Texture) preview) &&
         !preview.Texture.IsDisposed
             ? preview.Entry

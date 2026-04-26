@@ -17,7 +17,7 @@ namespace Oomfi.Platform;
 /// gallery drops are silently ignored, which is fine until a gallery surface
 /// exists to wire it).
 /// </summary>
-public sealed class NodeImageStore
+public sealed class NodeImageStore : IDisposable
 {
     private static readonly TraceLogger log = TraceLogger.Get("oomfi.node_image_store");
 
@@ -50,6 +50,7 @@ public sealed class NodeImageStore
 
     private PendingNodeImagePicker? _pendingPicker;
     private string?                 _pendingPickerPath;
+    private bool                    _disposed;
 
     public NodeImageStore(ComfyNet net, NodeEditorWidget editor, TextureManager textures)
     {
@@ -84,16 +85,27 @@ public sealed class NodeImageStore
         _previews.Clear();
     }
 
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        Reset();
+        notifier            = null;
+        galleryDragResolver = null;
+    }
+
     public NodeImagePreview? Preview(string imagePath, string folderType = "input") =>
-        _previews.TryGetValue((folderType, imagePath), out NodeImagePreview? p) ? p : null;
+        !_disposed && _previews.TryGetValue((folderType, imagePath), out NodeImagePreview? p) ? p : null;
 
     public void RequestPreview(string imagePath, string folderType = "input")
     {
+        if (_disposed) return;
         imagePath = (imagePath ?? string.Empty).Trim();
         if (imagePath.Length == 0) return;
         (string folderType, string imagePath) key = (folderType, imagePath);
         lock (_pendingLock)
         {
+            if (_disposed) return;
             if (_previews.ContainsKey(key) || _previewFetches.Contains(key) || _previewMisses.Contains(key))
                 return;
             _previewFetches.Add(key);
@@ -121,6 +133,7 @@ public sealed class NodeImageStore
         (string folderType, string imagePath) key = (folderType, imagePath);
         lock (_pendingLock)
         {
+            if (_disposed) return;
             _previewMisses.Add(key);
             _previewFetches.Remove(key);
         }
@@ -131,6 +144,7 @@ public sealed class NodeImageStore
         (string folderType, string imagePath) key = (folderType, imagePath);
         lock (_pendingLock)
         {
+            if (_disposed) return;
             _pendingPreviews.Add(new PendingNodeImagePreview(imagePath, folderType, imageBytes));
             _previewMisses.Remove(key);
             _previewFetches.Remove(key);
@@ -156,6 +170,7 @@ public sealed class NodeImageStore
     {
         lock (_pendingLock)
         {
+            if (_disposed) return;
             _pendingAssignments.Add(new PendingNodeImageAssignment(
                 workflow, node, pinName, imagePath, imageBytes, folderType));
         }
@@ -163,6 +178,7 @@ public sealed class NodeImageStore
 
     public void OpenPicker(NodeKey node, string pinName)
     {
+        if (_disposed) return;
         if (activeWorkflowId is not { } workflow) return;
         _pendingPicker     = new PendingNodeImagePicker(workflow, node, pinName);
         _pendingPickerPath = null;
@@ -171,6 +187,7 @@ public sealed class NodeImageStore
 
     public void AssignGalleryEntry(NodeKey node, string pinName, int dragId)
     {
+        if (_disposed) return;
         // galleryDragResolver is wired by whoever owns gallery drag state.
         // Null = no gallery active; drop is silently ignored (graceful).
         string? path = galleryDragResolver?.Invoke(dragId);
@@ -181,6 +198,7 @@ public sealed class NodeImageStore
 
     public void Drain()
     {
+        if (_disposed) return;
         while (TakeAssignment() is { } assignment)
         {
             ApplyAssignment(assignment);
@@ -209,7 +227,7 @@ public sealed class NodeImageStore
     {
         lock (_pendingLock)
         {
-            if (_pendingAssignments.Count == 0)
+            if (_disposed || _pendingAssignments.Count == 0)
                 return null;
             PendingNodeImageAssignment assignment = _pendingAssignments[0];
             _pendingAssignments.RemoveAt(0);
@@ -221,7 +239,7 @@ public sealed class NodeImageStore
     {
         lock (_pendingLock)
         {
-            if (_pendingPreviews.Count == 0)
+            if (_disposed || _pendingPreviews.Count == 0)
                 return null;
             PendingNodeImagePreview preview = _pendingPreviews[0];
             _pendingPreviews.RemoveAt(0);
@@ -231,6 +249,7 @@ public sealed class NodeImageStore
 
     public void DrainDialogs()
     {
+        if (_disposed) return;
         string?                 path   = _pendingPickerPath;
         PendingNodeImagePicker? picker = _pendingPicker;
         _pendingPickerPath = null;
@@ -250,6 +269,7 @@ public sealed class NodeImageStore
         string? pinName = null,
         bool forceNewTab = false)
     {
+        if (_disposed) return;
         (WorkflowId Workflow, NodeKey Node, string PinName)? target;
         if (workflow is { } workflowId && node is { } nodeKey && !string.IsNullOrEmpty(pinName))
         {

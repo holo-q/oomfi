@@ -49,9 +49,14 @@ public partial class OomfiApp
     /// </summary>
     private void RefreshNodeRenderer(string reason, string? modulePath = null)
     {
+        ComfyNodeRenderer? oldRenderer = _nodeRenderer;
+
         // Release any prior shortcut capture; the renderer is the only
         // collaborator that can hold an editor-overlay shortcut handle.
-        _nodeRenderer?.ReleasePromptShortcutCapture();
+        oldRenderer?.ReleasePromptShortcutCapture();
+        // Hot reload abandons the old renderer, so terminate its image store:
+        // this releases TextureRefs and rejects late async preview/upload completions.
+        oldRenderer?.Images.Dispose();
         _nodeRenderer = BuildNodeRenderer();
 
         // Devtools register — skipped in C# port until a DevBridge lands.
