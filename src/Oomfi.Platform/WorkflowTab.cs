@@ -31,7 +31,7 @@ public class WorkflowTab : WorkspaceTab, IDisposable, INodeProvider
     public WorkflowTab(WorkflowGraph graph)
     {
         this.graph = graph;
-        this.graph.BindNodeProvider(this);
+        this.graph.SetNodeProvider(this);
     }
 
     /// <summary>
