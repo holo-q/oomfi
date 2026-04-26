@@ -104,13 +104,13 @@ public sealed class ModelCatalog
 
     public List<ModelAssignmentTarget> QueryTargets(
         WorkflowGraph workflow,
-        NodeCatalog nodeCatalog,
+        INodeProvider nodeProvider,
         NodeKey node,
         Func<PinDef, bool> editable)
     {
         GraphNode? graphNode = workflow.GetNodes().FirstOrDefault(n => n.id == node);
         if (graphNode is null) return [];
-        NodeDef? tdef = ResolveNodeDef(nodeCatalog, workflow, graphNode.typeId);
+        NodeDef? tdef = ResolveNodeDef(nodeProvider, graphNode.typeId);
         if (tdef is null) return [];
         string                      label   = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
         List<ModelAssignmentTarget> targets = [];
@@ -130,11 +130,8 @@ public sealed class ModelCatalog
         return targets;
     }
 
-    private static NodeDef? ResolveNodeDef(
-        NodeCatalog catalog,
-        WorkflowGraph workflow,
-        NodeTypeKey type) =>
-        catalog.GetNodeDef(type) ?? workflow.GetNodeDef(type);
+    private static NodeDef? ResolveNodeDef(INodeProvider provider, NodeTypeKey type) =>
+        provider.GetNodeDef(type);
 
     public void Assign(WorkflowGraph workflow, NodeKey node, string pinName, string modelName)
     {

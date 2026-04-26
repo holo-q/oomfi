@@ -306,8 +306,11 @@ public sealed class NodeImageStore : IDisposable
         return null;
     }
 
-    private NodeDef? ResolveNodeDef(WorkflowGraph workflow, NodeTypeKey type) =>
-        schemas.GetNodeDef(type) ?? workflow.GetNodeDef(type);
+    private NodeDef? ResolveNodeDef(WorkflowGraph workflow, NodeTypeKey type)
+    {
+        WorkflowTab? tab = workspace.Tabs.FirstOrDefault(tab => ReferenceEquals(tab.graph, workflow));
+        return tab?.GetNodeDef(type) ?? schemas.GetNodeDef(type);
+    }
 
     private (WorkflowId Workflow, NodeKey Node, string PinName)? SelectedLoadImageTarget()
     {

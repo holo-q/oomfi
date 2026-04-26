@@ -130,9 +130,9 @@ public static class WorkflowNaming
         string birthName,
         string currentName,
         IReadOnlyList<string> siblingNames,
-        Func<NodeTypeKey, NodeDef?>? typeLookup = null)
+        INodeProvider? nodeProvider = null)
     {
-        WorkflowNameSignal? signal = ResolveWorkflowNameSignal(workflow, typeLookup);
+        WorkflowNameSignal? signal = ResolveWorkflowNameSignal(workflow, nodeProvider);
         if (signal is null)
         {
             string fallback = !string.IsNullOrWhiteSpace(birthName) ? birthName.Trim() : currentName.Trim();
@@ -144,7 +144,7 @@ public static class WorkflowNaming
 
     public static WorkflowNameSignal? ResolveWorkflowNameSignal(
         WorkflowGraph workflow,
-        Func<NodeTypeKey, NodeDef?>? typeLookup = null)
+        INodeProvider? nodeProvider = null)
     {
         Dictionary<NodeKey, GraphNode> nodes = workflow.GetNodes().ToDictionary(n => n.id, n => n);
         if (nodes.Count == 0) return null;
@@ -160,12 +160,12 @@ public static class WorkflowNaming
             }
         }
 
-        Dictionary<NodeKey, NodeFacts> facts = nodes.Keys.ToDictionary(node => node, node => ComputeNodeFacts(workflow, node, typeLookup));
+        Dictionary<NodeKey, NodeFacts> facts = nodes.Keys.ToDictionary(node => node, node => ComputeNodeFacts(workflow, node, nodeProvider));
 
         List<NodeKey> roots = [];
         foreach ((NodeKey key, GraphNode node) in nodes)
         {
-            NodeDef? tdef = ResolveNodeDef(workflow, typeLookup, node.typeId);
+            NodeDef? tdef = ResolveNodeDef(nodeProvider, node.typeId);
             if (tdef is not null && tdef.IsOutputNode)
                 roots.Add(key);
         }
@@ -201,10 +201,10 @@ public static class WorkflowNaming
     private static NodeFacts ComputeNodeFacts(
         WorkflowGraph workflow,
         NodeKey nodeId,
-        Func<NodeTypeKey, NodeDef?>? typeLookup)
+        INodeProvider? nodeProvider)
     {
         GraphNode       node      = workflow.GetNode(nodeId) ?? throw new InvalidOperationException($"node {nodeId} not found");
-        NodeDef?    tdef      = ResolveNodeDef(workflow, typeLookup, node.typeId);
+        NodeDef?    tdef      = ResolveNodeDef(nodeProvider, node.typeId);
         List<string>    textParts = [node.typeId];
         HashSet<string> pinTypes  = new(StringComparer.Ordinal);
         if (tdef is not null)
@@ -223,11 +223,8 @@ public static class WorkflowNaming
             pinTypes.ToImmutableHashSet());
     }
 
-    private static NodeDef? ResolveNodeDef(
-        WorkflowGraph workflow,
-        Func<NodeTypeKey, NodeDef?>? typeLookup,
-        NodeTypeKey type) =>
-        typeLookup?.Invoke(type) ?? workflow.GetNodeDef(type);
+    private static NodeDef? ResolveNodeDef(INodeProvider? nodeProvider, NodeTypeKey type) =>
+        nodeProvider?.GetNodeDef(type);
 
     private static WorkflowNameSignal? MatchNode(NodeFacts facts, int distance)
     {
