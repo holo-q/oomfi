@@ -1,16 +1,15 @@
 using Vibekit.Core.Util;
-using System.Text.Json.Nodes;
 
 namespace Oomfi.Platform;
 
 /// <summary>
-/// ComfyUI workflow backed by the API prompt format.
+/// ComfyUI workflow represented as editor graph state.
 ///
 /// <para>
-/// Bridges ComfyUI's prompt format and vibekit's <c>NodeGraphModel</c> ABC.
-/// The internal representation closely mirrors ComfyUI's API format for
-/// trivial serialization, while exposing the NodeGraphModel interface so
-/// the NodeEditorWidget can render and edit it.
+/// Exposes vibekit's <c>NodeGraphModel</c> interface so the
+/// NodeEditorWidget can render and edit a Comfy workflow. ComfyUI prompt
+/// and web JSON conversion lives in <see cref="WorkflowIO"/>; this type
+/// stores already-resolved nodes and edges.
 /// </para>
 ///
 /// <para>ComfyUI prompt format (the "API format"):</para>
@@ -20,9 +19,9 @@ namespace Oomfi.Platform;
 ///
 /// <para>
 /// Links are encoded inline as <c>[source_node_id, output_index]</c> tuples
-/// in input values. <see cref="WorkflowGraph"/> extracts these into explicit
-/// <see cref="GraphEdge"/> objects for the editor, and re-inlines them on
-/// serialization.
+/// in Comfy prompt values. <see cref="WorkflowIO"/> extracts these into
+/// explicit <see cref="GraphEdge"/> objects for the editor, and re-inlines
+/// them on serialization.
 /// </para>
 ///
 /// <para>Node IDs are string integers ('1', '2', '3') matching ComfyUI
@@ -49,12 +48,7 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
     /// preserved as a PascalCase method to carry the original name forward.
     /// </summary>
     public static WorkflowGraph Load(ComfyPromptDocument document, NodeCatalog catalog)
-    {
-        WorkflowGraph                   wf        = new();
-        Dictionary<string, NodeDef> fallbacks = WorkflowIO.SynthesizeApiFallbackTypes(catalog, document);
-        wf.LoadApiFormat(document, catalog, fallbackTypes: fallbacks);
-        return wf;
-    }
+        => WorkflowIO.LoadPromptDocument(document, catalog);
 
     public static WorkflowGraph Load(IReadOnlyDictionary<string, object?> data, NodeCatalog catalog) =>
         WorkflowIO.LoadWorkflowData(data, catalog);
@@ -204,168 +198,40 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
     public List<string> ExecutionOrderNodeIds() =>
         ExecutionOrderNodes().Select(nid => nid.Value).ToList();
 
-    // ────────────────────────────────────────────────────────────────────
-    // Loading — from ComfyUI API format
-    // ────────────────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// Load from ComfyUI's API prompt format.
-    ///
-    /// Replaces the current graph. The prompt dict maps string node IDs to
-    /// <c>{class_type, inputs}</c>. Optional positions dict provides
-    /// <c>(x, y)</c> per node — if not given, nodes get auto-layout
-    /// positions. Optional sizes dict provides <c>(w, h)</c> per node for
-    /// explicit sizing.
-    /// </summary>
-    public void LoadApiFormat(
-        ComfyPromptDocument document,
-        NodeCatalog? catalog = null,
-        IReadOnlyDictionary<string, (float X, float Y)>? positions = null,
-        IReadOnlyDictionary<string, (float W, float H)>? sizes = null,
-        IReadOnlyDictionary<string, NodeDef>? fallbackTypes = null) =>
-        LoadApiFormat(document.Nodes, catalog, positions, sizes, fallbackTypes);
-
-    public void LoadApiFormat(
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, object?>> prompt,
-        NodeCatalog? catalog = null,
-        IReadOnlyDictionary<string, (float X, float Y)>? positions = null,
-        IReadOnlyDictionary<string, (float W, float H)>? sizes = null,
-        IReadOnlyDictionary<string, NodeDef>? fallbackTypes = null)
-    {
-        Dictionary<string, ComfyPromptNode> nodes = new(StringComparer.Ordinal);
-        foreach ((string nid, IReadOnlyDictionary<string, object?> ndata) in prompt)
-        {
-            Dictionary<string, ComfyValue> inputs = new(StringComparer.Ordinal);
-            if (ndata.TryGetValue("inputs", out object? inp) && inp is IReadOnlyDictionary<string, object?> rawInputs)
-                foreach ((string key, object? val) in rawInputs)
-                    inputs[key] = ToPromptInputComfyValue(val);
-
-            string? title = null;
-            if (ndata.TryGetValue("_meta", out object? metaVal) &&
-                metaVal is IReadOnlyDictionary<string, object?> meta &&
-                meta.TryGetValue("title", out object? t))
-            {
-                title = t?.ToString();
-            }
-
-            JsonObject? flags = null;
-            if (ndata.TryGetValue("flags", out object? rawFlags))
-                flags = JsonHelpers.LegacyObjectToJsonNode(rawFlags) as JsonObject;
-
-            string typeId = ndata.TryGetValue("class_type", out object? ct) ? ct?.ToString() ?? "" : "";
-            nodes[nid] = new ComfyPromptNode(typeId, inputs, title, flags);
-        }
-
-        LoadApiFormat(new ComfyPromptDocument(nodes), catalog, positions, sizes, fallbackTypes);
-    }
-
-    private void LoadApiFormat(
-        IReadOnlyDictionary<string, ComfyPromptNode> prompt,
-        NodeCatalog? catalog = null,
-        IReadOnlyDictionary<string, (float X, float Y)>? positions = null,
-        IReadOnlyDictionary<string, (float W, float H)>? sizes = null,
-        IReadOnlyDictionary<string, NodeDef>? fallbackTypes = null)
+    /// <summary>Replace the current workflow with nodes and links already resolved by serde.</summary>
+    internal void LoadResolvedGraph(
+        IReadOnlyList<GraphNode> nodes,
+        IReadOnlyList<GraphEdge> resolvedEdges,
+        IReadOnlyDictionary<NodeKey, IReadOnlyDictionary<string, ComfyValue>> nodeParams,
+        IReadOnlyDictionary<string, NodeDef> fallbackTypes,
+        bool autoLayout)
     {
         graphNodes.Clear();
         edges.Clear();
         _nodeParams.Clear();
         nextId = 1;
         _fallbackTypes.Clear();
-        if (fallbackTypes is not null)
-            foreach ((string k, NodeDef v) in fallbackTypes)
-                _fallbackTypes[k] = v;
+        foreach ((string k, NodeDef v) in fallbackTypes)
+            _fallbackTypes[k] = v;
 
-        foreach ((string nid, ComfyPromptNode ndata) in prompt)
+        foreach (GraphNode node in nodes)
         {
-            NodeKey nodeKey = NodeKey.New(nid);
-            Dictionary<string, ComfyValue> parameters = new(StringComparer.Ordinal);
-            foreach ((string key, ComfyValue val) in ndata.Inputs)
-            {
-                if (val is not ComfyValue.Link)
-                    parameters[key] = val;
-            }
-            (float X, float Y) pos = (0f, 0f);
-            if (positions is not null && positions.TryGetValue(nid, out (float X, float Y) p))
-                pos = p;
-            Size2? sz = sizes is not null && sizes.TryGetValue(nid, out (float W, float H) s)
-                ? new Size2(s.W, s.H)
-                : null;
-
-            string title = ndata.Title ?? "";
-
-            NodeFlags flags = ndata.Flags is not null
-                ? NodeFlags.Coerce(JsonHelpers.JsonNodeToLegacyObject(ndata.Flags))
-                : new NodeFlags();
-
-            _nodeParams[nodeKey] = parameters;
-            graphNodes[nodeKey] = new GraphNode(
-                nodeKey,
-                NodeTypeKey.New(ndata.ClassType),
-                new Vec2(pos.X, pos.Y),
-                ToGraphParams(parameters),
-                sz,
-                title,
-                flags);
-            if (int.TryParse(nid, out int intId) && intId >= nextId)
-                nextId = intId + 1;
+            graphNodes[node.id] = node;
+            SyncNextId(node.id);
         }
 
-        foreach ((string nid, ComfyPromptNode ndata) in prompt)
-        {
-            NodeKey dstNode = NodeKey.New(nid);
-            foreach ((string key, ComfyValue val) in ndata.Inputs)
-            {
-                if (val is not ComfyValue.Link link) continue;
+        foreach ((NodeKey key, IReadOnlyDictionary<string, ComfyValue> parameters) in nodeParams)
+            _nodeParams[key] = new Dictionary<string, ComfyValue>(parameters, StringComparer.Ordinal);
 
-                NodeKey srcNode = NodeKey.New(link.SourceNodeId);
-                PinKey  srcPin  = OutputPinName(srcNode, link.OutputIndex, catalog);
-                PinKey  dstPin  = PinKey.New(key);
-                EdgeKey edge    = EdgeKey.New($"e_{dstNode}_{dstPin}");
-                edges[edge] = new GraphEdge(edge, srcNode, srcPin, dstNode, dstPin);
-            }
-        }
+        foreach (GraphEdge edge in resolvedEdges)
+            edges[edge.id] = edge;
 
-        if (positions is null) AutoLayout();
+        if (autoLayout) AutoLayout();
 
         version += 1;
     }
 
     private void AutoLayout() => NodeSizing.AutoLayout(this);
-
-    // ────────────────────────────────────────────────────────────────────
-    // Internal helpers
-    // ────────────────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// Resolve output slot index → pin name using the type def.
-    ///
-    /// The graph itself is catalog-free. Load/serde paths may pass a catalog
-    /// when translating ComfyUI's output-slot indexes back to editor pin names;
-    /// otherwise we fall back to synthesized missing-node definitions.
-    /// </summary>
-    private PinKey OutputPinName(NodeKey key, int index, NodeCatalog? catalog)
-    {
-        if (!graphNodes.TryGetValue(key, out GraphNode? node))
-            return PinKey.New($"output_{index}");
-        string ct = node.typeId;
-
-        ComfyNodeDef? cdef = catalog?.Get(ct);
-        if (cdef is not null && index < cdef.OutputName.Count)
-            return PinKey.New(cdef.OutputName[index]);
-
-        if (_fallbackTypes.TryGetValue(ct, out NodeDef? fb))
-        {
-            List<PinDef> outPins = fb.Outputs.Where(p => p.Direction == PinDirection.Output).ToList();
-            foreach (PinDef pin in outPins)
-            {
-                if (ComfyPinMetadata.TryGetOutputIndex(pin, out int pinIndex) && pinIndex == index)
-                    return PinKey.New(pin.Name);
-            }
-            if (index < outPins.Count) return PinKey.New(outPins[index].Name);
-        }
-
-        return PinKey.New($"output_{index}");
-    }
 
     public override string ToString() =>
         $"<WorkflowGraph {graphNodes.Count} nodes, {edges.Count} edges>";
@@ -433,17 +299,6 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
         return parameters;
     }
 
-    // TODO[integration]: ψ9 should replace this GraphNode.@params bridge with
-    // Vibekit.Widgets.Nodes.NodeValue so Oomfi no longer projects ComfyValue through
-    // JSON-shaped object values for the editor boundary.
-    private static Dictionary<string, NodeValue> ToGraphParams(IReadOnlyDictionary<string, ComfyValue> parameters)
-    {
-        Dictionary<string, NodeValue> result = new(StringComparer.Ordinal);
-        foreach ((string key, ComfyValue value) in parameters)
-            result[key] = ToGraphParam(value);
-        return result;
-    }
-
     private static NodeValue ToGraphParam(ComfyValue value)
     {
         NodeValue nodeValue = ToNodeValue(value);
@@ -485,15 +340,6 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
         value is ComfyValue comfyValue
             ? comfyValue
             : ToComfyValue(NodeValue.FromLegacyObject(value));
-
-    internal static ComfyValue ToPromptInputComfyValue(object? value)
-    {
-        if (value is ComfyValue comfyValue)
-            return comfyValue is ComfyValue.Link ? comfyValue : ComfyValue.FromPromptInputJson(comfyValue.ToJson());
-
-        JsonNode? node = JsonHelpers.LegacyObjectToJsonNode(value);
-        return ComfyValue.FromPromptInputJson(node);
-    }
 
     private static ComfyValue ToComfyArray(IReadOnlyList<NodeValue> items)
     {
