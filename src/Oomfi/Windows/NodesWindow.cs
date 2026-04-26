@@ -246,7 +246,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
         }
 
         _activeTabId            = tabId;
-        ConfigureWidgetInteraction(_widget);
+        ConfigureWidgetInteraction(_widget, tabId, model);
         _widget.OnNodeRenameReq = OnNodeRename;
         _widget.OnNodeInfoReq   = OnNodeInfo;
         _catTree                = BuildCategoryTree(App.net.nodeCatalog);
@@ -697,14 +697,25 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
             : model.AddNode(type, position);
     }
 
-    private void ConfigureWidgetInteraction(NodeEditorWidget widget)
+    private INodeProvider ResolveWidgetNodeProvider(string tabId, WorkflowGraph model)
+    {
+        if (!string.IsNullOrEmpty(tabId) &&
+            App.workspace[tabId] is { } tabById &&
+            ReferenceEquals(tabById.graph, model))
+            return tabById;
+        if (App.workspace.Active is { } activeTab && ReferenceEquals(activeTab.graph, model))
+            return activeTab;
+        return App.net.nodeCatalog;
+    }
+
+    private void ConfigureWidgetInteraction(NodeEditorWidget widget, string tabId, WorkflowGraph model)
     {
         widget.InteractionPolicy = widget.InteractionPolicy with
         {
             EnableInternalNodePalette = false,
             EnableNodeHoverFeedback = false
         };
-        widget.NodeProvider = App.net.nodeCatalog;
+        widget.NodeProvider = ResolveWidgetNodeProvider(tabId, model);
         widget.OnNodeCreationRequested = OnNodeCreationRequested;
         widget.OnCreateNode = CreateNode;
     }

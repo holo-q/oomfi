@@ -81,7 +81,9 @@ public sealed class WorkflowGraph : NodeGraph, INodeParamHost
     // Node definition resolution — host-owned provider
     // ────────────────────────────────────────────────────────────────────
 
-    internal void BindNodeProvider(INodeProvider? provider) => _nodeProvider = provider;
+    internal void SetNodeProvider(INodeProvider? provider) => _nodeProvider = provider;
+
+    internal void BindNodeProvider(INodeProvider? provider) => SetNodeProvider(provider);
 
     public override NodeDef? GetNodeDef(NodeTypeKey type)
     {

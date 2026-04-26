@@ -54,7 +54,7 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
     public new WorkflowTab AddTab(WorkflowTab tab)
     {
         tab.nodeCatalog = nodeCatalog;
-        tab.graph.BindNodeProvider(tab);
+        tab.graph.SetNodeProvider(tab);
         return base.AddTab(tab);
     }
 

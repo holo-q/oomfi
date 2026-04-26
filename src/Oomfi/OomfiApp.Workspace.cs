@@ -157,7 +157,7 @@ public partial class OomfiApp
     {
         try
         {
-            WorkflowGraph graph = WorkflowIO.LoadWorkflow(path, net.nodeCatalog);
+            WorkflowGraph graph = WorkflowIO.LoadWorkflow(path, net.nodeCatalog, out Dictionary<string, NodeDef> fallbackTypes);
             string        stem  = Path.GetFileNameWithoutExtension(path);
             WorkflowTab tab = new(graph)
             {
@@ -166,6 +166,7 @@ public partial class OomfiApp
                 notifier     = notifier,
                 saveWorkflow = workspace.SaveWorkflow
             };
+            tab.ReplaceFallbackTypes(fallbackTypes);
             workspace.AddTab(tab);
             workspace.Activate(tab.ID);
             _log.TraceEvent("workflow.open.loaded", $"path={path} id={tab.ID}");
@@ -180,12 +181,25 @@ public partial class OomfiApp
     }
 
     /// <summary>Load a workflow embedded in a PNG image, or open a pre-parsed one.</summary>
-    public bool OpenFromPng(string path, WorkflowGraph? workflow = null)
+    public bool OpenFromPng(
+        string path,
+        WorkflowGraph? workflow = null,
+        IReadOnlyDictionary<string, NodeDef>? fallbackTypes = null)
     {
         using IDisposable span = _log.TraceSpan("workflow.open_png");
         try
         {
-            WorkflowGraph? wf = workflow ?? WorkflowIO.LoadWorkflowFromPng(path, net.nodeCatalog);
+            IReadOnlyDictionary<string, NodeDef> tabFallbackTypes;
+            WorkflowGraph? wf = workflow;
+            if (wf is null)
+            {
+                wf = WorkflowIO.LoadWorkflowFromPng(path, net.nodeCatalog, out Dictionary<string, NodeDef> loadedFallbackTypes);
+                tabFallbackTypes = loadedFallbackTypes;
+            }
+            else
+            {
+                tabFallbackTypes = fallbackTypes ?? new Dictionary<string, NodeDef>(StringComparer.Ordinal);
+            }
             if (wf is null)
             {
                 _log.TraceEvent("workflow.open_png.missing", path);
@@ -199,6 +213,7 @@ public partial class OomfiApp
                 notifier     = notifier,
                 saveWorkflow = workspace.SaveWorkflow
             };
+            tab.ReplaceFallbackTypes(tabFallbackTypes);
             workspace.AddTab(tab);
             workspace.Activate(tab.ID);
             _log.TraceEvent("workflow.open_png.loaded", $"path={path} id={tab.ID}");

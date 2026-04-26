@@ -92,23 +92,25 @@ public partial class OomfiApp
         if (_imageSuffixes.Contains(suffix))
         {
             WorkflowGraph? workflow = null;
+            Dictionary<string, NodeDef>? fallbackTypes = null;
             if (suffix == ".png" && !forceMedia)
             {
                 // TODO[integration]: load_workflow_from_png in oomfi.graph.workflow_io.
-                workflow = WorkflowIO.LoadWorkflowFromPng(path, net.nodeCatalog);
+                workflow = WorkflowIO.LoadWorkflowFromPng(path, net.nodeCatalog, out Dictionary<string, NodeDef> loadedFallbackTypes);
+                fallbackTypes = loadedFallbackTypes;
             }
             if (workflow is not null && forceWorkflow && !forceMedia)
             {
                 _log.TraceEvent("workflow.file_drop.classified",
                     $"path={path} kind=workflow_png_forced new_tab={forceNewTab}");
-                OpenFromPng(path, workflow);
+                OpenFromPng(path, workflow, fallbackTypes);
                 return;
             }
             if (workflow is not null && !forceMedia)
             {
                 _log.TraceEvent("workflow.file_drop.classified",
                     $"path={path} kind=workflow_png new_tab={forceNewTab}");
-                OpenFromPng(path, workflow);
+                OpenFromPng(path, workflow, fallbackTypes);
                 return;
             }
             _log.TraceEvent("workflow.file_drop.classified",
