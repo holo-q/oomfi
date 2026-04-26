@@ -1,7 +1,7 @@
 // Port of oomfi/windows/nodes/node_editor_window.py -- the central node graph
 // editing window. Wraps Vibekit.Widgets.Nodes.NodeEditorWidget with an oomfi-specific
 // toolbar, palette sidebar, and ComfyUI node renderer. The Python class name
-// was `NodesWindow` and every consumer in OomfiApp / AppWindowSet / the layout
+// was `NodesWindow` and consumers in OomfiApp plus the layout
 // registry references it by that exact name, so we keep it as NodesWindow.cs
 // (one class, one file, filename = classname) even though the source module
 // was named node_editor_window.py.
@@ -132,8 +132,8 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
 
     /// <summary>
     /// The active editor widget, or null if no tab has been activated yet.
-    /// Consumers (<see cref="AppWindowSet"/>) read <see cref="NodeEditorWidget.SelectedNodes"/>
-    /// and <see cref="NodeEditorWidget.ExecutingNodes"/> through this.
+    /// Consumers read <see cref="NodeEditorWidget.SelectedNodes"/> and
+    /// <see cref="NodeEditorWidget.ExecutingNodes"/> through this.
     /// </summary>
     public NodeEditorWidget? ActiveWidget => _widget;
 
@@ -271,7 +271,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
 
     /// <summary>
     /// Remove stashed state for a closed tab; destroy the widget if the closed
-    /// tab was the active one. Called by <see cref="AppWindowSet.CloseEditorTab"/>.
+    /// tab was the active one. Called by the app tab-close flow.
     /// </summary>
     public void CloseTab(string tabId)
     {
@@ -676,19 +676,25 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     private void AddNode(string typeId)
     {
         NodeEditorWidget? widget = _widget;
-        INodeGraph?       model  = widget?.Model;
-        if (model is null) return;
+        if (widget is null) return;
         NewNodeRequestInfo? request = _pendingCreationRequest;
         Vec2 position = request?.CanvasPos ?? new Vec2(400.0f, 300.0f);
         NodeTypeKey type = NodeTypeKey.New(typeId);
-        GraphNode? created = model is WorkflowGraph workflow
-            ? WorkflowNodeFactory.AddNode(workflow, App.net.nodeCatalog, type, position)
-            : model.AddNode(type, position);
+        GraphNode? created = CreateNode(type, position);
         if (created is not null && request is not null)
         {
             widget?.Creation.CompleteNewNode(created.id, request);
             _pendingCreationRequest = null;
         }
+    }
+
+    private GraphNode? CreateNode(NodeTypeKey type, Vec2 position)
+    {
+        INodeGraph? model = _widget?.Model;
+        if (model is null) return null;
+        return model is WorkflowGraph workflow
+            ? WorkflowNodeFactory.AddNode(workflow, App.net.nodeCatalog, type, position)
+            : model.AddNode(type, position);
     }
 
     private void ConfigureWidgetInteraction(NodeEditorWidget widget)
@@ -700,6 +706,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
         };
         widget.NodeProvider = App.net.nodeCatalog;
         widget.OnNodeCreationRequested = OnNodeCreationRequested;
+        widget.OnCreateNode = CreateNode;
     }
 
     private void OnNodeCreationRequested(NewNodeRequestInfo request)
