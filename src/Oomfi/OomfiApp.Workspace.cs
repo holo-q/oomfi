@@ -52,14 +52,11 @@ public partial class OomfiApp
         return entry?.Path;
     }
 
-    public void SetExecutingNodes(HashSet<string> nodeIds)
+    public void SetExecutingNodes(HashSet<NodeKey> nodes)
     {
         NodeEditorWidget? widget = editor?.ActiveWidget;
         if (widget is null) return;
 
-        HashSet<NodeKey> nodes = [];
-        foreach (string nodeId in nodeIds)
-            nodes.Add(NodeKey.From(nodeId));
         widget.ExecutingNodes = nodes;
     }
 

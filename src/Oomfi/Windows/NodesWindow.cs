@@ -714,10 +714,11 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
         Vec2 position = request?.CanvasPos ?? new Vec2(400.0f, 300.0f);
         NodeTypeKey type = NodeTypeKey.New(typeId);
         GraphNode? created = CreateNode(type, position);
-        if (created is not null && request is not null)
+        if (created is not null)
         {
-            widget?.Creation.CompleteNewNode(created.id, request);
-            _pendingCreationRequest = null;
+            _ = widget.Creation.CompleteNewNode(created.id, request);
+            if (request is not null)
+                _pendingCreationRequest = null;
         }
     }
 
