@@ -28,17 +28,17 @@ public class PromptRun
 
     private static double UnixNow() => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;
 
-    public void OnStart(string? node = null)
+    public void OnStart(NodeId? node = null)
     {
         this.status     =   "running";
-        this.activeNode =   NodeId.FromNullable(node);
+        this.activeNode =   node;
         this.startedAt  ??= UnixNow();
         // TracePromptRun(prompt, "mark_prompt_started");
     }
 
-    public void OnActiveNode(string? node = null)
+    public void OnActiveNode(NodeId? node = null)
     {
-        this.activeNode = NodeId.FromNullable(node);
+        this.activeNode = node;
         // TracePromptRun(prompt, "mark_prompt_node");
     }
 

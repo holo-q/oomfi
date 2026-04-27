@@ -61,8 +61,8 @@ public sealed class ComfyNet
     public bool   Executing      => listener.isExecuting;
     public int    QueueRemaining => listener.queueRemaining;
     public int    ActiveCount    => queue.GetActiveCount();
-    public string? PromptId      => listener.currentPromptId;
-    public string? NodeId        => listener.currentNode;
+    public PromptId? PromptId    => listener.currentPromptId;
+    public NodeId?   NodeId      => listener.currentNode;
     public double Progress       => listener.progress;
     public int    ProgressValue  => listener.progressValue;
     public int    ProgressMax    => listener.progressMax;
@@ -243,28 +243,28 @@ public sealed class ComfyNet
         notifier?.Push("Reconnecting to ComfyUI…", 3.0);
     }
 
-    private void OnNodeStart(string promptId, string nodeId)
+    private void OnNodeStart(PromptId promptId, NodeId nodeId)
     {
         // _windowset.SetExecutingNodes([nodeId]);
         GetRun(promptId)?.OnStart(nodeId);
     }
 
-    private void EndLivePreview(string promptId) =>
-        LivePreviewEnded?.Invoke(global::Oomfi.PromptId.From(promptId));
+    private void EndLivePreview(PromptId promptId) =>
+        LivePreviewEnded?.Invoke(promptId);
 
-    private void OnExecutionComplete(string promptId)
+    private void OnExecutionComplete(PromptId promptId)
     {
         EndLivePreview(promptId);
         GetRun(promptId)?.OnFinished("success");
     }
 
-    private void OnExecutionError(string promptId, RunError error)
+    private void OnExecutionError(PromptId promptId, RunError error)
     {
         EndLivePreview(promptId);
         GetRun(promptId)?.OnFinished("error", error.ExceptionMessage);
     }
 
-    private void OnExecutionInterrupted(string promptId)
+    private void OnExecutionInterrupted(PromptId promptId)
     {
         EndLivePreview(promptId);
         GetRun(promptId)?.OnFinished("interrupted");
@@ -273,16 +273,16 @@ public sealed class ComfyNet
     private void OnPreview(byte[] data)
     {
         if (data.Length == 0) return;
-        PromptId? prompt = global::Oomfi.PromptId.FromNullable(listener.currentPromptId);
-        NodeId?   node   = global::Oomfi.NodeId.FromNullable(listener.currentNode);
+        PromptId? prompt = listener.currentPromptId;
+        NodeId?   node   = listener.currentNode;
         log.TraceEvent("workflow.preview.received",
             $"prompt={prompt} node={node} bytes={data.Length}");
         LivePreviewReceived?.Invoke(prompt, data);
     }
 
-    private void OnNodeComplete(string promptId, string nodeId, IReadOnlyList<ImageRef> images)
+    private void OnNodeComplete(PromptId promptId, NodeId nodeId, IReadOnlyList<ImageRef> images)
     {
-        async Task FetchResultImageAsync(string promptId, string nodeId, ImageRef imgRef)
+        async Task FetchResultImageAsync(PromptId prompt, NodeId node, ImageRef imgRef)
         {
             byte[]? data = await client.GetImageAsync(
                 imgRef.Filename,
@@ -290,8 +290,6 @@ public sealed class ComfyNet
                 imgRef.Type);
             if (data is not null && data.Length > 0)
             {
-                PromptId prompt = global::Oomfi.PromptId.From(promptId);
-                NodeId   node   = global::Oomfi.NodeId.From(nodeId);
                 log.TraceEvent("workflow.output_image.loaded",
                     $"prompt={prompt} node={node} filename={imgRef.Filename} subfolder={imgRef.Subfolder} type={imgRef.Type} bytes={data.Length}");
                 OutputImageLoaded?.Invoke(prompt, node, imgRef, data);
@@ -560,13 +558,16 @@ public sealed class ComfyNet
         });
     }
 
-    public void DeleteQueueItems(IReadOnlyList<string> promptIds)
+    public void DeleteQueueItems(IReadOnlyList<string> promptIds) =>
+        DeleteQueueItems(promptIds.Select(global::Oomfi.PromptId.From).ToList());
+
+    public void DeleteQueueItems(IReadOnlyList<PromptId> promptIds)
     {
         if (promptIds.Count == 0) return;
         log.TraceEvent("queue.items.remove.requested", $"count={promptIds.Count}");
         AsyncThread.Run(async () =>
         {
-            await client.DeleteQueueItemsAsync(promptIds);
+            await client.DeleteQueueItemsAsync(promptIds.Select(id => id.ToString()).ToList());
             // RefreshPanels();
             log.TraceEvent("queue.items.remove.completed", $"count={promptIds.Count}");
             notifier?.Push($"Removed {promptIds.Count} queued item(s)", 2.0);

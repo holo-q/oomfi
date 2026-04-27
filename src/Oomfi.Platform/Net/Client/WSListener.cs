@@ -32,14 +32,14 @@ public sealed class WsListener
     public delegate void ServerConnectedHandler(string? source);
     public delegate void ServerDisconnectedHandler(string? reason);
     public delegate void QueueUpdatedHandler(int remaining);
-    public delegate void ExecutionStartedHandler(string promptId);
-    public delegate void NodeStartedHandler(string promptId, string nodeId);
-    public delegate void NodesCachedHandler(string promptId, IReadOnlyList<string> nodes);
-    public delegate void NodeProgressedHandler(string promptId, string nodeId, int value, int max, double fraction);
-    public delegate void NodeCompletedHandler(string promptId, string nodeId, IReadOnlyList<ImageRef> images);
-    public delegate void ExecutionCompletedHandler(string promptId);
-    public delegate void ExecutionFailedHandler(string promptId, RunError error);
-    public delegate void ExecutionInterruptedHandler(string promptId);
+    public delegate void ExecutionStartedHandler(PromptId promptId);
+    public delegate void NodeStartedHandler(PromptId promptId, NodeId nodeId);
+    public delegate void NodesCachedHandler(PromptId promptId, IReadOnlyList<NodeId> nodes);
+    public delegate void NodeProgressedHandler(PromptId promptId, NodeId nodeId, int value, int max, double fraction);
+    public delegate void NodeCompletedHandler(PromptId promptId, NodeId nodeId, IReadOnlyList<ImageRef> images);
+    public delegate void ExecutionCompletedHandler(PromptId promptId);
+    public delegate void ExecutionFailedHandler(PromptId promptId, RunError error);
+    public delegate void ExecutionInterruptedHandler(PromptId promptId);
     public delegate void PreviewReceivedHandler(byte[] data);
 
     public event ServerConnectedHandler?      Connected;
@@ -59,13 +59,13 @@ public sealed class WsListener
 
     // ── Execution state ────────────────────────────────────────────────
     // These are the "model" that GUI windows poll each frame.
-    public string?         currentPromptId;
-    public string?         currentNode;
+    public PromptId?       currentPromptId;
+    public NodeId?         currentNode;
     public double          progress;
     public int             progressValue;
     public int             progressMax;
-    public HashSet<string> cachedNodes   = new();
-    public HashSet<string> executedNodes = new();
+    public HashSet<NodeId> cachedNodes   = new();
+    public HashSet<NodeId> executedNodes = new();
     public bool            isExecuting;
     public RunError? lastError;
     public List<ImageRef>  lastImages = new();
@@ -166,8 +166,8 @@ public sealed class WsListener
         progress        = 0.0;
         progressValue   = 0;
         progressMax     = 0;
-        cachedNodes     = new HashSet<string>();
-        executedNodes   = new HashSet<string>();
+        cachedNodes     = new HashSet<NodeId>();
+        executedNodes   = new HashSet<NodeId>();
         isExecuting     = false;
         lastError       = null;
         lastImages      = new List<ImageRef>();
@@ -250,15 +250,15 @@ public sealed class WsListener
     private void OnExecutionStart(ComfyWsMessage message)
     {
         if (message is not ExecutionStartMessage start) return;
-        string  pid        = start.PromptId;
-        string? prevPrompt = currentPromptId;
+        PromptId  pid        = PromptId.From(start.PromptId);
+        PromptId? prevPrompt = currentPromptId;
         currentPromptId = pid;
         currentNode     = null;
         progress        = 0.0;
         progressValue   = 0;
         progressMax     = 0;
-        cachedNodes     = new HashSet<string>();
-        executedNodes   = new HashSet<string>();
+        cachedNodes     = new HashSet<NodeId>();
+        executedNodes   = new HashSet<NodeId>();
         isExecuting     = true;
         lastError       = null;
         lastImages      = new List<ImageRef>();
@@ -272,9 +272,9 @@ public sealed class WsListener
     private void OnExecutionCached(ComfyWsMessage message)
     {
         if (message is not ExecutionCachedMessage cached) return;
-        string          pid   = cached.PromptId;
-        List<string> nodes = cached.Nodes.ToList();
-        foreach (string node in nodes) cachedNodes.Add(node);
+        PromptId     pid   = PromptId.From(cached.PromptId);
+        List<NodeId> nodes = cached.Nodes.Select(NodeId.From).ToList();
+        foreach (NodeId node in nodes) cachedNodes.Add(node);
         TraceEvent(nameof(NodesCached));
         NodesCached?.Invoke(pid, nodes);
     }
@@ -286,23 +286,23 @@ public sealed class WsListener
         // comes from 'execution_success'. This event only tracks which node is
         // currently live.
         if (message is not ExecutingMessage executing) return;
-        string  pid  = executing.PromptId;
-        string? node = executing.NodeId; // null means "prompt done"
+        PromptId pid  = PromptId.From(executing.PromptId);
+        NodeId?  node = NodeId.FromNullable(executing.NodeId); // null means "prompt done"
 
-        if (node is { Length: > 0 } nodeStr)
+        if (node is { } nodeId)
         {
-            string? prevNode = currentNode;
-            currentNode   = nodeStr;
+            NodeId? prevNode = currentNode;
+            currentNode   = nodeId;
             progress      = 0.0;
             progressValue = 0;
             progressMax   = 0;
-            TraceStateTransition("ws.execution.node", prevNode, nodeStr);
+            TraceStateTransition("ws.execution.node", prevNode, nodeId);
             TraceEvent(nameof(NodeStarted));
-            NodeStarted?.Invoke(pid, nodeStr);
+            NodeStarted?.Invoke(pid, nodeId);
         }
         else
         {
-            string? prevNode = currentNode;
+            NodeId? prevNode = currentNode;
             currentNode = null;
             TraceStateTransition("ws.execution.node", prevNode, "none");
         }
@@ -311,8 +311,8 @@ public sealed class WsListener
     private void OnExecuted(ComfyWsMessage message)
     {
         if (message is not ExecutedMessage executed) return;
-        string         pid    = executed.PromptId;
-        string         node   = executed.NodeId;
+        PromptId    pid    = PromptId.From(executed.PromptId);
+        NodeId      node   = NodeId.From(executed.NodeId);
         JsonObject? output = executed.Output;
         executedNodes.Add(node);
         progress = 1.0;
@@ -335,8 +335,8 @@ public sealed class WsListener
     private void OnProgress(ComfyWsMessage message)
     {
         if (message is not ProgressMessage progress) return;
-        string pid  = progress.PromptId;
-        string node = progress.NodeId;
+        PromptId pid  = PromptId.From(progress.PromptId);
+        NodeId   node = NodeId.From(progress.NodeId);
         int val  = progress.Value;
         int mx   = progress.Max;
         double frac = mx > 0 ? (double)val / mx : 0.0;
@@ -350,7 +350,7 @@ public sealed class WsListener
     private void OnExecutionSuccess(ComfyWsMessage message)
     {
         if (message is not ExecutionSuccessMessage success) return;
-        string pid = success.PromptId;
+        PromptId pid = PromptId.From(success.PromptId);
         isExecuting = false;
         currentNode = null;
         progress    = 1.0;
@@ -362,10 +362,10 @@ public sealed class WsListener
     private void OnExecutionError(ComfyWsMessage message)
     {
         if (message is not ExecutionErrorMessage error) return;
-        string pid = error.PromptId;
+        PromptId pid = PromptId.From(error.PromptId);
         RunError err = new()
         {
-            PromptId         = pid,
+            PromptId         = pid.ToString(),
             NodeId           = error.NodeId,
             NodeType         = error.NodeType,
             ExceptionType    = error.ExceptionType,
@@ -384,7 +384,7 @@ public sealed class WsListener
     private void OnExecutionInterrupted(ComfyWsMessage message)
     {
         if (message is not ExecutionInterruptedMessage interrupted) return;
-        string pid = interrupted.PromptId;
+        PromptId pid = PromptId.From(interrupted.PromptId);
         isExecuting = false;
         currentNode = null;
         TraceStateTransition("ws.execution.active", "executing", "idle");

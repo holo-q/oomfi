@@ -88,16 +88,16 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
 
     private static void GUI_Execution(ComfyNet net)
     {
-        string? promptId = net.PromptId;
-        if (!string.IsNullOrEmpty(promptId))
+        if (net.PromptId is { } promptId && !promptId.IsEmpty)
         {
-            string shortId = promptId.Length > 16 ? $"{promptId[..12]}..." : promptId;
+            string value = promptId.ToString();
+            string shortId = value.Length > 16 ? $"{value[..12]}..." : value;
             ig.Text($"Prompt: {shortId}");
         }
 
-        if (!string.IsNullOrEmpty(net.NodeId))
+        if (net.NodeId is { } nodeId && !nodeId.IsEmpty)
         {
-            ig.Text($"Node: {net.NodeId}");
+            ig.Text($"Node: {nodeId}");
             string overlay = $"{net.ProgressValue}/{net.ProgressMax}";
             ig.ProgressBar((float)net.Progress, new Vec2(-1, 0), overlay);
         }
@@ -155,7 +155,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
 
     private void GUI_QueueListening(
         QueueStatus? status,
-        Action<string>? onRemove,
+        Action<PromptId>? onRemove,
         int maxPending = 12,
         string emptyHint = "Queue is empty")
     {
@@ -192,12 +192,13 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
     private void GUI_QueueItems(
         QueueItem item,
         bool running,
-        Action<string>? onRemove)
+        Action<PromptId>? onRemove)
     {
         ig.PushID(item.promptId);
         try
         {
-            PromptRun? run           = _net.GetRun(PromptId.From(item.promptId));
+            PromptId   promptId      = PromptId.From(item.promptId);
+            PromptRun? run           = _net.GetRun(promptId);
             string     workflowLabel = "";
             string     statusText    = running ? "running" : "queued";
             if (run is not null)
@@ -206,7 +207,8 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
                 statusText = run.status;
             }
 
-            string promptShort = item.promptId.Length > 12 ? item.promptId[..12] : item.promptId;
+            string promptValue = promptId.ToString();
+            string promptShort = promptValue.Length > 12 ? promptValue[..12] : promptValue;
             ig.Text($"#{item.number}  {promptShort}");
             if (!string.IsNullOrEmpty(workflowLabel))
             {
@@ -220,9 +222,9 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
             if (ig.SmallButton("Show"))
             {
                 _log.TraceEvent("queue.item.reveal.clicked",
-                    $"prompt_id={item.promptId} prompt_number={item.number} running={running} " +
+                    $"prompt_id={promptId} prompt_number={item.number} running={running} " +
                     $"workflow={run?.workflow} status={statusText}");
-                App.RevealPrompt(PromptId.From(item.promptId));
+                App.RevealPrompt(promptId);
             }
 
             if (onRemove is not null)
@@ -231,9 +233,9 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
                 if (ig.SmallButton("Remove"))
                 {
                     _log.TraceEvent("queue.item.remove.clicked",
-                        $"prompt_id={item.promptId} prompt_number={item.number} running={running} " +
+                        $"prompt_id={promptId} prompt_number={item.number} running={running} " +
                         $"workflow={run?.workflow} status={statusText}");
-                    onRemove(item.promptId);
+                    onRemove(promptId);
                 }
             }
         } finally

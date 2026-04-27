@@ -1,5 +1,3 @@
-using Oomfi.Platform;
-
 namespace Oomfi;
 
 /// <summary>
@@ -18,7 +16,7 @@ namespace Oomfi;
 public sealed record QueuePeekState(
     bool Executing,
     int QueueRemaining,
-    string? PromptId,
+    PromptId? PromptId,
     QueueStatus? Snapshot)
 {
     public bool Visible => Executing || QueueRemaining > 0;
@@ -71,8 +69,8 @@ public static class QueuePeek
     /// <summary>Render a host-agnostic queue peek body.</summary>
     public static void GuiQueuePeek(QueuePeekState state,
                                     OomfiWorkspace workspace,
-                                    Action<string>? onReveal = null,
-                                    Action<string>? onRemove = null,
+                                    Action<PromptId>? onReveal = null,
+                                    Action<PromptId>? onRemove = null,
                                     int maxPending = 12,
                                     string emptyHint = "Queue is empty")
     {
@@ -138,8 +136,8 @@ public static class QueuePeek
     /// <summary>Render Running/Pending sections of a ComfyUI queue snapshot.</summary>
     public static void GuiQueueListing(QueueStatus? status,
                                        OomfiWorkspace workspace,
-                                       Action<string>? onReveal = null,
-                                       Action<string>? onRemove = null,
+                                       Action<PromptId>? onReveal = null,
+                                       Action<PromptId>? onRemove = null,
                                        int maxPending = 12,
                                        string emptyHint = "Queue is empty")
     {
@@ -185,9 +183,9 @@ public static class QueuePeek
     }
 
     private static void GuiLiveRunningItem(
-        string? promptId,
+        PromptId? promptId,
         OomfiWorkspace workspace,
-        Action<string>? onReveal)
+        Action<PromptId>? onReveal)
     {
         PromptRun? run        = workspace.GetRun(promptId);
         string?    label      = run is null ? null : workspace.GetLabel(run.workflow);
@@ -202,16 +200,16 @@ public static class QueuePeek
         ig.SameLine();
         ig.TextDisabled(statusText);
 
-        if (onReveal is not null && !string.IsNullOrEmpty(promptId))
+        if (onReveal is not null && promptId is { } pid)
         {
             ig.SameLine();
             if (ig.SmallButton("Show"))
             {
                 log.TraceEvent(
                     "queue.peek.reveal.clicked",
-                    $"prompt_id={promptId} workflow_id={run?.workflow} " +
+                    $"prompt_id={pid} workflow_id={run?.workflow} " +
                     $"workflow_label={label} status={statusText}");
-                onReveal(promptId);
+                onReveal(pid);
             }
         }
     }
@@ -227,17 +225,18 @@ public static class QueuePeek
         QueueItem item,
         bool running,
         OomfiWorkspace workspace,
-        Action<string>? onReveal,
-        Action<string>? onRemove)
+        Action<PromptId>? onReveal,
+        Action<PromptId>? onRemove)
     {
         ig.PushID(item.promptId);
         try
         {
-            PromptRun? run        = workspace.GetRun(item.promptId);
+            PromptId   promptId   = PromptId.From(item.promptId);
+            PromptRun? run        = workspace.GetRun(promptId);
             string?    label      = run is null ? null : workspace.GetLabel(run.workflow);
             string     statusText = run?.status ?? (running ? "running" : "queued");
 
-            ig.Text($"#{item.number}  {ShortPrompt(item.promptId, "")}");
+            ig.Text($"#{item.number}  {ShortPrompt(promptId, "")}");
             if (!string.IsNullOrEmpty(label))
             {
                 ig.SameLine();
@@ -253,9 +252,9 @@ public static class QueuePeek
                 {
                     log.TraceEvent(
                         "queue.item.reveal.clicked",
-                        $"prompt_id={item.promptId} prompt_number={item.number} running={running} " +
+                        $"prompt_id={promptId} prompt_number={item.number} running={running} " +
                         $"workflow_id={run?.workflow} workflow_label={label} status={statusText}");
-                    onReveal(item.promptId);
+                    onReveal(promptId);
                 }
             }
 
@@ -266,9 +265,9 @@ public static class QueuePeek
                 {
                     log.TraceEvent(
                         "queue.item.remove.clicked",
-                        $"prompt_id={item.promptId} prompt_number={item.number} running={running} " +
+                        $"prompt_id={promptId} prompt_number={item.number} running={running} " +
                         $"workflow_id={run?.workflow} workflow_label={label} status={statusText}");
-                    onRemove(item.promptId);
+                    onRemove(promptId);
                 }
             }
         }
@@ -278,9 +277,10 @@ public static class QueuePeek
         }
     }
 
-    private static string ShortPrompt(string? promptId, string fallback)
+    private static string ShortPrompt(PromptId? promptId, string fallback)
     {
-        if (string.IsNullOrEmpty(promptId)) return fallback;
-        return promptId.Length > 12 ? promptId[..12] : promptId;
+        string? value = promptId?.ToString();
+        if (string.IsNullOrEmpty(value)) return fallback;
+        return value.Length > 12 ? value[..12] : value;
     }
 }
