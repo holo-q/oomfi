@@ -1,20 +1,23 @@
 using System.Numerics;
 
+using Vibekit.Core.Render;
+
 namespace Oomfi;
 
 /// <summary>
-/// Preview window — displays execution result images and live sampling previews.
+/// Preview window — centered media viewer + horizontal artifact strip for the
+/// active workflow.
 ///
 /// Image data flow:
 ///   1. App fetches result images via ComfyClient GET /view
-///   2. JPEG bytes are decoded and uploaded to GL texture via TexturePool
-///   3. SetImage() is called with the resulting texture ID + dimensions
-///   4. During sampling, WS binary frames arrive as live previews via SetPreview()
-///   5. Gallery accumulates completed results for quick revisiting
+///   2. JPEG bytes are decoded and uploaded to GL textures via TextureManager
+///   3. ImageArtifactStore owns the live TextureRef per artifact / live preview
+///   4. WorkflowTab/OomfiWorkspace own the artifact metadata + selection state
+///   5. PreviewWindow reads workspace verbs to pick what to render this frame
 ///
-/// This window is no longer the source of truth for results. It reads the shared
-/// workflow-scoped output history owned by OomfiApp so Bench and Gallery history
-/// mode can observe the same output timeline.
+/// This window is not the source of truth for artifacts. It reads the
+/// workflow-scoped artifact list owned by WorkflowTab through OomfiWorkspace
+/// so Bench, History, and the inline preview gallery observe the same timeline.
 ///
 /// Layout:
 ///   ┌─────────────────────────────┐
@@ -30,6 +33,9 @@ public sealed class PreviewWindow : BaseWindow<OomfiApp>
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.preview");
 
+    private const float GALLERY_H = 80.0f;
+    private const float THUMB_H   = 64.0f;
+
     private string? _lastDisplaySignature;
 
     public override string  Title => "Preview";
@@ -37,13 +43,13 @@ public sealed class PreviewWindow : BaseWindow<OomfiApp>
 
     public PreviewWindow(OomfiApp app) : base(app) { }
 
-    /// <summary>Main content: large image area + gallery strip at the bottom.</summary>
     public override void GUI_Inside()
     {
-        Vec2     avail     = ig.GetContentRegionAvail();
-        const float GALLERY_H = 80.0f;
+        TraceDisplayTarget();
 
-        float imgH = MathF.Max(avail.Y - GALLERY_H - 4, 100.0f);
+        Vec2  avail = ig.GetContentRegionAvail();
+        float imgH  = MathF.Max(avail.Y - GALLERY_H - 4, 100.0f);
+
         ig.BeginChild("preview_main", new Vec2(0, imgH));
         GuiMainImage();
         ig.EndChild();
@@ -56,34 +62,144 @@ public sealed class PreviewWindow : BaseWindow<OomfiApp>
     }
 
     /// <summary>
-    /// Render the main image, centered and fit-to-view. During active sampling,
-    /// the live preview texture is shown instead of the last completed result.
+    /// Render the live preview when sampling, otherwise the workflow's selected
+    /// display artifact. Texture lookup goes through ImageArtifactStore via
+    /// <see cref="OomfiApp.GetLivePreviewTexture"/> / <see cref="OomfiApp.GetArtifactTexture"/>;
+    /// metadata lives on WorkflowTab and is read through OomfiWorkspace.
     /// </summary>
     private void GuiMainImage()
     {
-        // TODO[integration]: read active WorkflowTab display output through OomfiWorkspace.
-        GuiEmptyPlaceholder();
+        WorkflowId? workflow = App.ActiveWorkflow;
+
+        if (ActivePreviewTexture() is { } preview)
+        {
+            DrawCenteredImage(preview.ImGuiId, preview.Width, preview.Height);
+            return;
+        }
+
+        ImageArtifact? entry = App.workspace.GetDisplayArtifact(workflow);
+        if (entry is null)
+        {
+            GuiEmptyPlaceholder("No image");
+            return;
+        }
+
+        TextureRef? texture = App.GetArtifactTexture(entry.artifact);
+        if (texture is null || texture.IsDisposed || entry.height <= 0)
+        {
+            GuiEmptyPlaceholder("No image");
+            return;
+        }
+
+        DrawCenteredImage(texture.ImGuiId, texture.Width, texture.Height);
     }
 
-    /// <summary>Centered 'No image' text when nothing has been generated yet.</summary>
-    private static void GuiEmptyPlaceholder()
+    private static void DrawCenteredImage(nint id, int width, int height)
     {
-        Vector2      avail = ig.GetContentRegionAvail();
-        Vector2      cur   = ig.GetCursorPos();
-        const string TEXT  = "No image";
-        Vector2      tsz   = ig.CalcTextSize(TEXT);
+        if (id == 0 || width <= 0 || height <= 0)
+        {
+            GuiEmptyPlaceholder("No image");
+            return;
+        }
+
+        Vec2  avail = ig.GetContentRegionAvail();
+        Vec2  cur   = ig.GetCursorPos();
+        float scale = MathF.Min(avail.X / width, avail.Y / height);
+        if (scale <= 0.0f) scale = 1.0f;
+        float drawW = width * scale;
+        float drawH = height * scale;
+
+        ig.SetCursorPos(new Vec2(
+            cur.X + MathF.Max(0.0f, (avail.X - drawW) * 0.5f),
+            cur.Y + MathF.Max(0.0f, (avail.Y - drawH) * 0.5f)));
+        ig.Image(id, new Vec2(drawW, drawH));
+    }
+
+    private static void GuiEmptyPlaceholder(string text)
+    {
+        Vector2 avail = ig.GetContentRegionAvail();
+        Vector2 cur   = ig.GetCursorPos();
+        Vector2 tsz   = ig.CalcTextSize(text);
         ig.SetCursorPos(new Vec2(cur.X + (avail.X - tsz.X) * 0.5f,
             cur.Y + (avail.Y - tsz.Y) * 0.5f));
-        ig.TextDisabled(TEXT);
+        ig.TextDisabled(text);
     }
 
     /// <summary>
-    /// Horizontal strip of thumbnail images from recent results.
-    /// Click a thumbnail to make it the main image.
+    /// Horizontal strip of thumbnails for the active workflow's artifact list.
+    /// Click a thumbnail to select it as the displayed artifact through the
+    /// workspace verb (the same path HistoryUI's strip uses), so Bench/Preview
+    /// agree on what's currently shown.
     /// </summary>
     private void GuiGallery()
     {
-        // TODO[integration]: render active WorkflowTab output entries via OomfiWorkspace.
-        ig.TextDisabled("Results will appear here");
+        WorkflowId?                  workflow = App.ActiveWorkflow;
+        IReadOnlyList<ImageArtifact> entries  = App.workspace.GetEntriesForWorkflow(workflow);
+        if (entries.Count == 0)
+        {
+            ig.TextDisabled("Artifacts will appear here");
+            return;
+        }
+
+        ImageArtifact? selected   = App.workspace.GetDisplayArtifact(workflow);
+        string?        selectedId = selected?.artifact;
+
+        bool first = true;
+        for (int i = 0; i < entries.Count; i++)
+        {
+            ImageArtifact entry   = entries[i];
+            TextureRef?   texture = App.GetArtifactTexture(entry.artifact);
+            if (texture is null || texture.IsDisposed || entry.height <= 0) continue;
+            if (!first) ig.SameLine();
+            first = false;
+
+            float thumbW     = THUMB_H * (entry.width / Math.Max(1.0f, entry.height));
+            bool  isSelected = selectedId == entry.artifact;
+            if (isSelected) ig.PushStyleColor(ImGuiCol.Button, new Vec4(1.0f, 1.0f, 1.0f, 0.18f));
+            if (ig.ImageButton(
+                    $"##preview_thumb_{entry.artifact}",
+                    texture.ImGuiId,
+                    new Vec2(thumbW, THUMB_H)))
+            {
+                _log.TraceEvent(
+                    "preview.thumbnail.click",
+                    $"workflow={entry.workflow} artifact={entry.artifact} prompt={entry.prompt}");
+                App.workspace.SelectArtifactEntry(entry);
+            }
+            if (isSelected) ig.PopStyleColor();
+            if (ig.IsItemHovered())
+            {
+                string filename = string.IsNullOrEmpty(entry.filename)
+                    ? $"{entry.width}x{entry.height}"
+                    : entry.filename;
+                ig.SetTooltip(filename);
+            }
+        }
+    }
+
+    private TextureRef? ActivePreviewTexture()
+    {
+        PromptId? prompt = App.workspace.GetLivePreviewPrompt(App.ActiveWorkflow);
+        return prompt is { } promptId ? App.GetLivePreviewTexture(promptId) : null;
+    }
+
+    private void TraceDisplayTarget()
+    {
+        WorkflowId? workflow  = App.ActiveWorkflow;
+        string      signature = ComputeDisplaySignature(workflow);
+        string?     prev      = _lastDisplaySignature;
+        if (prev == signature) return;
+
+        _log.TraceTransition("preview.display.target", prev ?? "<none>", signature);
+        _lastDisplaySignature = signature;
+    }
+
+    private string ComputeDisplaySignature(WorkflowId? workflow)
+    {
+        PromptId? prompt = App.workspace.GetLivePreviewPrompt(workflow);
+        if (prompt is { } promptId && App.GetLivePreviewTexture(promptId) is not null)
+            return $"preview:{promptId}";
+        ImageArtifact? selected = App.workspace.GetDisplayArtifact(workflow);
+        return selected is null ? "<none>" : $"artifact:{selected.artifact}";
     }
 }
