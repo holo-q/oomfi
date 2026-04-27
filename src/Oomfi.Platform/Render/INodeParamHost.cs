@@ -5,8 +5,8 @@ using Vibekit.Nodes.Identity;
 namespace Oomfi.Platform.Render;
 
 /// <summary>
-/// Contract for mutation of a node's parameter set. Render surfaces
-/// (ComfyParamSurface, ComfyDynamicComboRender) commit user edits
+/// Contract for mutation of a node's parameter set. Renderers
+/// (ComfyParamRenderer, ComfyDynamicComboRender) commit user edits
 /// through this interface instead of reflecting into WorkflowGraph
 /// across the project boundary. OomfiApp / WorkflowGraph wires its
 /// concrete implementation.

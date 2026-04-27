@@ -17,8 +17,8 @@ namespace Oomfi.Windows;
 /// can land on a coherent substrate before introducing more opinionated
 /// control surfaces.
 ///
-/// Composes a <see cref="ParamSurface"/> for parameter widget
-/// rendering — no longer inherits from PropertiesWindow. Each surface
+/// Composes a <see cref="ComfyParamRenderer"/> for parameter widget
+/// rendering — no longer inherits from PropertiesWindow. Each renderer instance
 /// maintains independent multiline editor state (cursor, selection, undo)
 /// while sharing the same ComfyUI widget vocabulary.
 /// </summary>
@@ -26,7 +26,7 @@ public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.drawer");
 
-    private readonly ParamSurface _params;
+    private readonly ComfyParamRenderer _params;
     private          string?      _lastWorkflowTrace;
     private          bool?        _lastShowMetaTrace;
 
@@ -35,7 +35,7 @@ public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
 
     public DrawerWindow(OomfiApp app) : base(app)
     {
-        _params = new ParamSurface("Drawer",
+        _params = new ComfyParamRenderer("Drawer",
             () => app.ActiveWorkflow);
     }
 
@@ -71,7 +71,7 @@ public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
                     for (int j = 0; j < typeDef.Inputs.Count; j++)
                     {
                         PinDef pin = typeDef.Inputs[j];
-                        if (ComfyParamSurfaceHelpers.IsEditable(pin)) inputs.Add(pin);
+                        if (ComfyParamRender.IsEditable(pin)) inputs.Add(pin);
                     }
                     if (inputs.Count == 0) continue;
 
@@ -164,7 +164,7 @@ public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
         ig.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vec2(8.0f, 6.0f));
         try
         {
-            ParamEditContext ctx = ComfyParamSurfaceHelpers.CreateEditContext(workflow, node, parameters);
+            ParamEditContext ctx = ComfyParamRender.CreateEditContext(workflow, node, parameters);
             CardGrid.BeginChildCard($"##drawer_card_{node}");
             try
             {

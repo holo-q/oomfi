@@ -338,7 +338,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         if (pin.VirtualWidget)
         {
             ImGui.PushTextWrapPos(0.0f);
-            string text = ComfyParamSurfaceHelpers.DisplayString(comfyVal);
+            string text = ComfyParamRender.DisplayString(comfyVal);
             if (text.Length > 0)
                 ImGui.TextWrapped(text);
             else
@@ -369,7 +369,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
                 return ReserveWidgetOverlay(node, pin, comfyVal, setParam, ImGuiMouseCursor.TextInput);
             case "STRING":
             {
-                string text = ComfyParamSurfaceHelpers.DisplayString(comfyVal);
+                string text = ComfyParamRender.DisplayString(comfyVal);
                 if (pin.Multiline)
                 {
                     TextEditorChrome? chrome = pin.WidgetEmbedsLabel ? new TextEditorChrome(pin.Name) : null;
@@ -399,7 +399,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         ComfyValue comfyValue = WorkflowGraph.ToComfyValue(value ?? NodeValue.FromLegacyObject(pin.Default));
         if (pin.VirtualWidget)
         {
-            string text = ComfyParamSurfaceHelpers.DisplayString(comfyValue);
+            string text = ComfyParamRender.DisplayString(comfyValue);
             return text.Length > 0 ? text : "(empty)";
         }
         if (HasDynamicComboOptions(pin))
@@ -414,7 +414,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
                            || (value is NodeValue.Text t && t.Value.Length == 0);
             if (isEmpty && pin.Options.Count > 0)
                 value = new NodeValue.Text(pin.Options[0]);
-            string s = ComfyParamSurfaceHelpers.DisplayString(comfyValue);
+            string s = ComfyParamRender.DisplayString(comfyValue);
             return s.Length == 0 ? null : s;
         }
         if (pin.TypeName == "BOOLEAN") return comfyValue is ComfyValue.Bool { Value: true } ? "true" : "false";
@@ -428,7 +428,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         }
         if (pin.TypeName == "STRING")
         {
-            string text = ComfyParamSurfaceHelpers.DisplayString(comfyValue);
+            string text = ComfyParamRender.DisplayString(comfyValue);
             return text.Length == 0 ? null : text;
         }
         return null;
@@ -554,7 +554,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
             {
                 if (overlayHost.Widget.Model is not INodeParamHost paramHost)
                     return;
-                ParamEditContext ctx = ComfyParamSurfaceHelpers.CreateEditContext(
+                ParamEditContext ctx = ComfyParamRender.CreateEditContext(
                     paramHost,
                     state.Node,
                     state.Params);
@@ -596,7 +596,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
             }
             case "STRING":
             {
-                string? text = ComfyParamSurfaceHelpers.DisplayString(value);
+                string? text = ComfyParamRender.DisplayString(value);
                 if (ImGui.InputText(wid, ref text, 4096))
                     setParam?.Invoke(pin.Name, new NodeValue.Text(text));
                 return ImGui.IsItemActive();
@@ -611,7 +611,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
             default:
             {
                 if (pin.Options is not { Count: > 0 }) return false;
-                string preview                   = ComfyParamSurfaceHelpers.DisplayString(value);
+                string preview                   = ComfyParamRender.DisplayString(value);
                 if (preview.Length == 0) preview = pin.Options[0];
                 bool capture                     = false;
                 if (ImGui.BeginCombo(wid, preview))

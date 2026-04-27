@@ -189,7 +189,7 @@ public static class ComfyDynamicComboRender
         IReadOnlyList<DynamicComboOption> options = DynamicComboOptions(parent);
         if (options.Count == 0) return false;
 
-        ComfyValue? currentValue                   = ComfyParamSurface.ParamValue(ctx.Parameters, parent.Name) ?? ComfyParamSurfaceHelpers.ToComfyValue(parent.Default);
+        ComfyValue? currentValue                   = ComfyParamRenderer.ParamValue(ctx.Parameters, parent.Name) ?? ComfyParamRender.ToComfyValue(parent.Default);
         string?     preview                        = ResolveDynamicComboOption(parent, currentValue)?.Key;
         if (string.IsNullOrEmpty(preview)) preview = options[0].Key;
 
@@ -255,12 +255,12 @@ public static class ComfyDynamicComboRender
         PinDef pin,
         Action<string, NodeValue>? setParam)
     {
-        ComfyValue? value = ComfyParamSurface.ParamValue(ctx.Parameters, pin.Name) ?? ComfyParamSurfaceHelpers.ToComfyValue(pin.Default);
+        ComfyValue? value = ComfyParamRenderer.ParamValue(ctx.Parameters, pin.Name) ?? ComfyParamRender.ToComfyValue(pin.Default);
         string         wid   = $"##dyncombo_{ctx.Node}_{pin.Name}";
 
         if (pin.Options is { Count: > 0 })
         {
-            string preview                      = ComfyParamSurfaceHelpers.DisplayString(value);
+            string preview                      = ComfyParamRender.DisplayString(value);
             if (preview.Length == 0) preview = pin.Options[0];
             if (ImGui.BeginCombo(wid, preview))
             {
@@ -312,7 +312,7 @@ public static class ComfyDynamicComboRender
             }
             case "STRING":
             {
-                string? text = ComfyParamSurfaceHelpers.DisplayString(value);
+                string? text = ComfyParamRender.DisplayString(value);
                 if (pin.Multiline)
                 {
                     float h = pin.MultilineHeight is > 0.0f ? pin.MultilineHeight.Value : 80.0f;
@@ -326,7 +326,7 @@ public static class ComfyDynamicComboRender
                 break;
             }
             default:
-                ImGui.TextDisabled(ComfyParamSurfaceHelpers.DisplayString(value));
+                ImGui.TextDisabled(ComfyParamRender.DisplayString(value));
                 break;
         }
     }
@@ -339,7 +339,7 @@ public static class ComfyDynamicComboRender
     {
         if (setParam is not null)
         {
-            setParam(key, ComfyParamSurfaceHelpers.ToNodeValue(value));
+            setParam(key, ComfyParamRender.ToNodeValue(value));
             return;
         }
         ctx.Host.SetNodeParam(ctx.Node, key, value);

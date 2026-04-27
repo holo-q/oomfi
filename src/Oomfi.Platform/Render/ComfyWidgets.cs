@@ -120,7 +120,7 @@ public static class ComfyWidgets
     };
 
     /// <summary>Legacy coercion shim for non-render callers still holding decoded JSON.</summary>
-    public static float CoerceFloat(object? value) => CoerceFloat(ComfyParamSurfaceHelpers.ToComfyValue(value));
+    public static float CoerceFloat(object? value) => CoerceFloat(ComfyParamRender.ToComfyValue(value));
 
     /// <summary>Best-effort int coercion for node widget fields.</summary>
     public static int CoerceInt(ComfyValue? value) => value switch
@@ -133,7 +133,7 @@ public static class ComfyWidgets
     };
 
     /// <summary>Legacy coercion shim for non-render callers still holding decoded JSON.</summary>
-    public static int CoerceInt(object? value) => CoerceInt(ComfyParamSurfaceHelpers.ToComfyValue(value));
+    public static int CoerceInt(object? value) => CoerceInt(ComfyParamRender.ToComfyValue(value));
 
     /// <summary>Return normalized dynamic-combo option metadata from a pin.</summary>
     public static IReadOnlyList<DynamicComboOption> GetDynamicComboOptions(PinDef pin)
@@ -164,7 +164,7 @@ public static class ComfyWidgets
     }
 
     public static DynamicComboOption? ResolveDynamicComboOption(object pin, object? value) =>
-        pin is PinDef p ? ResolveDynamicComboOption(p, ComfyParamSurfaceHelpers.ToComfyValue(value)) : null;
+        pin is PinDef p ? ResolveDynamicComboOption(p, ComfyParamRender.ToComfyValue(value)) : null;
 
     /// <summary>Return child widget pins for the active dynamic-combo branch.</summary>
     public static IReadOnlyList<PinDef> DynamicComboInputs(PinDef pin, ComfyValue? value)
@@ -174,7 +174,7 @@ public static class ComfyWidgets
     }
 
     public static IReadOnlyList<PinDef> DynamicComboInputs(object pin, object? value) =>
-        pin is PinDef p ? DynamicComboInputs(p, ComfyParamSurfaceHelpers.ToComfyValue(value)) : [];
+        pin is PinDef p ? DynamicComboInputs(p, ComfyParamRender.ToComfyValue(value)) : [];
 }
 
 /// <summary>One branch of a dynamic-combo widget (key + child pins).</summary>

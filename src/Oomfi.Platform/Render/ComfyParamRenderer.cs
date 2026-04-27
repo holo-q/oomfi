@@ -8,10 +8,10 @@ using Vibekit.Nodes.Schema;
 namespace Oomfi.Platform.Render;
 
 /// <summary>
-/// Parameter widget surface shared by Drawer and Properties.
+/// Parameter widget renderer shared by Drawer and Properties.
 ///
-/// Owns multiline editor state (cursor, selection, undo) per-surface so two
-/// surfaces rendering the same node don't collide on editor identity. The
+/// Owns multiline editor state (cursor, selection, undo) per-renderer so two
+/// renderer instances drawing the same node don't collide on editor identity. The
 /// dispatch vocabulary maps ComfyUI pin types to imgui controls through
 /// <see cref="ComfyPinControls"/>.
 ///
@@ -21,7 +21,7 @@ namespace Oomfi.Platform.Render;
 ///   3. <see cref="EndFrame"/> — drains pending undo/assignments, ticks dirty flags.
 ///
 /// </summary>
-public class ComfyParamSurface
+public class ComfyParamRenderer
 {
     private static readonly TraceLogger log = TraceLogger.Get("oomfi.comfy.params");
 
@@ -32,12 +32,12 @@ public class ComfyParamSurface
     private readonly Dictionary<string, string> _multilineEditors = new(StringComparer.Ordinal);
     private readonly HashSet<string>            _seenEditorKeys   = new(StringComparer.Ordinal);
 
-    public string            SurfaceID       { get; }
+    public string            ScopeID       { get; }
     public Func<WorkflowId?> WorkflowScopeFn { get; }
 
-    public ComfyParamSurface(string surfaceId, Func<WorkflowId?> workflowScopeFn)
+    public ComfyParamRenderer(string scopeId, Func<WorkflowId?> workflowScopeFn)
     {
-        SurfaceID       = surfaceId;
+        ScopeID       = scopeId;
         WorkflowScopeFn = workflowScopeFn;
     }
 
@@ -63,7 +63,7 @@ public class ComfyParamSurface
 
     public void GuiParamControl(ParamEditContext ctx, PinDef pin)
     {
-        ComfyValue? value = ParamValue(ctx.Parameters, pin.Name) ?? ComfyParamSurfaceHelpers.ToComfyValue(pin.Default);
+        ComfyValue? value = ParamValue(ctx.Parameters, pin.Name) ?? ComfyParamRender.ToComfyValue(pin.Default);
 
         try
         {
@@ -72,8 +72,8 @@ public class ComfyParamSurface
                 ImGui.BeginDisabled();
                 try
                 {
-                    ImGui.TextWrapped(value is not null && ComfyParamSurfaceHelpers.DisplayString(value).Length > 0
-                        ? ComfyParamSurfaceHelpers.DisplayString(value)
+                    ImGui.TextWrapped(value is not null && ComfyParamRender.DisplayString(value).Length > 0
+                        ? ComfyParamRender.DisplayString(value)
                         : "(empty)");
                 } finally
                 {
@@ -99,7 +99,7 @@ public class ComfyParamSurface
                 GuiBool(ctx, pin.Name, value);
             } else
             {
-                ImGui.TextDisabled(ComfyParamSurfaceHelpers.DisplayString(value));
+                ImGui.TextDisabled(ComfyParamRender.DisplayString(value));
             }
         } catch (Exception exc)
         {
@@ -107,8 +107,8 @@ public class ComfyParamSurface
             ImGui.BeginDisabled();
             try
             {
-                ImGui.TextWrapped(value is not null && ComfyParamSurfaceHelpers.DisplayString(value).Length > 0
-                    ? ComfyParamSurfaceHelpers.DisplayString(value)
+                ImGui.TextWrapped(value is not null && ComfyParamRender.DisplayString(value).Length > 0
+                    ? ComfyParamRender.DisplayString(value)
                     : "(widget error)");
             } finally
             {
@@ -120,7 +120,7 @@ public class ComfyParamSurface
     private string MultilineEditorKey(ParamEditContext ctx, string key)
     {
         string workflowScope = WorkflowScopeFn()?.ToString() ?? $"host:{ctx.Host.GetHashCode():x}";
-        return $"{SurfaceID}:{workflowScope}:{ctx.Node}:{key}";
+        return $"{ScopeID}:{workflowScope}:{ctx.Node}:{key}";
     }
 
     private string SyncMultilineEditor(ParamEditContext ctx, string key, string value)
@@ -142,7 +142,7 @@ public class ComfyParamSurface
         IReadOnlyList<string> options)
     {
         if (options.Count == 0) return;
-        string current = ComfyParamSurfaceHelpers.DisplayString(value);
+        string current = ComfyParamRender.DisplayString(value);
         string preview = current.Length == 0 ? options[0] : current;
         ImGui.SetNextItemWidth(-1.0f);
         if (!ImGui.BeginCombo("##val", preview)) return;
@@ -168,7 +168,7 @@ public class ComfyParamSurface
         ComfyValue? value,
         PinDef pin)
     {
-        string? text = ComfyParamSurfaceHelpers.DisplayString(value);
+        string? text = ComfyParamRender.DisplayString(value);
         if (pin.Multiline)
         {
             text = SyncMultilineEditor(ctx, key, text);
@@ -285,14 +285,7 @@ public class ComfyParamSurface
     }
 }
 
-/// <summary>Back-compat alias — module name was <c>ParamSurface</c>.</summary>
-public sealed class ParamSurface : ComfyParamSurface
-{
-    public ParamSurface(string surfaceId, Func<WorkflowId?> workflowScopeFn)
-        : base(surfaceId, workflowScopeFn) { }
-}
-
-public static class ComfyParamSurfaceHelpers
+public static class ComfyParamRender
 {
     private static readonly HashSet<string> connectionOnlyTypes = new(StringComparer.Ordinal)
     {

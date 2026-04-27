@@ -177,7 +177,7 @@ public sealed class ModelBrowserWindow : BaseWindow
             workflow,
             _getNodeProvider() ?? _net.nodeCatalog,
             node.Value,
-            ComfyParamSurfaceHelpers.IsEditable);
+            ComfyParamRender.IsEditable);
     }
 
     private void AssignModel(ModelAssignmentTarget target, string modelName)

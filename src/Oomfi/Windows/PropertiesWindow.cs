@@ -26,22 +26,22 @@ namespace Oomfi.Windows;
 /// Future extraction target: move to vibekit as a proper inspector for an
 /// app-wide selection model once selection is no longer node-editor local.
 ///
-/// Composes a <see cref="ParamSurface"/> for the actual widget
-/// rendering — the surface owns multiline editor state and the typed widget
+/// Composes a <see cref="ComfyParamRenderer"/> for the actual widget
+/// rendering — the renderer owns multiline editor state and the typed widget
 /// dispatch vocabulary.
 /// </summary>
 public sealed class PropertiesWindow : BaseWindow<OomfiApp>
 {
     private static readonly TraceLogger log = TraceLogger.Get("oomfi.properties");
 
-    private readonly ParamSurface _params;
+    private readonly ComfyParamRenderer _params;
 
     public override string  Title => "Properties";
     public override string? Icon  => null;
 
     public PropertiesWindow(OomfiApp app) : base(app)
     {
-        _params = new ParamSurface("Properties",
+        _params = new ComfyParamRenderer("Properties",
             () => app.ActiveWorkflow);
     }
 
@@ -109,7 +109,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
             for (int i = 0; i < inputs.Count; i++)
             {
                 PinDef pin = inputs[i];
-                if (!ComfyParamSurfaceHelpers.IsEditable(pin)) continue;
+                if (!ComfyParamRender.IsEditable(pin)) continue;
                 GuiParam(workflow, key, pin, node.@params);
                 rendered++;
             }
@@ -129,7 +129,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
         ig.PushID(pin.Name);
         try
         {
-            ParamEditContext ctx = ComfyParamSurfaceHelpers.CreateEditContext(workflow, node, parameters);
+            ParamEditContext ctx = ComfyParamRender.CreateEditContext(workflow, node, parameters);
             _params.GuiParamLabel(pin);
             GuiBrowseButton(pin);
             _params.GuiParamControl(ctx, pin);
@@ -144,7 +144,7 @@ public sealed class PropertiesWindow : BaseWindow<OomfiApp>
     private void GuiBrowseButton(PinDef pin)
     {
         ModelBrowserWindow? browser = App.modelBrowser;
-        if (browser is null || !ComfyParamSurfaceHelpers.LooksLikeModelParam(pin))
+        if (browser is null || !ComfyParamRender.LooksLikeModelParam(pin))
             return;
 
         ig.SameLine();
