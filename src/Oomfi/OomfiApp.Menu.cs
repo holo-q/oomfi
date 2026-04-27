@@ -8,9 +8,9 @@ using Vibekit.Tracing;
 // Port of oomfi/app_menu_mixin.py — menu commands + workflow tab strip.
 //
 // Python uses `@MenuManager.menu('File/Open...', icon=…, enabled=lambda self: …)`
-// decorators on instance methods. The C# port uses [MenuCommand] plus the
+// decorators on instance methods. The C# port uses [Command] plus the
 // Vibekit.Platform.Menus source generator: every decorated method on an
-// IMenuProvider partial class emits a BuildGeneratedMenu that MenuManager
+// IMenuProvider partial class emits a RegisterGeneratedMenu that MenuManager
 // calls during the post-OnSetup scan. Same mental model, typed instead of
 // string-keyed, no reflection at runtime.
 namespace Oomfi;
@@ -31,7 +31,7 @@ public partial class OomfiApp
             $"connected={net?.IsConnected ?? false}{(extra.Length == 0 ? "" : " " + extra)}");
     }
 
-    // ── Enabled-when predicates used by MenuCommand attributes ───────────
+    // ── Enabled-when predicates used by Command attributes ───────────────
 
     public bool IsWorkflowActive() => workspace?.Active is not null;
     public bool HasActiveTab() => workspace?.ActiveID is not null;
@@ -64,7 +64,7 @@ public partial class OomfiApp
     // MenuManager should own the menu tree; this partial only supplies
     // commands plus the workflow tab strip bar widget.
 
-    [MenuCommand("File/Open...", Icon = "folder-open")]
+    [Command("File/Open...", Icon = "folder-open")]
     public void OpenFile()
     {
         TraceMenuAction("file.open");
@@ -73,7 +73,7 @@ public partial class OomfiApp
         OpenPicker();
     }
 
-    [MenuCommand("File/Save", Icon = "floppy-disk", EnabledWhen = nameof(IsWorkflowActive))]
+    [Command("File/Save", Icon = "floppy-disk", EnabledWhen = nameof(IsWorkflowActive))]
     public void SaveFile()
     {
         TraceMenuAction("file.save", $"save_path={workspace.LastSavePath ?? ""}");
@@ -83,14 +83,14 @@ public partial class OomfiApp
         workspace.Active?.Save();
     }
 
-    [MenuCommand("File/Save As...", Icon = "file-export", EnabledWhen = nameof(IsWorkflowActive))]
+    [Command("File/Save As...", Icon = "file-export", EnabledWhen = nameof(IsWorkflowActive))]
     public void SaveAs()
     {
         TraceMenuAction("file.save_as");
         workspace.Active?.SaveAs();
     }
 
-    [MenuCommand("File/New Workflow", Icon = "file-circle-plus")]
+    [Command("File/New Workflow", Icon = "file-circle-plus")]
     public void NewWorkflow()
     {
         TraceMenuAction("file.new_workflow");
@@ -99,7 +99,7 @@ public partial class OomfiApp
             workspace?.Activate(tab.ID);
     }
 
-    [MenuCommand("File/Close Tab", Icon = "xmark", EnabledWhen = nameof(HasActiveTab))]
+    [Command("File/Close Tab", Icon = "xmark", EnabledWhen = nameof(HasActiveTab))]
     public void CloseTab()
     {
         if (workspace?.ActiveID is { } activeId)
@@ -109,21 +109,21 @@ public partial class OomfiApp
         }
     }
 
-    [MenuCommand("Workflow/Queue Prompt", Icon = "play", EnabledWhen = nameof(IsWorkflowActive))]
+    [Command("Workflow/Queue Prompt", Icon = "play", EnabledWhen = nameof(IsWorkflowActive))]
     public void QueuePrompt()
     {
         TraceMenuAction("workflow.queue_prompt");
         net?.QueuePrompt();
     }
 
-    [MenuCommand("Server/Connect", Icon = "plug", EnabledWhen = nameof(IsDisconnected))]
+    [Command("Server/Connect", Icon = "plug", EnabledWhen = nameof(IsDisconnected))]
     public void ConnectServer()
     {
         TraceMenuAction("server.connect");
         net?.Connect();
     }
 
-    [MenuCommand("Server/Disconnect", Icon = "plug-circle-xmark", EnabledWhen = nameof(IsConnected))]
+    [Command("Server/Disconnect", Icon = "plug-circle-xmark", EnabledWhen = nameof(IsConnected))]
     public void DisconnectServer()
     {
         TraceMenuAction("server.disconnect");
@@ -135,21 +135,21 @@ public partial class OomfiApp
     // resubscription now refresh queue/runner gizmos implicitly, so the
     // explicit menu entry is dead weight.
 
-    [MenuCommand("Server/Free Memory", Icon = "memory", EnabledWhen = nameof(IsConnected))]
+    [Command("Server/Free Memory", Icon = "memory", EnabledWhen = nameof(IsConnected))]
     public void FreeMemory()
     {
         TraceMenuAction("server.free_memory");
         net?.FreeMemory();
     }
 
-    [MenuCommand("Server/Clear Server History", Icon = "eraser", EnabledWhen = nameof(IsConnected))]
+    [Command("Server/Clear Server History", Icon = "eraser", EnabledWhen = nameof(IsConnected))]
     public void ClearServerHistory()
     {
         TraceMenuAction("server.clear_history");
         net?.ClearHistory();
     }
 
-    [MenuCommand("Edit/Preferences", Icon = "gear")]
+    [Command("Edit/Preferences", Icon = "gear")]
     public void OpenPreferences()
     {
         // Window slots live directly on OomfiApp now (the AppWindowSet wrapper
@@ -161,14 +161,14 @@ public partial class OomfiApp
         }
     }
 
-    [MenuCommand("Edit/Copy Node Info", Icon = "clipboard")]
+    [Command("Edit/Copy Node Info", Icon = "clipboard")]
     public void CopyNodeInfo()
     {
         TraceMenuAction("edit.copy_node_info");
         CopySelectedNodesToClipboard();
     }
 
-    [MenuCommand("Dev/Copy Appearance Preset Literal", Icon = "clipboard")]
+    [Command("Dev/Copy Appearance Preset Literal", Icon = "clipboard")]
     public void CopyAppearancePresetLiteral()
     {
         TraceMenuAction("dev.copy_appearance_preset_literal");
@@ -182,7 +182,7 @@ public partial class OomfiApp
     }
 
     [Vibekit.Platform.Keybinds.Shortcut("c-s-r")]
-    [MenuCommand(
+    [Command(
         "Dev/Hot Reload Notification",
         Icon = "bell",
         EnabledWhen = nameof(DevUiEnabled),
@@ -202,7 +202,7 @@ public partial class OomfiApp
     /// stderr echo should suppress the live raw traceback, and the
     /// root-cause-first extractor should anchor on it.
     /// </summary>
-    [MenuCommand(
+    [Command(
         "Dev/Force Crash",
         Icon = "bomb",
         EnabledWhen = nameof(CtrlShiftHeld),
@@ -214,14 +214,14 @@ public partial class OomfiApp
             "dev: manual crash requested from Dev/Force Crash menu item");
     }
 
-    [MenuCommand("Edit/Undo", Icon = "rotate-left")]
+    [Command("Edit/Undo", Icon = "rotate-left")]
     public void Undo()
     {
         TraceMenuAction("edit.undo");
         workspace?.Active?.Undo.Undo();
     }
 
-    [MenuCommand("Edit/Redo", Icon = "rotate-right")]
+    [Command("Edit/Redo", Icon = "rotate-right")]
     public void Redo()
     {
         TraceMenuAction("edit.redo");

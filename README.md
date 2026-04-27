@@ -35,12 +35,12 @@ Program.cs           AppKit.Launch(new OomfiApp())
        ↓
 OomfiApp.OnSetup()   (in OomfiApp.cs)
    1. Prefs migrate  (ServerConfig, Editor, Theme, Keybinds, ...)
-   2. Build OmfiKeybindStore (scans [MenuCommand] methods + persisted overrides)
+   2. Build OmfiKeybindStore (generated [Command] actions + persisted overrides)
    3. CreateWorkspace() → OomfiWorkspace ; bootstrap blank tab
    4. New ComfyNet (client + WSListener + node/model catalogs)
    5. Build HistoryUI shared context
    6. CreateWindows() — 12 long-lived BaseWindows (see Windows table below)
-   7. menu.AddProvider(this)             (sourcegen-emitted BuildGeneratedMenu)
+   7. menu.AddProvider(this)             (sourcegen-emitted RegisterGeneratedMenu)
    8. chrome.AddProvider(execution + theme providers)
    9. theme.Apply(prefs)
   10. net.StartListening()              (WS loop)
@@ -58,7 +58,7 @@ mixin pattern (`app_*.py`).
 |-------------------------------|----------------------------------------------------------------------|
 | `OomfiApp.cs`                 | Composition root: ctor, `OnSetup`, prefs roots, `Quit`, accessors    |
 | `OomfiApp.Handlers.cs`        | AppKit lifecycle: `OnPersistState`, `OnFrameBegin`, `OnGUI`, `OnShortcuts`, `OnCleanup`, `OnFileDrop` |
-| `OomfiApp.Menu.cs`            | `[MenuCommand]`-decorated handlers: Open/Save/SaveAs/NewWorkflow/DeleteTab/... + `GUI_MenuTabs` strip |
+| `OomfiApp.Menu.cs`            | `[Command]`-decorated handlers: Open/Save/SaveAs/NewWorkflow/DeleteTab/... + `GUI_MenuTabs` strip |
 | `OomfiApp.Layouts.cs`         | `BuiltinLayoutBlueprints` (Nodes / Bench presets), per-window config, layout migration |
 | `OomfiApp.Windows.cs`         | Window field slots + `CreateWindows()` builder                       |
 | `OomfiApp.Workspace.cs`       | File I/O state, `AutoLoadStartupFile`, `Open`, `OpenFromPng`, `SaveAs`, drag-resolve |
@@ -113,7 +113,7 @@ src/Oomfi.Platform/
 src/Oomfi/
 ├── Program.cs               AppKit.Launch(new OomfiApp())
 ├── OomfiApp.*.cs            (9 partials — see table above)
-├── MenuCommandAttribute.cs  [MenuCommand(path, Icon=..., EnabledWhen=...)]
+├── CommandAttribute.cs      [Command(path, Icon=..., EnabledWhen=...)]
 ├── GlobalUsings.cs          Vec2/3/4, Mat4, ig=ImGui, TraceLogger, Notifier, Prefs aliases
 ├── Chrome/                  execution chrome, theme, keybind store, queue+runner gizmos
 │   ├── OmfiKeybindStore.cs / OmfiTheme.cs / Theme.cs
@@ -169,7 +169,7 @@ src/Oomfi/
 
 | Want to add…                       | Where                                                            |
 |-------------------------------------|------------------------------------------------------------------|
-| Menu item w/ keybind hint          | `[MenuCommand("File/Foo", Icon="fa-x")] void Foo() { }` in any `OomfiApp.*.cs` partial |
+| Menu item w/ keybind hint          | `[Command("File/Foo", Icon="fa-x")] void Foo() { }` in any `OomfiApp.*.cs` partial |
 | Plain menu item (no action)        | `[Menu("View/Foo")] void Foo() { }` likewise                     |
 | Plain keybind                      | `[Shortcut("ctrl+s")] void Save() { }` likewise                  |
 | New window                         | Add file under `Windows/` subclassing `BaseWindow<TState, OomfiApp>`; add slot + ctor in `OomfiApp.Windows.cs` |

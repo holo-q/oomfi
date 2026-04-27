@@ -1,11 +1,13 @@
 namespace Oomfi;
 
 /// <summary>
-/// Declares a method as a menu-bar command with a slash-separated path
-/// (e.g. "File/Quit", "Edit/Undo"). Consumed by two source generators:
+/// Declares a method as a user-facing command with a slash-separated path
+/// (e.g. "File/Quit", "Edit/Undo"). The path places it in the menu tree;
+/// the same declaration can also feed the action registry for keybinds and
+/// palette rows when an icon is present. Consumed by two source generators:
 ///
 ///   * <c>Vibekit.Platform.Menus.Sourcegen</c> — emits
-///     <c>BuildGeneratedMenu</c> into the partial class, wiring the menu
+///     <c>RegisterGeneratedMenu</c> into the partial class, wiring the menu
 ///     tree at compile time.
 ///   * <c>Vibekit.Platform.Actions.Sourcegen</c> — emits
 ///     <c>RegisterGeneratedActions</c>, feeding the keybind/palette
@@ -16,7 +18,7 @@ namespace Oomfi;
 /// type name during compilation.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = true)]
-public sealed class MenuCommandAttribute(string path) : Attribute
+public sealed class CommandAttribute(string path) : Attribute
 {
     public string  Path        { get; } = path;
     public string? Icon        { get; init; }

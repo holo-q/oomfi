@@ -37,7 +37,7 @@ using KeybindManager = Vibekit.Platform.Keybinds.KeybindManager;
 //
 //     OomfiApp.cs                — ctor/setup, prefs, keybinds, clipboard, quit
 //     OomfiApp.Handlers.cs       — AppKit lifecycle hooks
-//     OomfiApp.Menu.cs           — [MenuCommand] decorated methods + tab strip
+//     OomfiApp.Menu.cs           — [Command] decorated methods + tab strip
 //     OomfiApp.Layouts.cs        — layout blueprint statics + migration
 //     OomfiApp.NodeRender.cs     — node renderer refresh + editor connection
 //     OomfiApp.Workspace.cs      — workspace/session helpers + active workflow
@@ -309,12 +309,12 @@ public partial class OomfiApp :
     public void RegisterKeybinds(Vibekit.Platform.Keybinds.IKeybindBuilder builder) =>
         RegisterGeneratedKeybinds(builder);
 
-    public void BuildMenu(MenuBuilder builder) =>
-        BuildGeneratedMenu(builder);
+    public void RegisterMenu(MenuBuilder builder) =>
+        RegisterGeneratedMenu(builder);
 
     // Action-registry provider API — hoisted from the former
     // reflection scan in OmfiKeybindStore.ScanMenuActionSpecs, which used
-    // GetMethods(Public|Instance) + GetCustomAttribute<MenuCommandAttribute>
+    // GetMethods(Public|Instance) + GetCustomAttribute<CommandAttribute>
     // at boot to build the main-context ActionSpec table. The partial body
     // ships via Vibekit.Platform.Actions.Sourcegen.
     public void RegisterActions(Vibekit.Platform.Keybinds.IActionRegistry registry) =>
@@ -506,7 +506,7 @@ public partial class OomfiApp :
     /// Traced + menu-decorated quit. Base does the actual window close;
     /// oomfi adds the trace event and File menu entry.
     /// </summary>
-    [MenuCommand("File/Quit", Icon = "power-off")]
+    [Command("File/Quit", Icon = "power-off")]
     public override void Quit()
     {
         TraceMenuAction("file.quit");

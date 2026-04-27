@@ -34,7 +34,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
     private readonly PrefsRegistry _prefs;
     // Main-context action registry — populated lazily from the generated
     // IActionProvider on first request. Used to live as a static scan
-    // `typeof(OomfiApp).GetMethods(Public|Instance)` over MenuCommand attrs;
+    // `typeof(OomfiApp).GetMethods(Public|Instance)` over Command attrs;
     // that reflection kill is now a compile-time emission in
     // Vibekit.Platform.Actions.Sourcegen.
     private readonly IActionProvider?                                                   _mainActionsProvider;
