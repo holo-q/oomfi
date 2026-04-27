@@ -50,6 +50,10 @@ public class HistoryUI
     private readonly Dictionary<string, string>   _lastScopeBySurface        = new();
     private readonly Dictionary<string, string>   _lastPresentationBySurface = new();
 
+    public const string SelectArtifactAction = "select_artifact";
+
+    private const string LegacySelectOutputAction = "select_output";
+
     // Constant choice tables — shared across all surfaces, not per-instance
     // state. Static so HistoryWindow can hoist label arrays at class init
     // without needing an instance handle just to read invariants.
@@ -57,7 +61,7 @@ public class HistoryUI
     public static readonly IReadOnlyList<string> PRESENTATIONS = ["table", "strip"];
     public static readonly IReadOnlyList<(string Name, string Label)> ACTIONS =
     [
-        ("select_output", "Select output"),
+        (SelectArtifactAction, "Select artifact"),
         ("show_on_bench", "Show on Bench"),
         ("show_on_preview", "Show on Preview"),
         ("focus_workflow", "Focus workflow"),
@@ -192,7 +196,7 @@ public class HistoryUI
         if (!ImGui.BeginTable($"{surfaceId}_table", 5, FLAGS, new Vec2(0, 0))) return;
 
         ImGui.TableSetupColumn("Thumb", ImGuiTableColumnFlags.WidthFixed, 56.0f);
-        ImGui.TableSetupColumn("Output");
+        ImGui.TableSetupColumn("Artifact");
         ImGui.TableSetupColumn("Workflow");
         ImGui.TableSetupColumn("Prompt");
         ImGui.TableSetupColumn("When", ImGuiTableColumnFlags.WidthFixed, 88.0f);
@@ -251,8 +255,8 @@ public class HistoryUI
             {
                 if (ImGui.SmallButton($"{promptLabel}##{surfaceId}_prompt_{entryId}"))
                 {
-                    TraceEntryAction(surfaceId, "prompt_column", "select_output", entry);
-                    DispatchEntryAction(entry, "select_output", "noop", surfaceId, "prompt_column");
+                    TraceEntryAction(surfaceId, "prompt_column", SelectArtifactAction, entry);
+                    DispatchEntryAction(entry, SelectArtifactAction, "noop", surfaceId, "prompt_column");
                 }
             } else
             {
@@ -280,9 +284,9 @@ public class HistoryUI
     private void GUI_EntryContext(string surfaceId, ImageArtifact entry)
     {
         if (!ImGui.BeginPopupContextItem($"##{surfaceId}_ctx_{entry.artifact}")) return;
-        if (ImGui.MenuItem("Select output"))
+        if (ImGui.MenuItem("Select artifact"))
         {
-            TraceEntryAction(surfaceId, "context_menu", "select_output", entry);
+            TraceEntryAction(surfaceId, "context_menu", SelectArtifactAction, entry);
             _ctx.Workspace.SelectArtifactEntry(entry, true);
         }
         if (ImGui.MenuItem("Show on Bench"))
@@ -313,7 +317,7 @@ public class HistoryUI
         bool   shifted = ImGui.GetIO().KeyShift;
         string action  = shifted ? shiftAction : primaryAction;
         TraceEntryAction(surfaceId, source, action, entry, shifted);
-        if (action == "select_output")
+        if (action == SelectArtifactAction || action == LegacySelectOutputAction)
             _ctx.Workspace.SelectArtifactEntry(entry, true);
         else if (action == "show_on_bench")
             _ctx.Workspace.RevealArtifact(entry, "bench");
@@ -359,7 +363,7 @@ public class HistoryUI
             ? "-"
             : prompt[..Math.Min(12, prompt.Length)];
         string filename                              = entry.filename;
-        if (string.IsNullOrEmpty(filename)) filename = "output";
+        if (string.IsNullOrEmpty(filename)) filename = "artifact";
         return $"{filename}\n{workflowLabel}\nPrompt {promptLabel}";
     }
 

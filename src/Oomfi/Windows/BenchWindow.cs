@@ -62,7 +62,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
         if (preview is { } prompt)
             return $"preview:{prompt}";
         ImageArtifact? selected = App.workspace.GetDisplayArtifact(workflowId);
-        return selected is null ? null : $"output:{selected.artifact}";
+        return selected is null ? null : $"artifact:{selected.artifact}";
     }
 
     private void GUI_Toolbar()

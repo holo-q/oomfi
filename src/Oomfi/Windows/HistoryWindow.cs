@@ -1,6 +1,6 @@
 namespace Oomfi;
 
-/// <summary>Global-first output history with workflow drill-down.</summary>
+/// <summary>Global-first artifact history with workflow drill-down.</summary>
 public sealed class HistoryWindow : BaseWindow<HistoryWindow.State, OomfiApp>
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.history");
@@ -10,7 +10,7 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindow.State, OomfiApp>
     {
         public string scope         = "global";
         public string presentation  = "table";
-        public string primaryAction = "select_output";
+        public string primaryAction = HistoryUI.SelectArtifactAction;
         public string shiftAction   = "show_on_bench";
     }
 
@@ -48,8 +48,8 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindow.State, OomfiApp>
         ig.Separator();
 
         string empty = state.scope == "global"
-            ? "Outputs from all workflows will appear here"
-            : "Outputs from the active workflow will appear here";
+            ? "Artifacts from all workflows will appear here"
+            : "Artifacts from the active workflow will appear here";
 
         // TODO[integration]: HistorySurface.Gui is still partially stubbed in
         // oomfi/src/Oomfi.Platform/Client/Surfaces/HistorySurface.cs. The

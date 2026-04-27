@@ -164,10 +164,10 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         PreviewRecord? entry = GetLatestArtifactForNode(node.id);
         ImGui.Spacing();
         ImGui.Separator();
-        ImGui.TextDisabled("Latest output");
+        ImGui.TextDisabled("Latest artifact");
         if (entry is null || entry.TextureId == IntPtr.Zero || entry.Height <= 0)
         {
-            ImGui.TextDisabled("Queue a run to pin output here");
+            ImGui.TextDisabled("Queue a run to pin an artifact here");
             return;
         }
 
@@ -175,9 +175,9 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         if (ImGui.ImageButton($"##save_image_preview_{node.id}", entry.TextureId, size))
             RevealArtifactEntry(entry.Source, "bench");
         if (ImGui.IsItemHovered())
-            _hoveredBodyBalloons[node.id] = ("Latest output",
+            _hoveredBodyBalloons[node.id] = ("Latest artifact",
                 string.IsNullOrEmpty(entry.Filename)
-                    ? "Latest generated output from this workflow."
+                    ? "Latest generated artifact from this workflow."
                     : entry.Filename);
         if (ImGui.SmallButton($"Bench##save_image_bench_{node.id}"))
             RevealArtifactEntry(entry.Source, "bench");

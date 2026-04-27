@@ -75,7 +75,7 @@ public partial class OomfiApp {
     ///
     /// The same Gallery window surface serves two different worlds:
     /// filesystem browsing in the classic Nodes layout, and workflow-scoped
-    /// output history in Bench. These defaults belong to the layout preset,
+    /// artifact history in Bench. These defaults belong to the layout preset,
     /// not global prefs, so switching workspace changes the Gallery's intent
     /// too.
     /// </summary>
@@ -118,7 +118,7 @@ public partial class OomfiApp {
     private static JsonObject HistoryConfig(
         string scope,
         string presentation,
-        string primaryAction = "select_output",
+        string primaryAction = HistoryUI.SelectArtifactAction,
         string shiftAction = "show_on_bench") =>
         new() {
             [nameof(HistoryWindow.State.scope)]         = scope,
@@ -155,7 +155,7 @@ public partial class OomfiApp {
             Config<HistoryWindow>(HistoryConfig(
                 "workflow",
                 "table",
-                "select_output",
+                HistoryUI.SelectArtifactAction,
                 "show_on_bench")),
             Config<GalleryWindow>(GalleryConfig(
                 "filesystem",
@@ -198,12 +198,12 @@ public partial class OomfiApp {
             Config<HistoryWindow>(HistoryConfig(
                 "global",
                 "table",
-                "select_output",
+                HistoryUI.SelectArtifactAction,
                 "show_on_bench")),
             Config<GalleryWindow>(GalleryConfig(
                 "history",
                 "strip",
-                "select_output",
+                HistoryUI.SelectArtifactAction,
                 "lightbox",
                 false,
                 "global"))));
