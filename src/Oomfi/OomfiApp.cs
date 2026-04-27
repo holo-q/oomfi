@@ -151,25 +151,6 @@ public partial class OomfiApp :
 
         _keybindStore = new OmfiKeybindStore(Prefs, this);
 
-        // ── ComfyUI subsystems ─────────────────────────────────────────
-
-        // Register oomfi-specific post-reload work. AppKit owns the
-        // dispatcher; the handlers themselves stay here since they poke
-        // at ComfyUI-specific actors (node renderer, editor gizmos).
-        // Keys are Python dotted paths preserved from the original port so
-        // a future oomfi-side reload bridge can publish the same events.
-        OnModuleReload("oomfi.widgets.nodes.comfy_node_render_delegate", OnNodeRenderReload);
-        foreach (string modulePath in new[]
-                 {
-                     "oomfi.windows.nodes.node_editor_window",
-                     "oomfi.windows.nodes.runner_gizmo",
-                     "oomfi.windows.nodes.queue_gizmo",
-                     "oomfi.windows.nodes.node_tools_gizmo"
-                 })
-        {
-            OnModuleReload(modulePath, OnEditorGizmoReload);
-        }
-
         // ── Live workspace ───────────────────────────────────────────
 
         _imageArtifacts = new ImageArtifactStore(workspace, Textures);

@@ -505,6 +505,8 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
         if (wid is null) return null;
         _trace.TraceEvent("workflow.window.rebind", $"reason={reason} workflow_id={wid}");
         App.workspace.Activate(wid);
+        if (_widget is null)
+            _trace.TraceWarn("workflow.window.rebind.missing_widget", $"reason={reason} workflow_id={wid}");
         return _widget;
     }
 

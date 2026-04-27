@@ -1,26 +1,26 @@
 using Vibekit.Canvas;
 
-// Node renderer + the editor rewiring it drives.
+// Node renderer + editor lifecycle wiring.
 //
 // ComfyNodeRenderer is the ComfyUI-specific node render surface (missing-node
 // telegraphy, input widgets, gallery-drop pins, screen-space balloons). It
-// lives under Oomfi.Platform but the live instance is owned by the app shell
-// so hot-reload can swap the implementing type without tearing down the
-// editor. This partial keeps:
+// lives under Oomfi.Platform but the live instance is owned by the app shell.
+// The node editor itself is stable: .NET hot reload patches method bodies in
+// place, and rude edits restart the app. This partial keeps:
 //
 //   - the renderer field
 //   - the editor-facing read surface (ActiveEditorWidget, zoom, shortcut
 //     capture) that the renderer reaches for via IComfyRenderHost
-//   - the renderer refresh / editor rewire operators that run on app start
-//     and on hot reload
+//   - the one-time editor window connection and workflow activation operators
 namespace Oomfi;
 
 public partial class OomfiApp
 {
-    // ComfyNodeRenderer needs (NodeEditorWidget, ComfyNet) — instantiation
-    // is therefore deferred until the editor is alive. We build it inside
-    // RewireEditorWindow once a NodesWindow appears.
+    // ComfyNodeRenderer needs the real NodeEditorWidget + ComfyNet pair.
+    // The widget is born at the workflow-tab activation boundary because
+    // its constructor needs the tab graph/undo state, not a placeholder.
     private ComfyNodeRenderer? _nodeRenderer;
+    private NodesWindow?       _connectedEditorWindow;
 
     /// <summary>
     /// Build a fresh ComfyNodeRenderer wired to the live editor + server.
@@ -44,20 +44,21 @@ public partial class OomfiApp
     }
 
     /// <summary>
-    /// Swap in a fresh node renderer and rewire live editor surfaces.
-    /// Ported from Python's node-render-delegate refresh path.
+    /// Swap in a fresh node renderer and push it to the live editor.
     /// </summary>
     private void RefreshNodeRenderer(string reason, string? modulePath = null)
     {
+        NodesWindow?        current     = LiveEditorWindow();
         ComfyNodeRenderer? oldRenderer = _nodeRenderer;
 
         // Release any prior shortcut capture; the renderer is the only
         // collaborator that can hold an editor-overlay shortcut handle.
         oldRenderer?.ReleasePromptShortcutCapture();
-        // Hot reload abandons the old renderer, so terminate its image store:
+        // Refresh abandons the old renderer, so terminate its image store:
         // this releases TextureRefs and rejects late async preview/upload completions.
         oldRenderer?.Images.Dispose();
         _nodeRenderer = BuildNodeRenderer();
+        current?.SetRenderer(_nodeRenderer);
 
         // Devtools register — skipped in C# port until a DevBridge lands.
         int tabs = editor is { Widgets: { } w } ed ? w.Count : 0;
@@ -65,9 +66,6 @@ public partial class OomfiApp
             "workflow.renderer.refreshed",
             $"reason={reason} module={modulePath ?? ""} editor_tabs={tabs}");
     }
-
-    private void OnNodeRenderReload(ReloadResult result) =>
-        RefreshNodeRenderer("hot_reload", result.ModulePath);
 
     /// <summary>
     /// Return the live Nodes window, repairing stale windowset handles.
@@ -94,42 +92,77 @@ public partial class OomfiApp
             return new Dictionary<string, bool>();
         return new Dictionary<string, bool>
         {
-            ["runner"]     = editorWnd.AttachCanvasGizmo("runner", new GizmoAttachArgs(net, editorWnd)),
-            ["queue"]      = editorWnd.AttachCanvasGizmo("queue",  new GizmoAttachArgs(net, workspace)),
-            ["node_tools"] = editorWnd.AttachCanvasGizmo("node_tools", editorWnd)
+            ["runner"] = editorWnd.AttachCanvasGizmo("runner", new GizmoAttachArgs(net, editorWnd)),
+            ["queue"]  = editorWnd.AttachCanvasGizmo("queue",  new GizmoAttachArgs(net, workspace))
         };
     }
 
     /// <summary>
-    /// Repair live editor wiring after construction or hot reload. One
-    /// operator owns the editor-side collaborator graph: delegate,
-    /// gallery-drop callback, shared font source, and the floating gizmos.
-    /// Port of Python ``_rewire_editor_window``.
+    /// Connect the long-lived NodesWindow to app-owned services. This runs at
+    /// window construction or when LiveEditorWindow discovers a replacement
+    /// handle; workflow activation and .NET hot reload do not recreate the
+    /// editor widget.
     /// </summary>
-    private void RewireEditorWindow(string reason, string? modulePath = null)
+    private void EnsureEditorWindowConnected(NodesWindow current, string reason)
     {
-        NodesWindow? prior   = editor;
-        NodesWindow? current = LiveEditorWindow();
-        if (current is null)
-        {
-            _log.TraceEvent("editor.window.rewire",
-                $"reason={reason} status=missing_editor");
-            return;
-        }
-        bool replacedHandle = !ReferenceEquals(prior, current);
+        if (ReferenceEquals(_connectedEditorWindow, current)) return;
+
+        bool replacedHandle = _connectedEditorWindow is not null;
         current.OnGalleryDrop = OnGalleryDrop;
-        if (_nodeRenderer is not null) current.SetRenderer(_nodeRenderer);
         Dictionary<string, bool> attached = AttachEditorGizmos(current);
         CanvasChromeRouting      routing = current.GetCanvasChromeRouting();
         _log.TraceEvent(
-            "editor.window.rewire",
-            $"reason={reason} module={modulePath ?? ""} replaced={replacedHandle} " +
+            "editor.window.connected",
+            $"reason={reason} replaced={replacedHandle} " +
             $"top_toolbar={routing.TopToolbarMode} queue_placement={routing.QueuePlacement} " +
             $"runner_attached={attached.GetValueOrDefault("runner")} " +
-            $"queue_attached={attached.GetValueOrDefault("queue")} " +
-            $"node_tools_attached={attached.GetValueOrDefault("node_tools")}");
+            $"queue_attached={attached.GetValueOrDefault("queue")}");
+        _connectedEditorWindow = current;
     }
 
-    private void OnEditorGizmoReload(ReloadResult result) =>
-        RewireEditorWindow("hot_reload", result.ModulePath);
+    private void OnWorkspaceTabActivated(WorkflowTab tab) =>
+        ActivateEditorWorkflow(tab, "workspace.tab_activated");
+
+    /// <summary>
+    /// Workspace activation is the single editor lifecycle driver: activate
+    /// the tab's graph/undo in NodesWindow first, then create or push the
+    /// renderer now that a live NodeEditorWidget exists.
+    /// </summary>
+    private void ActivateEditorWorkflow(WorkflowTab tab, string reason)
+    {
+        NodesWindow? current = LiveEditorWindow();
+        if (current is null)
+        {
+            _log.TraceEvent(
+                "editor.workflow.activate",
+                $"reason={reason} tab={tab.ID} status=missing_editor");
+            return;
+        }
+
+        EnsureEditorWindowConnected(current, reason);
+
+        NodeEditorWidget? before = current.ActiveWidget;
+        current.ActivateTab(
+            tab.ID,
+            tab.graph,
+            before is null ? null : _nodeRenderer,
+            tab.Undo);
+
+        NodeEditorWidget? after = current.ActiveWidget;
+        if (after is null)
+        {
+            _log.TraceEvent(
+                "editor.workflow.activate",
+                $"reason={reason} tab={tab.ID} status=missing_widget");
+            return;
+        }
+
+        if (_nodeRenderer is null || !ReferenceEquals(before, after))
+            RefreshNodeRenderer(reason);
+
+        _log.TraceEvent(
+            "editor.workflow.activate",
+            $"reason={reason} tab={tab.ID} widget_created={!ReferenceEquals(before, after)} " +
+            $"renderer={_nodeRenderer?.GetType().Name ?? "null"}");
+    }
 }

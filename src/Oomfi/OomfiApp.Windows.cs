@@ -40,7 +40,8 @@ public partial class OomfiApp
     {
         editor = new NodesWindow(this);
         AddWindow(editor);
-        RewireEditorWindow("startup");
+        EnsureEditorWindowConnected(editor, "startup");
+        workspace.TabActivated += OnWorkspaceTabActivated;
 
         queue = new QueueWindow(this, net);
         // QueueWindow.OnRevealPrompt is Action<string>; AppWorkspace.RevealPrompt

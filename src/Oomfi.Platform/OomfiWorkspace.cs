@@ -34,6 +34,7 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
     public event Action<ArtifactId>? ArtifactRemoved;
     public event Action<PromptId>?   PromptRemoved;
     public event Action<WorkflowId>? WorkflowClosed;
+    public event Action<WorkflowTab>? TabActivated;
 
     public OomfiWorkspace(PrefsRegistry prefs, Notifier? notifier)
     {
@@ -72,6 +73,7 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
     protected override void OnActivated(WorkflowTab tab)
     {
         _log.TraceEvent("workspace.tab.activated", $"id={tab.ID} name={tab.Name}");
+        TabActivated?.Invoke(tab);
     }
 
     protected override void OnClosed(WorkflowTab tab)
