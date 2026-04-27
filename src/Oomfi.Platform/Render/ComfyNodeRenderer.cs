@@ -42,7 +42,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
     private readonly ComfyNet         _net;
     private readonly TextureManager   _textures;
     private readonly Func<ArtifactId, TextureRef?> _getArtifactTexture;
-    private readonly Action<ComfyRenderImage, string> _revealOutputEntry;
+    private readonly Func<ComfyRenderImage, string, bool> _revealArtifactEntry;
 
     private sealed record PreviewRecord(object Source, int Width, int Height, string Filename, IntPtr TextureId);
 
@@ -51,13 +51,13 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         ComfyNet net,
         TextureManager textures,
         Func<ArtifactId, TextureRef?> getArtifactTexture,
-        Action<ComfyRenderImage, string> revealOutputEntry)
+        Func<ComfyRenderImage, string, bool> revealArtifactEntry)
     {
         this._editor = editor;
         _net      = net;
         _textures = textures;
         _getArtifactTexture = getArtifactTexture;
-        _revealOutputEntry = revealOutputEntry;
+        _revealArtifactEntry = revealArtifactEntry;
         _images   = new NodeImageStore(_net, _editor, _textures);
     }
 
@@ -161,7 +161,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
     private void GUI_SaveImageBody(GraphNode node)
     {
         // TODO the "save image" thing is misguided and comes from Save Image node in ComfyUI. Any node that can output image can do this, not just the Save Image node... UNLESS this is a specific drawer for Save Image
-        PreviewRecord? entry = LatestOutputForNode(node.id);
+        PreviewRecord? entry = GetLatestArtifactForNode(node.id);
         ImGui.Spacing();
         ImGui.Separator();
         ImGui.TextDisabled("Latest output");
@@ -173,17 +173,17 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 
         Vec2 size = GetImagePreviewSize(entry.Width, entry.Height);
         if (ImGui.ImageButton($"##save_image_preview_{node.id}", entry.TextureId, size))
-            RevealOutputEntry(entry.Source, "bench");
+            RevealArtifactEntry(entry.Source, "bench");
         if (ImGui.IsItemHovered())
             _hoveredBodyBalloons[node.id] = ("Latest output",
                 string.IsNullOrEmpty(entry.Filename)
                     ? "Latest generated output from this workflow."
                     : entry.Filename);
         if (ImGui.SmallButton($"Bench##save_image_bench_{node.id}"))
-            RevealOutputEntry(entry.Source, "bench");
+            RevealArtifactEntry(entry.Source, "bench");
         ImGui.SameLine();
         if (ImGui.SmallButton($"Preview##save_image_preview_button_{node.id}"))
-            RevealOutputEntry(entry.Source, "preview");
+            RevealArtifactEntry(entry.Source, "preview");
     }
 
     private void GUI_LoadImageBody(GraphNode node, NodeDef typeDef)
@@ -686,7 +686,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 
     private void RequestPreview(string imagePath, string folderType) => _images.RequestPreview(imagePath, folderType);
 
-    private PreviewRecord? LatestOutputForNode(NodeKey node)
+    private PreviewRecord? GetLatestArtifactForNode(NodeKey node)
     {
         if (WorkflowId.FromNullable(_net.workspace.Active?.ID) is not { } workflow) return null;
 
@@ -703,12 +703,12 @@ public sealed class ComfyNodeRenderer : INodeRenderer
             texture.ImGuiId);
     }
 
-    private void RevealOutputEntry(object entry, string target)
+    private void RevealArtifactEntry(object entry, string target)
     {
         if (entry is not ImageArtifact artifact) return;
 
         nint textureId = _getArtifactTexture(artifact.artifact)?.ImGuiId ?? 0;
-        _revealOutputEntry(
+        _revealArtifactEntry(
             new ComfyRenderImage(
                 artifact,
                 artifact.width,

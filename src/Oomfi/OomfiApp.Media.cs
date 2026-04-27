@@ -11,8 +11,8 @@ using Vibekit.Core.Render;
 // through _nodeRenderer.DrainImages / DrainImageDialogs so the app shell no
 // longer forwards image-picker operations.
 //
-// The IComfyRenderHost artifact-history methods (GetLatestArtifact,
-// RevealOutputEntry) stay here because they reach into workspace-owned
+// The renderer/window artifact-history methods (GetLatestArtifact,
+// RevealArtifactEntry, RevealPrompt) stay here because they reach into workspace-owned
 // workflow artifact state that lives outside the node renderer. Artifact history
 // is still protocol/media keyed, so NodeKey crosses to NodeId only at lookup.
 namespace Oomfi;
@@ -44,9 +44,28 @@ public partial class OomfiApp
                 textureId);
     }
 
-    public void RevealOutputEntry(ComfyRenderImage output, string target)
+    public bool RevealArtifactEntry(ComfyRenderImage image, string target)
     {
-        if (output.Source is ImageArtifact entry)
-            workspace?.RevealArtifact(entry, target);
+        if (image.Source is not ImageArtifact entry) return false;
+        bool revealed = workspace.RevealArtifact(entry, target);
+        if (revealed) OpenRevealTarget(target);
+        return revealed;
+    }
+
+    public bool RevealPrompt(PromptId prompt, string target = "bench")
+    {
+        bool revealed = workspace.RevealPrompt(prompt, target);
+        if (revealed) OpenRevealTarget(target);
+        return revealed;
+    }
+
+    private void OpenRevealTarget(string target)
+    {
+        if (target == "preview")
+            OpenWindow(preview);
+        else if (target == "history")
+            OpenWindow(history);
+        else
+            OpenWindow(bench);
     }
 }

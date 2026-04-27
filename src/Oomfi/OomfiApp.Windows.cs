@@ -44,10 +44,6 @@ public partial class OomfiApp
         workspace.TabActivated += OnWorkspaceTabActivated;
 
         queue = new QueueWindow(this, net);
-        // QueueWindow.OnRevealPrompt is Action<string>; AppWorkspace.RevealPrompt
-        // takes (string?, string? openWindow = null) and returns bool. Lambda
-        // bridges the shape — the return value is only used by direct callers.
-        queue.OnRevealPrompt = pid => workspace.RevealPrompt(pid);
         AddWindow(queue);
 
         runner = new RunnerWindow(this);

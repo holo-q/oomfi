@@ -14,9 +14,6 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
     private bool         _pollInFlight;
     private double       _lastPollAt;
 
-    /// <summary>Optional callback when the user chooses to reveal a queued prompt's output.</summary>
-    public Action<string>? OnRevealPrompt { get; set; }
-
     public override string  Title => "Queue";
     public override string? Icon  => null;
 
@@ -120,7 +117,6 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
     {
         GUI_QueueListening(
             _net.queue.Status,
-            OnRevealPrompt,
             promptId => _net.DeleteQueueItems([promptId]));
     }
 
@@ -159,7 +155,6 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
 
     private void GUI_QueueListening(
         QueueStatus? status,
-        Action<string>? onReveal,
         Action<string>? onRemove,
         int maxPending = 12,
         string emptyHint = "Queue is empty")
@@ -175,7 +170,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
             ig.TextDisabled("Running");
             for (int i = 0; i < status.Running.Count; i++)
             {
-                GUI_QueueItems(status.Running[i], true, onReveal, null);
+                GUI_QueueItems(status.Running[i], true, null);
             }
         }
 
@@ -186,7 +181,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
             int limit = Math.Min(status.Pending.Count, maxPending);
             for (int i = 0; i < limit; i++)
             {
-                GUI_QueueItems(status.Pending[i], false, onReveal, onRemove);
+                GUI_QueueItems(status.Pending[i], false, onRemove);
             }
         } else if (status.Running.Count == 0)
         {
@@ -197,7 +192,6 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
     private void GUI_QueueItems(
         QueueItem item,
         bool running,
-        Action<string>? onReveal,
         Action<string>? onRemove)
     {
         ig.PushID(item.promptId);
@@ -222,16 +216,13 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
             ig.SameLine();
             ig.TextDisabled(statusText);
 
-            if (onReveal is not null)
+            ig.SameLine();
+            if (ig.SmallButton("Show"))
             {
-                ig.SameLine();
-                if (ig.SmallButton("Show"))
-                {
-                    _log.TraceEvent("queue.item.reveal.clicked",
-                        $"prompt_id={item.promptId} prompt_number={item.number} running={running} " +
-                        $"workflow={run?.workflow} status={statusText}");
-                    onReveal(item.promptId);
-                }
+                _log.TraceEvent("queue.item.reveal.clicked",
+                    $"prompt_id={item.promptId} prompt_number={item.number} running={running} " +
+                    $"workflow={run?.workflow} status={statusText}");
+                App.RevealPrompt(PromptId.From(item.promptId));
             }
 
             if (onRemove is not null)
