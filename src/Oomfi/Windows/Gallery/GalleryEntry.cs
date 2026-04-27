@@ -9,18 +9,18 @@ namespace Oomfi.Windows.Gallery;
 /// </summary>
 public sealed class GalleryEntry
 {
-    public required string Path     { get; init; }
-    public required double Mtime    { get; init; }
-    public required string Filename { get; init; }
+    public required string Path;
+    public required double Mtime;
+    public required string Filename;
 
     // Thumbnail state — managed on GUI thread only.
-    public uint TexId { get; set; }
-    public int  ImgW  { get; set; }
-    public int  ImgH  { get; set; }
+    public uint TexId;
+    public int  ImgW;
+    public int  ImgH;
 
     /// <summary>Workflow metadata — null = not yet checked, true/false = checked.</summary>
-    public bool? HasWorkflow { get; set; }
+    public bool? HasWorkflow;
 
     /// <summary>Sentinel: true if thumbnail load was attempted and failed.</summary>
-    public bool LoadFailed { get; set; }
+    public bool LoadFailed;
 }

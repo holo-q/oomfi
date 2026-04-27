@@ -14,9 +14,9 @@ namespace Oomfi.Platform.Net.Http.State;
 /// </summary>
 public sealed class SystemStats
 {
-    public JsonObject       System  { get; set; } = new();
-    public List<DeviceInfo> Devices { get; set; } = new();
-    public JsonObject?      Extra   { get; set; }
+    public JsonObject       System  = new();
+    public List<DeviceInfo> Devices = new();
+    public JsonObject?      Extra;
 
     public string ComfyuiVersion => ComfyJson.String(System, "comfyui_version");
 

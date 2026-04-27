@@ -9,9 +9,9 @@ namespace Oomfi.Platform.Net.Http.Schema;
 /// </summary>
 public sealed class NodeInputDef
 {
-    public string                                  Name        { get; set; } = "";
-    public string                                  Type        { get; set; } = "";
-    public bool                                    Required    { get; set; } = true;
+    public string                                  Name        = "";
+    public string                                  Type        = "";
+    public bool                                    Required    = true;
     // combo/constraints are pure storage — demoted to fields. NodeInputDef is
     // not registered on OomfiPlatformJson (it's internal-only, hydrated by
     // NodeInputParsing), so wire compat isn't at stake here; the rename only

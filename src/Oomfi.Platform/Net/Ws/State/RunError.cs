@@ -9,10 +9,10 @@ namespace Oomfi.Platform.Net.Ws.State;
 /// </summary>
 public sealed class RunError
 {
-    public string       PromptId         { get; set; } = "";
-    public string       NodeId           { get; set; } = "";
-    public string       NodeType         { get; set; } = "";
-    public string       ExceptionType    { get; set; } = "";
-    public string       ExceptionMessage { get; set; } = "";
-    public List<string> Traceback        { get; set; } = new();
+    public string       PromptId         = "";
+    public string       NodeId           = "";
+    public string       NodeType         = "";
+    public string       ExceptionType    = "";
+    public string       ExceptionMessage = "";
+    public List<string> Traceback        = new();
 }

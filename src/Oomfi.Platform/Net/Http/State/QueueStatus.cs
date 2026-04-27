@@ -11,9 +11,9 @@ namespace Oomfi.Platform.Net.Http.State;
 /// </summary>
 public sealed class QueueStatus
 {
-    public List<QueueItem> Running { get; set; } = new();
-    public List<QueueItem> Pending { get; set; } = new();
-    public JsonObject?     Extra   { get; set; }
+    public List<QueueItem> Running = new();
+    public List<QueueItem> Pending = new();
+    public JsonObject?     Extra;
 
     public static QueueStatus FromJson(JsonNode? node)
     {

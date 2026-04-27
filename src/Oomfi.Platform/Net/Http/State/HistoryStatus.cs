@@ -10,9 +10,9 @@ namespace Oomfi.Platform.Net.Http.State;
 /// </summary>
 public sealed class HistoryStatus
 {
-    public string    StatusStr { get; set; } = "";
-    public bool      Completed { get; set; }
-    public JsonArray Messages  { get; set; } = new();
+    public string    StatusStr = "";
+    public bool      Completed;
+    public JsonArray Messages  = new();
 
     public static HistoryStatus FromJson(JsonObject obj) =>
         new()
