@@ -610,7 +610,8 @@ public static class WorkflowIO
                 Outputs     = outputPins,
                 Category    = "(missing)",
                 Description = "[missing-node] This node type is not available from the connected server. The workflow cannot run until the missing plugin or node pack is restored.",
-                Color       = null
+                Color       = null,
+                IsFallback  = true
             };
         }
 
@@ -741,7 +742,8 @@ public static class WorkflowIO
                 Outputs     = outputPins,
                 Category    = "(missing)",
                 Description = "[missing-node] This node type is not available from the connected server. The workflow cannot run until the missing plugin or node pack is restored.",
-                Color       = null
+                Color       = null,
+                IsFallback  = true
             };
         }
         return fallbacks;

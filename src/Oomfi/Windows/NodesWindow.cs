@@ -249,7 +249,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
         ConfigureWidgetInteraction(_widget, tabId, model);
         _widget.OnNodeRenameReq = OnNodeRename;
         _widget.OnNodeInfoReq   = OnNodeInfo;
-        _catTree                = BuildCategoryTree(App.net.nodeCatalog);
+        _catTree                = BuildCategoryTree(_widget.ListNodeDefs());
 
         _trace.TraceEvent(
             "workspace.tab",
@@ -467,16 +467,19 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     // ── Palette category tree ──────────────────────────────────────────────
 
     /// <summary>
-    /// Build a nested category tree from the model's type catalog.
+    /// Build a nested category tree from a node-def sequence, typically the
+    /// active widget's composed catalog+fallback view (`_widget.ListNodeDefs()`).
     ///
-    /// Each <see cref="NodeDef"/> is placed under its category path.
-    /// Categories like 'sampling/custom' create nested nodes: sampling > custom.
-    /// Types with empty category land at the root.
+    /// Each <see cref="NodeDef"/> is placed under its category path. Categories
+    /// like 'sampling/custom' create nested nodes: sampling > custom. Types
+    /// with empty category land at the root. Fallback/missing definitions live
+    /// under the synthesized <c>(missing)</c> category and are sorted last so
+    /// they don't push live catalog categories down the palette.
     /// </summary>
-    private static CategoryNode BuildCategoryTree(NodeCatalog catalog)
+    private static CategoryNode BuildCategoryTree(IEnumerable<NodeDef> defs)
     {
         CategoryNode root = new();
-        foreach (NodeDef tdef in catalog.GetNodeDefs())
+        foreach (NodeDef tdef in defs)
         {
             CategoryNode node = root;
             if (!string.IsNullOrEmpty(tdef.Category))
@@ -495,7 +498,15 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
             }
             node.Types.Add(tdef);
         }
+        SortMissingLast(root);
         return root;
+    }
+
+    private static void SortMissingLast(CategoryNode root)
+    {
+        if (!root.Children.TryGetValue("(missing)", out CategoryNode? missing)) return;
+        root.Children.Remove("(missing)");
+        root.Children["(missing)"] = missing;
     }
 
     private NodeEditorWidget? EnsureActiveWidget(string reason)
@@ -627,32 +638,32 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
             return;
         }
 
-        if (!string.IsNullOrEmpty(_searchText)) GuiPaletteSearch(App.net.nodeCatalog);
-        else GuiPaletteTree();
+        if (!string.IsNullOrEmpty(_searchText)) GuiPaletteSearch(widget);
+        else GuiPaletteTree(widget);
     }
 
-    private void GuiPaletteSearch(NodeCatalog catalog)
+    private void GuiPaletteSearch(NodeEditorWidget widget)
     {
         string query = _searchText.ToLowerInvariant();
         int count = 0;
-        foreach (NodeDef tdef in catalog.GetNodeDefs())
+        foreach (NodeDef tdef in widget.EnumerateCompatibleNodeDefs(_pendingCreationRequest))
         {
             string label = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
             if (!label.ToLowerInvariant().Contains(query) && !tdef.TypeId.ToLowerInvariant().Contains(query))
                 continue;
-            if (ig.Selectable($"{label}##search_{tdef.TypeId}", false))
-                AddNode(tdef.TypeId);
-            if (ig.IsItemHovered())
-                ig.SetTooltip($"{tdef.TypeId}\n{tdef.Category}");
+            GuiPaletteEntry(tdef, label, $"search_{tdef.TypeId}");
             count++;
         }
         if (count == 0) ig.TextDisabled("No matching nodes");
     }
 
-    private void GuiPaletteTree()
+    private void GuiPaletteTree(NodeEditorWidget widget)
     {
-        if (_catTree is null) return;
-        GuiCatNode(_catTree);
+        CategoryNode? tree = _pendingCreationRequest is null
+            ? _catTree
+            : BuildCategoryTree(widget.EnumerateCompatibleNodeDefs(_pendingCreationRequest));
+        if (tree is null) return;
+        GuiCatNode(tree);
     }
 
     private void GuiCatNode(CategoryNode node)
@@ -668,11 +679,31 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
         foreach (NodeDef tdef in node.Types)
         {
             string label = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
-            if (ig.Selectable($"{label}##cat_{tdef.TypeId}", false))
-                AddNode(tdef.TypeId);
-            if (ig.IsItemHovered() && !string.IsNullOrEmpty(tdef.Description))
-                ig.SetTooltip(tdef.Description);
+            GuiPaletteEntry(tdef, label, $"cat_{tdef.TypeId}");
         }
+    }
+
+    /// <summary>
+    /// Render a single palette row. Fallback/missing definitions are visible
+    /// (so loaded workflows can explain themselves) but disabled; selecting
+    /// one would create a node the catalog cannot execute. The disabled
+    /// hover/tooltip is reached through <see cref="ImGuiHoveredFlags.AllowWhenDisabled"/>
+    /// since <c>BeginDisabled</c> otherwise gates IsItemHovered.
+    /// </summary>
+    private void GuiPaletteEntry(NodeDef tdef, string label, string idSuffix)
+    {
+        bool disabled = tdef.IsFallback;
+        ig.BeginDisabled(disabled);
+        if (ig.Selectable($"{label}##{idSuffix}", false))
+            AddNode(tdef.TypeId);
+        ig.EndDisabled();
+        if (!ig.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) return;
+        if (disabled)
+            ig.SetTooltip($"{tdef.TypeId}\nMissing from server - cannot be created.");
+        else if (!string.IsNullOrEmpty(tdef.Description))
+            ig.SetTooltip(tdef.Description);
+        else
+            ig.SetTooltip($"{tdef.TypeId}\n{tdef.Category}");
     }
 
     private void AddNode(string typeId)
