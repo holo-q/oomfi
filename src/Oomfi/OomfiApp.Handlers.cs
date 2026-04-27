@@ -5,7 +5,7 @@ using Vibekit.Tracing;
 // wiring. The app shell should expose framework entrypoints and durable
 // actors, not a bag of inline lifecycle code. Workspace/server/media/window
 // choreography now lives on their real owners; this partial keeps only the
-// AppKit hook surface plus devhost wiring.
+// AppKit hooks plus devhost wiring.
 namespace Oomfi;
 
 public partial class OomfiApp

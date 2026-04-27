@@ -1,7 +1,7 @@
 namespace Oomfi.Windows.Gallery;
 
 /// <summary>
-/// Gallery window — dockable browse surface for on-disk image directories.
+/// Gallery window — dockable browse window for on-disk image directories.
 ///
 /// Full port of <c>oomfi/windows/gallery/gallery_window.py</c> (~900 lines).
 /// Skeleton only — the window hosts a <see cref="GalleryScanner"/>,
@@ -9,7 +9,7 @@ namespace Oomfi.Windows.Gallery;
 /// selection, sort toolbar, filename toggle, and drop-into-canvas to load
 /// a workflow from PNG metadata.
 ///
-/// TODO[integration]: full port needed — depends on workflow artifact image surfaces,
+/// TODO[integration]: full port needed — depends on workflow artifact image pipeline,
 /// OomfiApp (W14) for .Prefs / .Workspace / .WindowSet, and vibekit's
 /// BaseWindow docking/layout machinery.
 /// </summary>

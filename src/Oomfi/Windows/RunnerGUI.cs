@@ -5,7 +5,7 @@ using Oomfi.Platform.Net.Runs;
 namespace Oomfi.Windows;
 
 /// <summary>
-/// Runner panel — instance render of the execution control surface.
+/// Runner panel — instance render of the execution control panel.
 ///
 /// Mirrors the shape of ComfyUI's floating Actionbar (ComfyActionbar.vue +
 /// ComfyRunButton.vue): a split Run button with a mode dropdown, a batch

@@ -4,7 +4,7 @@ using Oomfi.Platform.Net;
 namespace Oomfi.Windows;
 
 /// <summary>
-/// Runner window — dockable tool surface for the execution control panel.
+/// Runner window — dockable tool window for the execution control panel.
 ///
 /// A thin host: `GuiInside` delegates to <see cref="RunnerGUI"/>.
 /// Pairs with <see cref="RunnerGizmo"/>, which embeds the same panel as
@@ -15,7 +15,7 @@ namespace Oomfi.Windows;
 /// Docks at the bottom by default so the Runner reads as a transport strip
 /// under the node editor. Users who prefer it on the canvas itself can hide
 /// this window and keep the <see cref="RunnerGizmo"/> visible; both
-/// surfaces present the same affordances.
+/// hosts present the same affordances.
 /// </summary>
 public sealed class RunnerWindow : BaseWindow<OomfiApp>
 {

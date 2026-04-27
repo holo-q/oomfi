@@ -122,7 +122,7 @@ public partial class OomfiApp
                 $"path={path} kind=media_image new_tab={forceNewTab} " +
                 $"force_media={forceMedia} force_workflow={forceWorkflow}");
             // Renderer owns NodeImageStore now; route the drop through its
-            // typed surface. _nodeRenderer can still be null until a
+            // typed renderer path. _nodeRenderer can still be null until a
             // NodesWindow exists, so the dropped image is silently ignored
             // pre-editor — workflow ingress (json/png) above is unaffected.
             _nodeRenderer?.Images.RouteImagePath(path, forceNewTab: forceNewTab);

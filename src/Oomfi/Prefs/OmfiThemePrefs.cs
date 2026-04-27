@@ -3,7 +3,7 @@ namespace Oomfi.Prefs;
 /// <summary>
 /// oomfi-flavored theme preferences. Extends the generic vibekit theme
 /// with node-editor-specific highlight modes and a brightness/accent
-/// customization surface that the Appearance tab exposes.
+/// customization knobs that the Appearance tab exposes.
 ///
 /// Port of Python <c>oomfi.prefs.theme_prefs.OmfiThemePrefs</c> — mutable
 /// dataclass that satisfies the <c>IThemePrefs</c> protocol via duck-typed

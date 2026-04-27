@@ -8,14 +8,14 @@ using Vibekit.Nodes.Schema;
 namespace Oomfi.Platform.Net.Catalog;
 
 /// <summary>
-/// Model catalog actor -- owns the ComfyUI model surface vocabulary.
+/// Model catalog actor -- owns the ComfyUI model vocabulary.
 ///
 /// Extracted from OmfiServer where it lived as a fully formed actor with zero
 /// shared state alongside connection lifecycle. The model catalog has its own
 /// type family, its own callsite community (ModelBrowserWindow), and its own
 /// fetch/assign verbs. Giving it a first-class home makes the authority map
 /// truthful: OmfiServer owns transport + execution, ModelCatalog owns the
-/// model index + assignment surface.
+/// model index + assignment API.
 ///
 /// Lives in <c>Oomfi.Client.Net</c> (not <c>Oomfi.Client</c> root) because it
 /// is an orchestrator with a Notifier and async fetch loop, not a transport
@@ -60,7 +60,7 @@ public sealed class ModelCatalog
     /// <summary>
     /// Return the model catalog section policy.
     ///
-    /// The model browser should not define what the ComfyUI-side model surface
+    /// The model browser should not define what the ComfyUI-side model vocabulary
     /// is. That vocabulary belongs with the catalog actor that fetches and
     /// refreshes it.
     /// </summary>
@@ -107,7 +107,7 @@ public sealed class ModelCatalog
         return null;
     }
 
-    // ── Assignment surface ─────────────────────────────────────────────────
+    // ── Assignment API ─────────────────────────────────────────────────
 
     public List<ModelAssignmentTarget> QueryTargets(
         WorkflowGraph workflow,

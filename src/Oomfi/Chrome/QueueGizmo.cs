@@ -128,9 +128,9 @@ public sealed class QueueGizmo : Gizmo, IAttachableCanvasGizmo
 
         float widthPx = Math.Max(120.0f, (ctx.Right - ctx.Left) * ctx.ScaleX);
 
-        // Interactive gizmo surfaces need a real ImGui window so widgets
+        // Interactive gizmo hosts need a real ImGui window so widgets
         // participate in hover/click routing while the queue body remains
-        // host-agnostic and reusable by toolbar/card surfaces.
+        // host-agnostic and reusable by toolbar/card hosts.
         FloatingGizmoWindowSpec spec = new(
             $"##queue_gizmo_{GetHashCode()}",
             GizmoLabel,

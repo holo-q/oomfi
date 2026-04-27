@@ -122,7 +122,7 @@ public sealed class AppearanceTab : IPrefTab
 
     /// <summary>
     /// Draw a compact palette-preview swatch button. Uses the window
-    /// draw list directly to render the three-tone layout (bg, surface,
+    /// draw list directly to render the three-tone layout (bg, panel,
     /// accent) with small bars that hint at text rows, matching the
     /// Python version visually.
     /// </summary>

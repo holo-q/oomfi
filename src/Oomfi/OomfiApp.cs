@@ -43,7 +43,7 @@ using KeybindManager = Vibekit.Platform.Keybinds.KeybindManager;
 //     OomfiApp.Workspace.cs      — workspace/session helpers + active workflow
 //     OomfiApp.Windows.cs        — typed window fields + CreateWindows
 //     OomfiApp.Dnd.cs            — _dnd file-drop router
-//     OomfiApp.Media.cs          — image artifacts + render host surface
+//     OomfiApp.Media.cs          — image artifacts + render host wiring
 namespace Oomfi;
 
 /// <summary>
@@ -242,7 +242,7 @@ public partial class OomfiApp :
             TracePolicy.FromEnv().WithExclude(
                 // Frame-loop spans that fire every tick and don't carry
                 // information a developer scanning the trace wants by
-                // default. Warn/err inside them still surface (severity
+                // default. Warn/err inside them still appear (severity
                 // override in AllowsRecord). Names mirror EditorSpanEvent
                 // plus oomfi's per-frame drains; whitelist via
                 // VTR_TRACE_PLANES when investigating a specific plane.
@@ -275,7 +275,7 @@ public partial class OomfiApp :
     }
 
     // ════════════════════════════════════════════════════════════════════
-    // Preferences surface
+    // Preferences wiring
     // ════════════════════════════════════════════════════════════════════
 
     /// <summary>
@@ -312,7 +312,7 @@ public partial class OomfiApp :
     public void BuildMenu(MenuBuilder builder) =>
         BuildGeneratedMenu(builder);
 
-    // Action-registry provider surface — hoisted from the former
+    // Action-registry provider API — hoisted from the former
     // reflection scan in OmfiKeybindStore.ScanMenuActionSpecs, which used
     // GetMethods(Public|Instance) + GetCustomAttribute<MenuCommandAttribute>
     // at boot to build the main-context ActionSpec table. The partial body
@@ -446,7 +446,7 @@ public partial class OomfiApp :
 
     /// <summary>
     /// Normalize clipboard-report payloads into stable JSON-friendly data.
-    /// Node-info export is meant to be a truthful bug-report surface, not a
+    /// Node-info export is meant to be a truthful bug-report payload, not a
     /// "best effort until metadata grows teeth" convenience string.
     /// Port of Python ``_clipboard_jsonable``.
     /// </summary>
@@ -504,7 +504,7 @@ public partial class OomfiApp :
 
     /// <summary>
     /// Traced + menu-decorated quit. Base does the actual window close;
-    /// oomfi adds the trace event and File menu surface.
+    /// oomfi adds the trace event and File menu entry.
     /// </summary>
     [MenuCommand("File/Quit", Icon = "power-off")]
     public override void Quit()

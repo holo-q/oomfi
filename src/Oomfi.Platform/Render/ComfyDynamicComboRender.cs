@@ -19,7 +19,7 @@ namespace Oomfi.Platform.Render;
 /// control pass. The C# node overlay manager is still a shell, so this file
 /// keeps the same row law and branch semantics while rendering the current
 /// control path directly. The overlay-specific methods are left as named
-/// TODO[integration] anchors rather than faking a surface that does not exist
+/// TODO[integration] anchors rather than faking an API that does not exist
 /// yet.
 /// </summary>
 public static class ComfyDynamicComboRender

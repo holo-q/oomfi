@@ -11,7 +11,7 @@ namespace Oomfi.Chrome;
 ///
 /// Two host shapes consume this module:
 ///   - QueueWindow, which wants the raw snapshot listing for queue management
-///   - queue peek surfaces, which want live execution truth for visibility
+///   - queue peek hosts, which want live execution truth for visibility
 ///     and counts, then snapshot-backed detail rows when those rows are
 ///     available.
 ///

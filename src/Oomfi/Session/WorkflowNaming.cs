@@ -25,10 +25,10 @@ public sealed record WorkflowNameSignal(
 /// <summary>
 /// Naming rule for <see cref="WorkflowNaming"/>.
 /// Matches by text tokens in the node's label/description/type id OR by
-/// pin types surfaced on the node.
+/// pin types exposed on the node.
 ///
 /// Previously `file`-local when WorkflowNaming lived alone in Oomfi.Graph.
-/// After the Oomfi.Platform consolidation the namespace surface is wider,
+/// After the Oomfi.Platform consolidation the namespace scope is wider,
 /// so this record becomes internal — C# forbids `file` types leaking into
 /// a non-file-local static's signature (CS9051).
 /// </summary>

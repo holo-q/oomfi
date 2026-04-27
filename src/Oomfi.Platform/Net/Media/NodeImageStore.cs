@@ -20,9 +20,9 @@ namespace Oomfi.Platform.Net.Media;
 /// the renderer is plumbed through the typed <c>(ComfyNet, NodeEditorWidget)</c>
 /// pair. The previous shape took four <c>Func&lt;...&gt;</c> resolvers from the
 /// app shell — those have been collapsed into typed property accessors. The
-/// only remaining app-side knobs are <see cref="notifier"/> (toast surface) and
+/// only remaining app-side knobs are <see cref="notifier"/> (toast channel) and
 /// <see cref="galleryDragResolver"/> (gallery drag-id → path lookup; null means
-/// gallery drops are silently ignored, which is fine until a gallery surface
+/// gallery drops are silently ignored, which is fine until a gallery window
 /// exists to wire it).
 /// </summary>
 public sealed class NodeImageStore : IDisposable
@@ -35,7 +35,7 @@ public sealed class NodeImageStore : IDisposable
         ("All files", "*")
     ];
 
-    /// <summary>Toast surface for assignment + dialog feedback. Wired by the app shell.</summary>
+    /// <summary>Toast channel for assignment + dialog feedback. Wired by the app shell.</summary>
     public INotifier? notifier;
 
     /// <summary>
@@ -343,7 +343,7 @@ public sealed class NodeImageStore : IDisposable
         if (workflow is null || workflowId is null || forceNewTab)
         {
             // Birth a new workflow tab named after the dropped image. The tab
-            // owns its graph; this surface only adds the LoadImage node and
+            // owns its graph; this helper only adds the LoadImage node and
             // keeps the image path visible through the tab name.
             string name                          = Path.GetFileNameWithoutExtension(path);
             if (string.IsNullOrEmpty(name)) name = "Workflow";

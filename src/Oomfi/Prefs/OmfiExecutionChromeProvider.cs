@@ -19,7 +19,7 @@ namespace Oomfi.Prefs;
 /// ChromeRailStrip / ChromeRailSlot / ChromeRailAnchor, draw_progress_track.
 /// The concrete rail-item wiring (_items, _render, _width, _visible,
 /// _detail_label, _tooltip) depends on those types being available in
-/// Vibekit.Core.Chrome. For now the class exposes the minimum surface the
+/// Vibekit.Core.Chrome. For now the class exposes the minimum API the
 /// app setup references: ctor, ProviderId, Priority, GetFrameSignature.
 /// </summary>
 public sealed class OmfiExecutionChromeProvider : ChromeRailProvider

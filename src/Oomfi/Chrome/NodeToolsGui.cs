@@ -20,7 +20,7 @@ public static class NodeToolsGui
     public const string NODE_TOOLS_PANEL_ICON  = ""; // FA_WRENCH
     public const string NODE_TOOLS_PANEL_LABEL = "Node Tools";
 
-    /// <summary>Render the stable host label for node-tools surfaces.</summary>
+    /// <summary>Render the stable host label for node-tools hosts.</summary>
     public static void GuiTitle(bool subdued = true)
     {
         string label = $"{NODE_TOOLS_PANEL_ICON}  {NODE_TOOLS_PANEL_LABEL}";

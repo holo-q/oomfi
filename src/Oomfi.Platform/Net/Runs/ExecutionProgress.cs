@@ -8,7 +8,7 @@ namespace Oomfi.Platform.Net.Runs;
 /// into the status rail lives app-side (Oomfi.OmfiExecutionChromeProvider)
 /// because it reaches into the oomfi-specific rail vocabulary; this
 /// SPI-level helper only keeps the visibility predicate so Platform-level
-/// surfaces (runner panel etc.) can use the same truth.
+/// UI hosts (runner panel etc.) can use the same truth.
 ///
 /// TODO[integration]: ChromeRailProvider / ChromeRailStrip / ChromeRailSlot /
 /// ChromeRailItem / ChromeRailAnchor (vibekit/widgets/chrome, W1-W11),

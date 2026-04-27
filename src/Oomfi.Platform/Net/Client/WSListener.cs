@@ -240,7 +240,7 @@ public sealed class WsListener
     private void OnServerReconnecting(ComfyWsMessage message)
     {
         // Reconnecting is a distinct semantic state from a deliberate/manual
-        // disconnect. UI surfaces should be able to communicate "backend is
+        // disconnect. UI hosts should be able to communicate "backend is
         // gone, retry loop is active" without pretending everything is simply
         // disconnected and inert.
         string prev = serverConnected ? "connected" : "disconnected";

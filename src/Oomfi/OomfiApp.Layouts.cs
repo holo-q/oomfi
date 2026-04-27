@@ -77,7 +77,7 @@ public partial class OomfiApp {
     /// <summary>
     /// Built-in per-layout Gallery behavior defaults.
     ///
-    /// The same Gallery window surface serves two different worlds:
+    /// The same Gallery window serves two different worlds:
     /// filesystem browsing in the classic Nodes layout, and workflow-scoped
     /// artifact history in Bench. These defaults belong to the layout preset,
     /// not global prefs, so switching workspace changes the Gallery's intent
@@ -101,7 +101,7 @@ public partial class OomfiApp {
 
     /// <summary>
     /// Built-in per-layout Drawer presentation defaults.
-    /// Bench's linear workflow surface needs a small amount of chrome
+    /// Bench's linear workflow presentation needs a small amount of chrome
     /// state that belongs to the workspace, not the global app. Seed it
     /// here so the Drawer gear menu persists through the existing layout
     /// config system instead of becoming another one-off prefs channel.
@@ -117,7 +117,7 @@ public partial class OomfiApp {
     /// Built-in per-layout History window defaults. History is now
     /// global-first, but scope and presentation still belong to the active
     /// workspace. Nodes benefits from a denser table, while Bench wants
-    /// a more visual strip/grid surface nearby.
+    /// a more visual strip/grid panel nearby.
     /// </summary>
     private static JsonObject HistoryConfig(
         string scope,

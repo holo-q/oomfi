@@ -15,7 +15,7 @@ public sealed class NodeInputDef
     // combo/constraints are pure storage — demoted to fields. NodeInputDef is
     // not registered on OomfiPlatformJson (it's internal-only, hydrated by
     // NodeInputParsing), so wire compat isn't at stake here; the rename only
-    // affects the C# API surface.
+    // affects the C# public API.
     public List<string>?                           combo;
     public IReadOnlyDictionary<string, ComfyValue> constraints = new Dictionary<string, ComfyValue>();
 

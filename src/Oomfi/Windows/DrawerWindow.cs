@@ -15,7 +15,7 @@ namespace Oomfi.Windows;
 /// This is oomfi's non-graph presentation of a workflow. v1 keeps the
 /// ordering derived and deterministic instead of user-reorderable so Bench
 /// can land on a coherent substrate before introducing more opinionated
-/// control surfaces.
+/// control panels.
 ///
 /// Composes a <see cref="ComfyParamRenderer"/> for parameter widget
 /// rendering — no longer inherits from PropertiesWindow. Each renderer instance
@@ -140,7 +140,7 @@ public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
     /// <summary>
     /// Render one workflow node as a padded card in Drawer.
     ///
-    /// Bench's linear mode should read like a deliberate alternate UX surface,
+    /// Bench's linear mode should read like a deliberate alternate UX mode,
     /// not a raw inspector dump. Cards give each execution step a distinct
     /// container and background while keeping the existing property widgets.
     /// The per-node table makes Drawer read like a linear control sheet:

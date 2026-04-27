@@ -354,7 +354,7 @@ public class HistoryUI
         IReadOnlyList<ImageArtifact> entries)
     {
         // Selection lives on the workspace, not on the raw store: it's UX state,
-        // not history state. Workflow surfaces highlight the display artifact,
+        // not history state. Workflow views highlight the display artifact,
         // which intentionally falls back to the latest artifact when no strict
         // selection exists yet.
         WorkflowId? activeWorkflow = _ctx.GetActiveWorkflow();

@@ -63,7 +63,7 @@ public static class ComfyWidgets
     /// The node editor, Drawer, and Properties should all speak the same
     /// prompt grammar once oomfi has opted into the owned multiline editor
     /// path. Keeping the transform here avoids fragmenting prompt behavior
-    /// across UI surfaces.
+    /// across UI hosts.
     ///
     /// </summary>
     public static bool ApplyPromptEditorShortcut(TextEditorState editor)

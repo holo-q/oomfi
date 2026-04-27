@@ -6,7 +6,7 @@ namespace Oomfi.Prefs;
 /// Oomfi preferences definitions — tabs and reset behavior only.
 ///
 /// The reusable window chrome lives in vibekit. oomfi should only
-/// describe its app-specific settings surface: which tabs exist and what
+/// describe its app-specific settings shape: which tabs exist and what
 /// "Reset All" means for this app.
 ///
 /// Port of Python <c>oomfi.prefs.__init__</c>.
@@ -24,7 +24,7 @@ public static class PreferenceTabs
     /// because Oomfi.Prefs cannot reference Oomfi (circular). In
     /// Python this is duck-typed; the build_preferences_tabs call below
     /// only ever reads the <c>Prefs</c>/<c>Theme</c>/<c>Notifier</c>/
-    /// <c>KeyBindStore</c>/<c>Keyman</c>/<c>ReloadKeybinds</c> surface.
+    /// <c>KeyBindStore</c>/<c>Keyman</c>/<c>ReloadKeybinds</c> contract.
     /// The extension method <see cref="BuildPreferencesTabs"/> wraps this
     /// so the actual call site in <c>OomfiApp</c> stays typed.</para>
     /// </summary>

@@ -6,7 +6,7 @@ namespace Oomfi.Platform.Graph;
 /// Typed wrapper for ComfyUI's API-format prompt JSON.
 ///
 /// <para>
-/// The native prompt surface is a flat node-id map. For queue envelopes this
+/// The native prompt shape is a flat node-id map. For queue envelopes this
 /// wrapper also preserves <c>extra_data</c>, but consumers still explicitly
 /// cross the boundary through <see cref="FromJson"/> and <see cref="ToJson"/>
 /// so the ComfyUI wire shape stays visible and reversible.

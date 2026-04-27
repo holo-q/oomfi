@@ -8,14 +8,14 @@ using Vibekit.Nodes.Editor;
 
 // Node renderer + editor lifecycle wiring.
 //
-// ComfyNodeRenderer is the ComfyUI-specific node render surface (missing-node
+// ComfyNodeRenderer is the ComfyUI-specific node renderer (missing-node
 // telegraphy, input widgets, gallery-drop pins, screen-space balloons). It
 // lives under Oomfi.Platform but the live instance is owned by the app shell.
 // The node editor itself is stable: .NET hot reload patches method bodies in
 // place, and rude edits restart the app. This partial keeps:
 //
 //   - the renderer field
-//   - the editor-facing read surface (ActiveEditorWidget, zoom, shortcut
+//   - the editor-facing read API (ActiveEditorWidget, zoom, shortcut
 //     capture) that the renderer reaches for via IComfyRenderHost
 //   - the one-time editor window connection and workflow activation operators
 namespace Oomfi;
@@ -33,9 +33,9 @@ public partial class OomfiApp
     ///
     /// The renderer owns NodeImageStore now (see Render/ComfyNodeRenderer.cs).
     /// The store has two app-scoped knobs that don't belong in its
-    /// (ComfyNet, NodeEditorWidget) constructor pair: a notifier surface
+    /// (ComfyNet, NodeEditorWidget) constructor pair: a notifier hook
     /// for toasts, and a gallery drag-id → path resolver. Both are wired
-    /// here so the renderer's image surface is fully live before the
+    /// here so the renderer's image pipeline is fully live before the
     /// editor sees it.
     /// </summary>
     private ComfyNodeRenderer? BuildNodeRenderer()
