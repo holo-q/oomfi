@@ -15,7 +15,7 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindow.State, OomfiApp>
     }
 
     // Pre-extracted label arrays for ig.Combo. Source lists are static
-    // readonly on HistorySurface, so these materialize once at class init
+    // readonly on HistoryUI, so these materialize once at class init
     // instead of once per frame per combo (was 3x string[] + 2x string[]
     // allocations per GuiToolbar call).
     private static readonly string[] _scopeLabels        = ToArray(HistoryUI.SCOPES);
@@ -51,10 +51,6 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindow.State, OomfiApp>
             ? "Artifacts from all workflows will appear here"
             : "Artifacts from the active workflow will appear here";
 
-        // TODO[integration]: HistorySurface.Gui is still partially stubbed in
-        // oomfi/src/Oomfi.Platform/Client/Surfaces/HistorySurface.cs. The
-        // window now passes the same context/action contract as python
-        // history_window.py; the shared surface must finish querying/rendering.
         App.historyUI.GUI("history_window",
             state.scope,
             state.presentation,
