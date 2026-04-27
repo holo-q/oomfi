@@ -1,4 +1,4 @@
-namespace Oomfi;
+namespace Oomfi.Platform.Ids;
 
 /// <summary>Strong identity for a workflow node.</summary>
 public readonly record struct NodeId(string Value)

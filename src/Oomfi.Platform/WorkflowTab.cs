@@ -1,7 +1,14 @@
-using Oomfi.Platform;
+using Oomfi.Platform.Graph;
+using Oomfi.Platform.Ids;
+using Oomfi.Platform.Net.Catalog;
+using Oomfi.Platform.Net.Media;
+using Oomfi.Platform.Net.Runs;
 
+using Vibekit.Nodes.Identity;
+using Vibekit.Nodes.Schema;
+using Vibekit.Platform.Workspace;
 
-namespace Oomfi;
+namespace Oomfi.Platform;
 
 public class WorkflowTab : WorkspaceTab, IDisposable, INodeProvider
 {

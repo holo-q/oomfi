@@ -1,11 +1,23 @@
 using System.Runtime.InteropServices;
 
-using Vibekit.Canvas;
+using Oomfi.Platform.Graph;
+using Oomfi.Platform.Ids;
+using Oomfi.Platform.Net;
+using Oomfi.Platform.Net.Media;
+
+using Vibekit.Canvas.Overlays;
+using Vibekit.Core.Render;
 using Vibekit.Core.Util;
 using Vibekit.Core.Widgets;
-using Vibekit.Core.Render;
+using Vibekit.Nodes.CanvasIntegration;
+using Vibekit.Nodes.Editor;
+using Vibekit.Nodes.Identity;
+using Vibekit.Nodes.Model;
+using Vibekit.Nodes.Render;
+using Vibekit.Nodes.Schema;
+using Vibekit.Nodes.State;
 
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Render;
 
 /// <summary>
 /// ComfyUI's visual node-render delegate used by Vibekit.Widgets.Nodes.

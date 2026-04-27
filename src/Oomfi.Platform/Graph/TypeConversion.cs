@@ -1,4 +1,9 @@
-namespace Oomfi.Platform;
+using Oomfi.Platform.Net.Http.Schema;
+using Oomfi.Platform.Render;
+
+using Vibekit.Nodes.Schema;
+
+namespace Oomfi.Platform.Graph;
 
 // TODO[integration]: ComfyNodeDef, NodeInputDef, DynamicComboOptionDef
 // live in Oomfi.Client (ported by W6 from oomfi/client/node_input_def.py

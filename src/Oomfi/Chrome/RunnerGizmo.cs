@@ -1,6 +1,9 @@
-using Vibekit.Canvas;
+using Oomfi.Platform.Net;
+using Oomfi.Windows;
 
-namespace Oomfi;
+using Vibekit.Canvas.Gizmos;
+
+namespace Oomfi.Chrome;
 
 /// <summary>
 /// Nodes top-toolbar gizmo — shared titleless strip above the node canvas.

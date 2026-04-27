@@ -1,6 +1,6 @@
-using System.Text.Json;
+using Vibekit.Nodes.Schema;
 
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Graph;
 
 /// <summary>
 /// Comfy-specific pin annotations kept at graph serde boundaries.

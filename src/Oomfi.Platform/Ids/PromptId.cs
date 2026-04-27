@@ -1,4 +1,4 @@
-namespace Oomfi;
+namespace Oomfi.Platform.Ids;
 
 /// <summary>Strong identity for a ComfyUI prompt/run.</summary>
 public readonly record struct PromptId(string Value)

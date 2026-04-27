@@ -1,8 +1,6 @@
-using Vibekit.Core.Chrome;
-using Vibekit.Core.Render;
-using Vibekit.Platform.Windows;
+using Oomfi.Prefs.Tabs;
 
-namespace Oomfi;
+namespace Oomfi.Prefs;
 
 /// <summary>
 /// Oomfi preferences definitions — tabs and reset behavior only.

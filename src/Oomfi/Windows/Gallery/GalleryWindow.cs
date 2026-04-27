@@ -1,4 +1,4 @@
-namespace Oomfi;
+namespace Oomfi.Windows.Gallery;
 
 /// <summary>
 /// Gallery window — dockable browse surface for on-disk image directories.

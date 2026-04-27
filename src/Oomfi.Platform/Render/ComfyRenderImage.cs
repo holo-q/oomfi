@@ -1,4 +1,4 @@
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Render;
 
 /// <summary>
 /// Renderer-facing image payload, decoupled from Oomfi desktop history types.

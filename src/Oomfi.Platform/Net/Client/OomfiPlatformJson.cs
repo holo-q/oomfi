@@ -1,4 +1,10 @@
-namespace Oomfi.Platform;
+using Oomfi.Platform.Graph;
+using Oomfi.Platform.Net.Http.Results;
+using Oomfi.Platform.Net.Http.Schema;
+using Oomfi.Platform.Net.Http.State;
+using Oomfi.Platform.Net.Ws.Messages;
+
+namespace Oomfi.Platform.Net.Client;
 
 // IncludeFields=true lets the source generator pick up public fields alongside
 // properties, which is necessary now that QueueItem/HistoryEntry/NodeInputDef

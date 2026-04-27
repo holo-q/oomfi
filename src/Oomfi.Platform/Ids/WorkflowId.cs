@@ -1,4 +1,4 @@
-namespace Oomfi;
+namespace Oomfi.Platform.Ids;
 
 /// <summary>Strong identity for an oomfi workflow/tab.</summary>
 public readonly record struct WorkflowId(string Value)

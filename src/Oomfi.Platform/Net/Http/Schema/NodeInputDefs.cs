@@ -1,4 +1,6 @@
-namespace Oomfi.Platform;
+using Oomfi.Platform.Graph;
+
+namespace Oomfi.Platform.Net.Http.Schema;
 
 /// <summary>Static helpers for <see cref="NodeInputDef"/>.</summary>
 public static class NodeInputDefs

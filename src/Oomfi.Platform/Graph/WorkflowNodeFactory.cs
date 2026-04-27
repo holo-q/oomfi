@@ -1,4 +1,11 @@
-namespace Oomfi.Platform;
+using Oomfi.Platform.Net.Catalog;
+using Oomfi.Platform.Net.Http.Schema;
+
+using Vibekit.Nodes.Identity;
+using Vibekit.Nodes.Model;
+using Vibekit.Nodes.Schema;
+
+namespace Oomfi.Platform.Graph;
 
 /// <summary>
 /// Schema-aware Comfy node creation.

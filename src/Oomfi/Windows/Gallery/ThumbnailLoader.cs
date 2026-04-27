@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace Oomfi;
+namespace Oomfi.Windows.Gallery;
 
 /// <summary>
 /// Result tuple: (Index, Pixels or null, Width, Height, HasWorkflow).

@@ -1,4 +1,4 @@
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Net.Ws.Messages;
 
 /// <summary>
 /// Binary WebSocket message type prefix (first 4 bytes, big-endian).

@@ -1,4 +1,6 @@
-namespace Oomfi;
+using Oomfi.Platform.Net;
+
+namespace Oomfi.Prefs;
 
 /// <summary>
 /// Expose live ComfyUI execution progress in the centered status rail.

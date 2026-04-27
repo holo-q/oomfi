@@ -1,8 +1,11 @@
 using System.Numerics;
 
+using Oomfi.Platform.Ids;
+using Oomfi.Platform.Net.Media;
+
 using Vibekit.Core.Render;
 
-namespace Oomfi;
+namespace Oomfi.Windows;
 
 /// <summary>
 /// Preview window — centered media viewer + horizontal artifact strip for the

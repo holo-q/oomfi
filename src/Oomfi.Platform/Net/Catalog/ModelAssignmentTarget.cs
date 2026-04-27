@@ -1,4 +1,6 @@
-namespace Oomfi.Platform;
+using Vibekit.Nodes.Identity;
+
+namespace Oomfi.Platform.Net.Catalog;
 
 /// <summary>
 /// Pin-level assignment target for the model browser.

@@ -3,14 +3,21 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json.Nodes;
 
+using Oomfi.Platform.Net.Catalog;
+using Oomfi.Platform.Net.Http.Schema;
+
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Formats.Png.Chunks;
 
 using Vibekit.Core.Util;
+using Vibekit.Nodes.Identity;
+using Vibekit.Nodes.Model;
 using Vibekit.Nodes.Ops;
+using Vibekit.Nodes.Render;
+using Vibekit.Nodes.Schema;
 
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Graph;
 
 /// <summary>
 /// Workflow serialization — load/save ComfyUI JSON formats.

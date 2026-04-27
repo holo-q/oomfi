@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
 
-namespace Oomfi.Platform;
+using Oomfi.Platform.Net.Client;
+
+namespace Oomfi.Platform.Net.Http.State;
 
 /// <summary>
 /// Status block within a history entry.

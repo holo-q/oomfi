@@ -1,4 +1,4 @@
-namespace Oomfi;
+namespace Oomfi.Prefs;
 
 /// <summary>
 /// oomfi-flavored theme preferences. Extends the generic vibekit theme
@@ -14,7 +14,7 @@ namespace Oomfi;
 /// than we have yet; these mirror the Python shape and will be expanded
 /// once <c>Vibekit.Platform.IThemePrefs</c> is finalized.
 /// </summary>
-public sealed class OmfiThemePrefs : Prefs
+public sealed class OmfiThemePrefs : Vibekit.Platform.Storage.Prefs
 {
     /// <summary>0 = dark, 1 = light. Matches Python's DARK_MODE / LIGHT_MODE.</summary>
     public int Mode { get; set; }

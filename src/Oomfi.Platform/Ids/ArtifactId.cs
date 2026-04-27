@@ -1,4 +1,4 @@
-namespace Oomfi;
+namespace Oomfi.Platform.Ids;
 
 /// <summary>Strong identity for one generated image artifact.</summary>
 public readonly record struct ArtifactId(string Value)

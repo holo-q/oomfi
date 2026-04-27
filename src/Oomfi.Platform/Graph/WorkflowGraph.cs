@@ -1,6 +1,11 @@
-using Vibekit.Core.Util;
+using Oomfi.Platform.Net.Catalog;
+using Oomfi.Platform.Render;
 
-namespace Oomfi.Platform;
+using Vibekit.Nodes.Identity;
+using Vibekit.Nodes.Model;
+using Vibekit.Nodes.Schema;
+
+namespace Oomfi.Platform.Graph;
 
 /// <summary>
 /// ComfyUI workflow represented as editor graph state.

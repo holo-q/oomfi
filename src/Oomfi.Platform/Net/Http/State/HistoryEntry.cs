@@ -1,6 +1,9 @@
 using System.Text.Json.Nodes;
 
-namespace Oomfi.Platform;
+using Oomfi.Platform.Net.Client;
+using Oomfi.Platform.Net.Media;
+
+namespace Oomfi.Platform.Net.Http.State;
 
 /// <summary>
 /// A single entry from <c>GET /history/{prompt_id}</c>.

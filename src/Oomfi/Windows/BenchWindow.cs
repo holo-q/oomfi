@@ -1,7 +1,10 @@
-using Vibekit.Canvas;
+using Oomfi.Platform.Ids;
+using Oomfi.Platform.Net.Media;
+
+using Vibekit.Canvas.Windows;
 using Vibekit.Core.Render;
 
-namespace Oomfi;
+namespace Oomfi.Windows;
 
 /// <summary>
 /// Bench window — centered media viewer for the active workflow artifact.

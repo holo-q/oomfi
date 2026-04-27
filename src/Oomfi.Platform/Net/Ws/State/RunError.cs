@@ -1,4 +1,4 @@
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Net.Ws.State;
 
 /// <summary>
 /// Prompt failed with an exception on a specific node.

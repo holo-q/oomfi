@@ -1,4 +1,12 @@
-namespace Oomfi;
+using Oomfi.Platform.Graph;
+using Oomfi.Platform.Render;
+
+using Vibekit.Nodes.Editor;
+using Vibekit.Nodes.Identity;
+using Vibekit.Nodes.Model;
+using Vibekit.Nodes.Schema;
+
+namespace Oomfi.Windows;
 
 /// <summary>
 /// Properties window — full parameter editor for the selected node.

@@ -1,4 +1,4 @@
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Render;
 
 /// <summary>
 /// Tracing helpers used by <see cref="ComfyNodeRenderer"/> to emit

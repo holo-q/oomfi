@@ -1,4 +1,6 @@
-namespace Oomfi;
+using Oomfi.Windows;
+
+namespace Oomfi.Chrome;
 
 /// <summary>
 /// Node-tools panel — the node-editor's ancillary controls.

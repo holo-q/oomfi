@@ -1,5 +1,9 @@
 using System.Text.Json.Nodes;
 
+using Oomfi.Widgets;
+using Oomfi.Windows;
+using Oomfi.Windows.Gallery;
+
 using Vibekit.Platform.Layout;
 using Vibekit.Tracing;
 // LayoutPanelBlueprint/LayoutSplitBlueprint expect Vibekit.Platform.Layout.DockSide

@@ -1,4 +1,4 @@
-namespace Oomfi;
+namespace Oomfi.Windows.Gallery;
 
 /// <summary>
 /// Single image discovered by the scanner.

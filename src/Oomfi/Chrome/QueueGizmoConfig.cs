@@ -1,4 +1,4 @@
-namespace Oomfi;
+namespace Oomfi.Chrome;
 
 /// <summary>
 /// Typed schema for <see cref="QueueGizmo"/>'s persisted state.

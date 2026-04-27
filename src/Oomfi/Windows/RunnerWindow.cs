@@ -1,4 +1,7 @@
-namespace Oomfi;
+using Oomfi.Chrome;
+using Oomfi.Platform.Net;
+
+namespace Oomfi.Windows;
 
 /// <summary>
 /// Runner window — dockable tool surface for the execution control panel.

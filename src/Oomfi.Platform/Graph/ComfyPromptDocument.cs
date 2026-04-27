@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Graph;
 
 /// <summary>
 /// Typed wrapper for ComfyUI's API-format prompt JSON.

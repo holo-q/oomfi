@@ -8,6 +8,13 @@
 // because callers (menus, keybinds, gallery) ask at the app level — the
 // actor-level API is narrower.
 
+using Oomfi.Platform.Graph;
+using Oomfi.Windows.Gallery;
+
+using Vibekit.Nodes.Editor;
+using Vibekit.Nodes.Identity;
+using Vibekit.Nodes.Schema;
+
 namespace Oomfi;
 
 public partial class OomfiApp

@@ -1,6 +1,9 @@
 using System.Text.Json.Nodes;
 
-namespace Oomfi.Platform;
+using Oomfi.Platform.Net.Client;
+using Oomfi.Platform.Net.Http.Results;
+
+namespace Oomfi.Platform.Net.Ws.Messages;
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type"),
  JsonDerivedType(typeof(ExecutingMessage), "executing"),

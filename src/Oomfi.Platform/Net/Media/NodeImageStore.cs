@@ -1,7 +1,15 @@
-using Vibekit.Core.Widgets;
-using Vibekit.Core.Render;
+using Oomfi.Platform.Graph;
+using Oomfi.Platform.Ids;
+using Oomfi.Platform.Net.Catalog;
+using Oomfi.Platform.Render;
 
-namespace Oomfi.Platform;
+using Vibekit.Core.Render;
+using Vibekit.Nodes.Editor;
+using Vibekit.Nodes.Identity;
+using Vibekit.Nodes.Model;
+using Vibekit.Nodes.Schema;
+
+namespace Oomfi.Platform.Net.Media;
 
 /// <summary>
 /// LoadImage / SaveImage chrome state — preview textures, upload picker

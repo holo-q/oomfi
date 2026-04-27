@@ -1,12 +1,13 @@
 using System.Buffers.Binary;
-using System.Net.Http;
-using System.Net.Http.Json;
 using System.Net.WebSockets;
 using System.Text;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace Oomfi.Platform;
+using Oomfi.Platform.Net.Http.Results;
+using Oomfi.Platform.Net.Http.State;
+using Oomfi.Platform.Net.Ws.Messages;
+
+namespace Oomfi.Platform.Net.Client;
 
 /// <summary>
 /// Async HTTP+WS client for the ComfyUI server API.

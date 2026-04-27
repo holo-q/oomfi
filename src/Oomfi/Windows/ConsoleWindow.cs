@@ -1,4 +1,4 @@
-namespace Oomfi;
+namespace Oomfi.Windows;
 
 /// <summary>
 /// Console window — execution log display for ComfyUI events.

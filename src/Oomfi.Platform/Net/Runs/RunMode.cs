@@ -1,4 +1,4 @@
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Net.Runs;
 
 /// <summary>
 /// How the Runner decides when to queue the next prompt.

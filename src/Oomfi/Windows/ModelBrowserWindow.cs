@@ -1,4 +1,13 @@
-namespace Oomfi;
+using Oomfi.Platform.Graph;
+using Oomfi.Platform.Net;
+using Oomfi.Platform.Net.Catalog;
+using Oomfi.Platform.Render;
+
+using Vibekit.Nodes.Identity;
+using Vibekit.Nodes.Schema;
+using Vibekit.Platform;
+
+namespace Oomfi.Windows;
 
 /// <summary>
 /// Server-backed model library with direct assign-into-node actions.

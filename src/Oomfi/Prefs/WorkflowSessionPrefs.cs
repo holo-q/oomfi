@@ -1,16 +1,15 @@
 using System.Text.Json.Nodes;
 
-using Oomfi.Platform;
+using Vibekit.Nodes.State;
+using Vibekit.Platform.Workspace;
 
-using Vibekit.Nodes;
-
-namespace Oomfi;
+namespace Oomfi.Prefs;
 
 /// <summary>
 /// Durable workspace session payload — the projection of every open
 /// workflow tab into a form that can survive a restart.
 /// </summary>
-public sealed class WorkflowSessionPrefs : Prefs, IEquatable<WorkflowSessionPrefs>
+public sealed class WorkflowSessionPrefs : Vibekit.Platform.Storage.Prefs, IEquatable<WorkflowSessionPrefs>
 {
     public string                                 ActiveTabId    { get; init; } = string.Empty;
     public int                                    NextTabCounter { get; init; }

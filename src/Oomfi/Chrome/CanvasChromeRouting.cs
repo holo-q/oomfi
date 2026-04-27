@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 
-namespace Oomfi;
+namespace Oomfi.Chrome;
 
 /// <summary>
 /// Window-owned routing policy for toolbar-like node-canvas chrome.

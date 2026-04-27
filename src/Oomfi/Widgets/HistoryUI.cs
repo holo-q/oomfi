@@ -1,6 +1,9 @@
+using Oomfi.Platform.Ids;
+using Oomfi.Platform.Net.Media;
+
 using Vibekit.Core.Render;
 
-namespace Oomfi.Platform;
+namespace Oomfi.Widgets;
 
 /// <summary>
 /// The exact collaborators the shared history UI needs. Keep this surface

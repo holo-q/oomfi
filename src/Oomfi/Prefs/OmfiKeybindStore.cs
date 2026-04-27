@@ -1,7 +1,8 @@
 using System.Reflection;
+
 using Vibekit.Platform.Keybinds;
 
-namespace Oomfi;
+namespace Oomfi.Prefs;
 
 /// <summary>
 /// Bridges keybind defaults (from <c>omfi_keys.py</c> / <c>node_keys.py</c>)

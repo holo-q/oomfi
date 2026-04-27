@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Graph;
 
 public sealed record ComfyPromptNode(
     string ClassType,

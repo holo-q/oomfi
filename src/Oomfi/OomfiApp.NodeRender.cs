@@ -1,4 +1,10 @@
+using Oomfi.Chrome;
+using Oomfi.Platform.Render;
+using Oomfi.Windows;
+
 using Vibekit.Canvas;
+using Vibekit.Canvas.Gizmos;
+using Vibekit.Nodes.Editor;
 
 // Node renderer + editor lifecycle wiring.
 //

@@ -1,6 +1,8 @@
+using Oomfi.Platform.Ids;
+
 using Vibekit.Core.Render;
 
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Net.Media;
 
 /// <summary>
 /// GUI-thread image staging for live previews and workflow artifacts.

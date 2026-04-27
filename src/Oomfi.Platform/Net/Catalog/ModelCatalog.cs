@@ -1,4 +1,11 @@
-namespace Oomfi.Platform;
+using Oomfi.Platform.Graph;
+using Oomfi.Platform.Net.Client;
+
+using Vibekit.Nodes.Identity;
+using Vibekit.Nodes.Model;
+using Vibekit.Nodes.Schema;
+
+namespace Oomfi.Platform.Net.Catalog;
 
 /// <summary>
 /// Model catalog actor -- owns the ComfyUI model surface vocabulary.

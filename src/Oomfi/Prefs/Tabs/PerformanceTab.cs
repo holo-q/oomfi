@@ -1,7 +1,4 @@
-using Vibekit.Core.Render;
-using Vibekit.Platform.Windows;
-
-namespace Oomfi;
+namespace Oomfi.Prefs.Tabs;
 
 /// <summary>
 /// Performance preferences — FPS and rendering settings.

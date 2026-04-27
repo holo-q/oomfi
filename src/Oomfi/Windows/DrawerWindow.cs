@@ -1,6 +1,13 @@
-using Vibekit.Core.Widgets;
+using Oomfi.Platform.Graph;
+using Oomfi.Platform.Ids;
+using Oomfi.Platform.Render;
 
-namespace Oomfi;
+using Vibekit.Core.Widgets;
+using Vibekit.Nodes.Identity;
+using Vibekit.Nodes.Model;
+using Vibekit.Nodes.Schema;
+
+namespace Oomfi.Windows;
 
 /// <summary>
 /// Drawer window — linear workflow controls in derived execution order.

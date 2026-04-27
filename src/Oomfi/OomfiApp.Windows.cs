@@ -7,6 +7,11 @@
 // Construction stays on the app because the windows use app-scoped
 // collaborators (server, workspace, prefs, theme, renderer, gallery-drag
 // resolver).
+
+using Oomfi.Prefs;
+using Oomfi.Windows;
+using Oomfi.Windows.Gallery;
+
 namespace Oomfi;
 
 public partial class OomfiApp

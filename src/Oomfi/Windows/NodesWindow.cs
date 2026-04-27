@@ -9,11 +9,21 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
-using Vibekit.Canvas;
-using Vibekit.Platform.Undo;
-using Vibekit.Platform.Render;
 
-namespace Oomfi;
+using Oomfi.Chrome;
+using Oomfi.Platform.Graph;
+
+using Vibekit.Canvas.Gizmos;
+using Vibekit.Nodes.Editor;
+using Vibekit.Nodes.Identity;
+using Vibekit.Nodes.Model;
+using Vibekit.Nodes.Render;
+using Vibekit.Nodes.Schema;
+using Vibekit.Nodes.State;
+using Vibekit.Platform.Render;
+using Vibekit.Platform.Undo;
+
+namespace Oomfi.Windows;
 
 /// <summary>
 /// Nodes window -- hosts vibekit's NodeEditorWidget + node palette sidebar.

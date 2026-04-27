@@ -1,4 +1,4 @@
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Net;
 
 /// <summary>
 /// Fire-and-forget async runner. Python counterpart:

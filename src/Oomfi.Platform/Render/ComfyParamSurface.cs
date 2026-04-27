@@ -1,4 +1,11 @@
-namespace Oomfi.Platform;
+using Oomfi.Platform.Graph;
+using Oomfi.Platform.Ids;
+
+using Vibekit.Nodes.Identity;
+using Vibekit.Nodes.Model;
+using Vibekit.Nodes.Schema;
+
+namespace Oomfi.Platform.Render;
 
 /// <summary>
 /// Parameter widget surface shared by Drawer and Properties.

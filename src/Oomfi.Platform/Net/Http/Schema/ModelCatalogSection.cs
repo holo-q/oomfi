@@ -1,2 +1,2 @@
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Net.Http.Schema;
 

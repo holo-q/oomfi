@@ -1,6 +1,6 @@
 using Vibekit.Platform.Theme;
 
-namespace Oomfi;
+namespace Oomfi.Prefs;
 
 /// <summary>
 /// Own the live theme runtime lane for oomfi.

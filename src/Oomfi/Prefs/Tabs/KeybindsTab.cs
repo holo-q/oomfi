@@ -1,7 +1,8 @@
 using Vibekit.Platform.Chrome;
+
 using PlatformKeybindManager = Vibekit.Platform.Keybinds.KeybindManager;
 
-namespace Oomfi;
+namespace Oomfi.Prefs.Tabs;
 
 /// <summary>
 /// Keybinds preferences tab (thin wrapper around vibekit's KeybindsGUI).

@@ -1,3 +1,5 @@
+using Vibekit.Platform;
+
 namespace Oomfi;
 
 public static class Program

@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
 
-namespace Oomfi.Platform;
+using Oomfi.Platform.Graph;
+
+namespace Oomfi.Platform.Net.Http.Schema;
 
 /// <summary>
 /// An entry from the ComfyUI execution queue.

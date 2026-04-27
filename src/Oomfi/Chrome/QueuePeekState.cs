@@ -1,4 +1,10 @@
-namespace Oomfi;
+using Oomfi.Platform.Ids;
+using Oomfi.Platform.Net;
+using Oomfi.Platform.Net.Http.Schema;
+using Oomfi.Platform.Net.Http.State;
+using Oomfi.Platform.Net.Runs;
+
+namespace Oomfi.Chrome;
 
 /// <summary>
 /// Host-agnostic queue truth: live presence + optional snapshot detail.

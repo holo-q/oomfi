@@ -1,4 +1,4 @@
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Net.Http.Requests;
 
 /// <summary>
 /// Payload for <c>POST /prompt</c>.

@@ -1,4 +1,6 @@
-namespace Oomfi.Platform;
+using Oomfi.Platform.Graph;
+
+namespace Oomfi.Platform.Net.Http.Schema;
 
 /// <summary>
 /// A single parsed input definition from ComfyUI /object_info. Constraints

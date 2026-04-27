@@ -1,6 +1,9 @@
 using System.Text.Json.Nodes;
 
-namespace Oomfi.Platform;
+using Oomfi.Platform.Net.Client;
+using Oomfi.Platform.Net.Http.State;
+
+namespace Oomfi.Platform.Net.Http.Results;
 
 public sealed record ComfyHistoryResponse(
     IReadOnlyDictionary<string, HistoryEntry> Entries,

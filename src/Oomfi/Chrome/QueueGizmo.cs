@@ -1,6 +1,8 @@
-using Vibekit.Canvas;
+using Oomfi.Platform.Net;
 
-namespace Oomfi;
+using Vibekit.Canvas.Gizmos;
+
+namespace Oomfi.Chrome;
 
 /// <summary>
 /// QueueGizmo — floating host for the shared queue peek body.

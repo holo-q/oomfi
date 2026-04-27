@@ -1,4 +1,6 @@
-namespace Oomfi;
+using Oomfi.Widgets;
+
+namespace Oomfi.Windows;
 
 /// <summary>Global-first artifact history with workflow drill-down.</summary>
 public sealed class HistoryWindow : BaseWindow<HistoryWindow.State, OomfiApp>

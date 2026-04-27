@@ -1,4 +1,13 @@
-namespace Oomfi.Platform;
+using Oomfi.Platform.Graph;
+
+using Vibekit.Nodes.CanvasIntegration;
+using Vibekit.Nodes.Editor;
+using Vibekit.Nodes.Identity;
+using Vibekit.Nodes.Model;
+using Vibekit.Nodes.Render;
+using Vibekit.Nodes.Schema;
+
+namespace Oomfi.Platform.Render;
 
 /// <summary>
 /// Dynamic combo widget renderer for ComfyUI pins whose selected option

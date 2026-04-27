@@ -1,4 +1,4 @@
-namespace Oomfi;
+namespace Oomfi.Windows.Gallery;
 
 /// <summary>
 /// Per-instance Gallery window prefs — travels with the layout preset.

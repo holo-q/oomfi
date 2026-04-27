@@ -1,9 +1,10 @@
 using System.Reflection;
-using Vibekit.Core.Render;
-using Vibekit.Platform.Theme;
-using Vibekit.Platform.Render;
 
-namespace Oomfi;
+using Vibekit.Core.Render;
+using Vibekit.Platform.Render;
+using Vibekit.Platform.Theme;
+
+namespace Oomfi.Prefs;
 
 /// <summary>
 /// oomfi theme — color palette and style configuration.

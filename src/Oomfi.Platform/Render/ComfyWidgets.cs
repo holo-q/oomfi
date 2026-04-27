@@ -1,7 +1,11 @@
 using System.Text.RegularExpressions;
-using Vibekit.Core.Widgets;
 
-namespace Oomfi.Platform;
+using Oomfi.Platform.Graph;
+
+using Vibekit.Core.Widgets;
+using Vibekit.Nodes.Schema;
+
+namespace Oomfi.Platform.Render;
 
 /// <summary>
 /// Shared ComfyUI widget helpers for value coercion and prompt grammar.

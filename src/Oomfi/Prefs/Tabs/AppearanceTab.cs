@@ -1,7 +1,8 @@
 using System.Numerics;
+
 using Vibekit.Platform.Theme;
 
-namespace Oomfi;
+namespace Oomfi.Prefs.Tabs;
 
 /// <summary>
 /// Theme preferences — live-applied on change.

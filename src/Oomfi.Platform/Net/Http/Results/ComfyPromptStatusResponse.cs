@@ -1,6 +1,9 @@
 using System.Text.Json.Nodes;
 
-namespace Oomfi.Platform;
+using Oomfi.Platform.Net.Client;
+using Oomfi.Platform.Net.Http.Schema;
+
+namespace Oomfi.Platform.Net.Http.Results;
 
 public sealed record ComfyPromptStatusResponse(ComfyExecInfo ExecInfo, JsonObject? Extra = null)
 {

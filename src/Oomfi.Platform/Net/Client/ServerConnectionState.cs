@@ -1,4 +1,4 @@
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Net.Client;
 
 /// <summary>
 /// Server availability as observed by heartbeat + websocket transport.

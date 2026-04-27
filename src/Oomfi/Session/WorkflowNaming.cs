@@ -1,7 +1,14 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Oomfi.Platform;
+using Oomfi.Platform.Graph;
+
+using Vibekit.Nodes.Identity;
+using Vibekit.Nodes.Model;
+using Vibekit.Nodes.Schema;
+using Vibekit.Platform.Workspace;
+
+namespace Oomfi.Session;
 
 /// <summary>
 /// Resolved naming family anchored to a specific node near workflow output.

@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
-using System.IO;
 
-namespace Oomfi;
+namespace Oomfi.Windows.Gallery;
 
 /// <summary>
 /// Background directory scanner.

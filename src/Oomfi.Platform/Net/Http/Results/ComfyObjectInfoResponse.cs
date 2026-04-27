@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
 
-namespace Oomfi.Platform;
+using Oomfi.Platform.Net.Client;
+
+namespace Oomfi.Platform.Net.Http.Results;
 
 public sealed record ComfyObjectInfoResponse(
     IReadOnlyDictionary<string, JsonObject> Nodes,

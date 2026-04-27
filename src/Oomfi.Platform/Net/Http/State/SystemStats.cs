@@ -1,6 +1,9 @@
 using System.Text.Json.Nodes;
 
-namespace Oomfi.Platform;
+using Oomfi.Platform.Net.Client;
+using Oomfi.Platform.Net.Http.Schema;
+
+namespace Oomfi.Platform.Net.Http.State;
 
 /// <summary>
 /// Parsed <c>GET /system_stats</c> response.

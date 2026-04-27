@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Graph;
 
 /// <summary>
 /// System.Text.Json bridge helpers for non-Comfy seams.

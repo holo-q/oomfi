@@ -1,4 +1,11 @@
-namespace Oomfi;
+using Oomfi.Platform.Ids;
+using Oomfi.Platform.Net;
+using Oomfi.Platform.Net.Http.Schema;
+using Oomfi.Platform.Net.Http.State;
+using Oomfi.Platform.Net.Runs;
+using Oomfi.Platform.Net.Ws.State;
+
+namespace Oomfi.Windows;
 
 /// <summary>Execution queue display with task management and server visibility.</summary>
 public sealed class QueueWindow : BaseWindow<OomfiApp>

@@ -1,4 +1,4 @@
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Net.Http.Results;
 
 /// <summary>
 /// Response from <c>POST /prompt</c>.

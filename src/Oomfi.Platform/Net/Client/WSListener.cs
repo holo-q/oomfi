@@ -1,6 +1,11 @@
 using System.Text.Json.Nodes;
 
-namespace Oomfi.Platform;
+using Oomfi.Platform.Ids;
+using Oomfi.Platform.Net.Media;
+using Oomfi.Platform.Net.Ws.Messages;
+using Oomfi.Platform.Net.Ws.State;
+
+namespace Oomfi.Platform.Net.Client;
 
 /// <summary>
 /// Semantic event dispatcher bridging ComfyClient WS events to the GUI.

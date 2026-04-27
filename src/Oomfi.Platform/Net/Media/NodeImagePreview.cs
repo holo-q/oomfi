@@ -1,6 +1,6 @@
 using Vibekit.Core.Render;
 
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Net.Media;
 
 /// <summary>One decoded preview for a node-image pin: texture + source metadata.</summary>
 public sealed class NodeImagePreview : IDisposable

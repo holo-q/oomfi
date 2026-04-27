@@ -1,4 +1,4 @@
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Render;
 
 /// <summary>ComfyUI parameter values are str, int, float, or bool.</summary>
 public abstract record ParamValue

@@ -1,3 +1,7 @@
+using Oomfi.Platform.Ids;
+using Oomfi.Platform.Net.Media;
+using Oomfi.Platform.Render;
+
 using Vibekit.Core.Render;
 
 // ImageArtifactStore — GUI-thread image staging for live previews and

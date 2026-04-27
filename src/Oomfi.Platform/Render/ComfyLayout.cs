@@ -1,4 +1,4 @@
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Render;
 
 /// <summary>
 /// ComfyUI node layout constants and sizing math.

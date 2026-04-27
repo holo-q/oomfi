@@ -1,6 +1,4 @@
-using Oomfi;
-
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Net.Runs;
 
 /// <summary>
 /// Shared execution-progress helper — "is there a signal worth surfacing?"

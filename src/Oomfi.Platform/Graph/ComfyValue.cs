@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Graph;
 
 /// <summary>
 /// Typed representation of ComfyUI's open JSON value space.

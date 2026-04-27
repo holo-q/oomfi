@@ -1,6 +1,6 @@
-using System.Collections.Immutable;
+using Oomfi.Platform.Net.Http.Schema;
 
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Graph;
 
 // TODO[integration]: DynamicComboOptionDef, NodeInputDef, and
 // GetResolvedInputDefault / GetDynamicComboOption helpers live in

@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
 
-namespace Oomfi.Platform;
+using Oomfi.Platform.Net.Client;
+
+namespace Oomfi.Platform.Net.Media;
 
 /// <summary>
 /// Reference to an image on the ComfyUI server (output, temp, input).

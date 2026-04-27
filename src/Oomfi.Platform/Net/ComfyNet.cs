@@ -1,11 +1,18 @@
 // Port of oomfi/app_net.py — standalone collaborator that owns the live
 // ComfyUI server lane. OomfiApp holds one AppNet via its `_net` field.
 
-using Oomfi.Platform;
+using Oomfi.Platform.Ids;
+using Oomfi.Platform.Net.Catalog;
+using Oomfi.Platform.Net.Client;
+using Oomfi.Platform.Net.Http.Results;
+using Oomfi.Platform.Net.Http.State;
+using Oomfi.Platform.Net.Media;
+using Oomfi.Platform.Net.Runs;
+using Oomfi.Platform.Net.Ws.State;
 
-using AsyncThread = Vibekit.Core.Util.AsyncThread;
+using Vibekit.Platform.Workspace;
 
-namespace Oomfi;
+namespace Oomfi.Platform.Net;
 
 /// <summary>
 /// ComfyUI management context
@@ -118,7 +125,7 @@ public sealed class ComfyNet
     // }
 
     public void AddPrompt(string prompt, string workflow, int? queueNumber = null) =>
-        AddPrompt(global::Oomfi.PromptId.From(prompt), global::Oomfi.WorkflowId.From(workflow), queueNumber);
+        AddPrompt(global::Oomfi.Platform.Ids.PromptId.From(prompt), global::Oomfi.Platform.Ids.WorkflowId.From(workflow), queueNumber);
 
     public void AddPrompt(PromptId prompt, WorkflowId workflow, int? queueNumber = null)
     {
@@ -131,7 +138,7 @@ public sealed class ComfyNet
         log.TraceEvent("history.prompt.added", $"prompt={prompt} workflow={workflow}");
     }
 
-    public PromptRun? GetRun(string? prompt) => GetRun(global::Oomfi.PromptId.FromNullable(prompt));
+    public PromptRun? GetRun(string? prompt) => GetRun(global::Oomfi.Platform.Ids.PromptId.FromNullable(prompt));
 
     public PromptRun? GetRun(PromptId? prompt) => workspace.GetRun(prompt);
 
@@ -393,7 +400,7 @@ public sealed class ComfyNet
         });
     }
 
-    public void DeleteHistoryEntry(string prompt) => DeleteHistoryEntry(global::Oomfi.PromptId.From(prompt));
+    public void DeleteHistoryEntry(string prompt) => DeleteHistoryEntry(global::Oomfi.Platform.Ids.PromptId.From(prompt));
 
     public void DeleteHistoryEntry(PromptId prompt)
     {
@@ -434,7 +441,7 @@ public sealed class ComfyNet
         }
         log.TraceEvent("server.queue.snapshot.requested", client.Address);
 
-        AsyncThread.Run(async () =>
+        Vibekit.Core.Util.AsyncThread.Run(async () =>
         {
             QueueStatus raw = await client.GetQueueAsync();
             if (!client.IsConnected)
@@ -459,7 +466,7 @@ public sealed class ComfyNet
     public void QueuePrompt(WorkflowTab tab, int count, bool front = false)
     {
         string     queueId  = Guid.NewGuid().ToString("N")[..12];
-        WorkflowId workflow = global::Oomfi.WorkflowId.From(tab.ID);
+        WorkflowId workflow = global::Oomfi.Platform.Ids.WorkflowId.From(tab.ID);
 
         List<string> missing = tab.GetMissingNodeTypes(nodeCatalog).OrderBy(s => s).ToList();
         if (missing.Count > 0)
@@ -489,7 +496,7 @@ public sealed class ComfyNet
         // INotifier?  notifier  = this.notifier;
         // Action      onRefresh = this._onRefresh;
 
-        AsyncThread.Run(async () =>
+        Vibekit.Core.Util.AsyncThread.Run(async () =>
         {
             using IDisposable span     = log.TraceSpan($"workflow.queue req={queueId}");
             int               accepted = 0;
@@ -498,7 +505,7 @@ public sealed class ComfyNet
                 ComfyQueueResponse? result = await client.QueuePromptAsync(prompt, front: front);
                 if (result is { Accepted: true })
                 {
-                    PromptId queuedPrompt = global::Oomfi.PromptId.From(result.PromptID);
+                    PromptId queuedPrompt = global::Oomfi.Platform.Ids.PromptId.From(result.PromptID);
                     accepted++;
                     workspace.AddPrompt(queuedPrompt, tab, result.Number);
                     log.TraceEvent("workflow.queue.accepted", $"req={queueId} prompt={queuedPrompt}");
@@ -537,7 +544,7 @@ public sealed class ComfyNet
     public void InterruptQueue()
     {
         log.TraceEvent("queue.interrupt.requested", $"executing={listener.isExecuting} remaining={listener.queueRemaining}");
-        AsyncThread.Run(async () =>
+        Vibekit.Core.Util.AsyncThread.Run(async () =>
         {
             await client.InterruptAsync();
             // RefreshPanels();
@@ -549,7 +556,7 @@ public sealed class ComfyNet
     public void ClearQueue()
     {
         log.TraceEvent("queue.clear.requested", $"remaining={listener.queueRemaining}");
-        AsyncThread.Run(async () =>
+        Vibekit.Core.Util.AsyncThread.Run(async () =>
         {
             await client.ClearQueueAsync();
             // RefreshPanels();
@@ -559,13 +566,13 @@ public sealed class ComfyNet
     }
 
     public void DeleteQueueItems(IReadOnlyList<string> promptIds) =>
-        DeleteQueueItems(promptIds.Select(global::Oomfi.PromptId.From).ToList());
+        DeleteQueueItems(promptIds.Select(global::Oomfi.Platform.Ids.PromptId.From).ToList());
 
     public void DeleteQueueItems(IReadOnlyList<PromptId> promptIds)
     {
         if (promptIds.Count == 0) return;
         log.TraceEvent("queue.items.remove.requested", $"count={promptIds.Count}");
-        AsyncThread.Run(async () =>
+        Vibekit.Core.Util.AsyncThread.Run(async () =>
         {
             await client.DeleteQueueItemsAsync(promptIds.Select(id => id.ToString()).ToList());
             // RefreshPanels();

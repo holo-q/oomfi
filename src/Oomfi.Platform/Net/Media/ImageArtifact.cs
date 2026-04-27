@@ -1,6 +1,6 @@
-using Oomfi.Platform;
+using Oomfi.Platform.Ids;
 
-namespace Oomfi;
+namespace Oomfi.Platform.Net.Media;
 
 /// <summary>
 /// One durable workflow image artifact metadata record.

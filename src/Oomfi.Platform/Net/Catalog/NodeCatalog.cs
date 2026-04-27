@@ -1,6 +1,13 @@
 using System.Text.Json.Nodes;
 
-namespace Oomfi.Platform;
+using Oomfi.Platform.Graph;
+using Oomfi.Platform.Net.Http.Results;
+using Oomfi.Platform.Net.Http.Schema;
+
+using Vibekit.Nodes.Identity;
+using Vibekit.Nodes.Schema;
+
+namespace Oomfi.Platform.Net.Catalog;
 
 /// <summary>
 /// Registry of ComfyUI node definitions.

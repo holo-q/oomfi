@@ -1,4 +1,8 @@
-namespace Oomfi.Platform;
+using Oomfi.Platform.Ids;
+
+using Vibekit.Nodes.Identity;
+
+namespace Oomfi.Platform.Net.Media;
 
 /// <summary>
 /// Deferred "assign this image to that pin" ticket — held until the bytes

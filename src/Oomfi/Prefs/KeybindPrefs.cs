@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace Oomfi;
+namespace Oomfi.Prefs;
 
 /// <summary>
 /// Keybind overrides — only user customizations are stored. Absent keys
@@ -18,7 +18,7 @@ namespace Oomfi;
 /// accommodates chord lists. For now single-string chords cover every
 /// ported call site.
 /// </summary>
-public sealed class KeybindPrefs : Prefs
+public sealed class KeybindPrefs : Vibekit.Platform.Storage.Prefs
 {
     /// <summary>
     /// User chord overrides keyed by action id. Null value = user explicitly

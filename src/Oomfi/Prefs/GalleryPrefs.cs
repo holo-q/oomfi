@@ -1,4 +1,4 @@
-namespace Oomfi;
+namespace Oomfi.Prefs;
 
 /// <summary>
 /// App-wide Gallery config — scan directories shared across all layouts.
@@ -12,7 +12,7 @@ namespace Oomfi;
 /// Inherits <see cref="Prefs"/> so <c>PrefsRegistry.Get&lt;GalleryPrefs&gt;()</c>
 /// satisfies its <c>where T : Prefs, new()</c> constraint.
 /// </summary>
-public sealed class GalleryPrefs : Prefs
+public sealed class GalleryPrefs : Vibekit.Platform.Storage.Prefs
 {
     /// <summary>
     /// Gallery scan directories. Demoted to field: plain data bag

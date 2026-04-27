@@ -1,4 +1,8 @@
-namespace Oomfi.Platform;
+using Oomfi.Platform.Graph;
+
+using Vibekit.Nodes.Identity;
+
+namespace Oomfi.Platform.Render;
 
 /// <summary>
 /// Contract for mutation of a node's parameter set. Render surfaces

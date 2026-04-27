@@ -1,6 +1,6 @@
-using Vibekit.Canvas;
+using Vibekit.Canvas.Core;
 
-namespace Oomfi;
+namespace Oomfi.Prefs;
 
 /// <summary>
 /// Node-editor preferences. Port of Python <c>oomfi.prefs.editor_prefs.EditorPrefs</c>.
@@ -10,7 +10,7 @@ namespace Oomfi;
 /// strings are kept as strings here to match the Python domain; they are
 /// converted to the actual key lookup by <see cref="AppDndHandlers"/>.
 /// </summary>
-public sealed class EditorPrefs : Prefs
+public sealed class EditorPrefs : Vibekit.Platform.Storage.Prefs
 {
     // CanvasMousePrefs is a record with a required PanButtons positional
     // param — Python's `canvas_mouse: CanvasMousePrefs = field(default_factory=CanvasMousePrefs)`

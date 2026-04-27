@@ -1,4 +1,4 @@
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Net.Http.Schema;
 
 /// <summary>
 /// A parsed node definition from ComfyUI's /object_info endpoint.

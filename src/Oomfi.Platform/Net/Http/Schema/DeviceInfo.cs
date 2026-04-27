@@ -1,4 +1,4 @@
-namespace Oomfi.Platform;
+namespace Oomfi.Platform.Net.Http.Schema;
 
 /// <summary>
 /// A single compute device from <c>system_stats.devices[]</c>.
