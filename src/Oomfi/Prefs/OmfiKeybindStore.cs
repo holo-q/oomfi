@@ -237,7 +237,7 @@ public sealed class OmfiKeybindStore : IKeybindStore
     {
         return new Dictionary<string, ActionSpec>(StringComparer.Ordinal)
         {
-            ["reloadGui"]            = new("reloadGui", "Reload GUI", "rotate-right", "appkit", "Dev/Reload GUI"),
+            ["hotReloadNotification"] = new("hotReloadNotification", "Hot Reload Notification", "bell", "appkit", "Dev/Hot Reload Notification"),
             ["openCommandPalette"]   = new("openCommandPalette", "Command Palette", "terminal", "appkit", "View/Command Palette"),
             ["copyWindowScreenshot"] = new("copyWindowScreenshot", "Copy Window Screenshot", "camera", "appkit", "Dev/Copy Window Screenshot"),
             ["togglePerfSample"]     = new("togglePerfSample", "Toggle Perf Sample", "gauge", "appkit", "Dev/Toggle Perf Sample"),

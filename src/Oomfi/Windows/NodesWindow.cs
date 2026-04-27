@@ -224,8 +224,8 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
             // Vibekit's NodeEditorWidget ctor is
             // (editorId, model, renderer?, settingsFile, undo?, fontSource?).
             // The editor id scopes per-instance palette window ids etc; we
-            // anchor it to the tab so multi-tab hot-reload diagnostics stay
-            // legible in traces.
+            // anchor it to the tab so multi-tab diagnostics stay legible in
+            // traces.
             _widget = new NodeEditorWidget(
                 $"oomfi.nodes.{tabId}",
                 model,

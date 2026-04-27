@@ -39,7 +39,7 @@ using KeybindManager = Vibekit.Platform.Keybinds.KeybindManager;
 //     OomfiApp.Handlers.cs       — AppKit lifecycle hooks
 //     OomfiApp.Menu.cs           — [MenuCommand] decorated methods + tab strip
 //     OomfiApp.Layouts.cs        — layout blueprint statics + migration
-//     OomfiApp.NodeRender.cs     — node renderer refresh + editor rewire
+//     OomfiApp.NodeRender.cs     — node renderer refresh + editor connection
 //     OomfiApp.Workspace.cs      — workspace/session helpers + active workflow
 //     OomfiApp.Windows.cs        — typed window fields + CreateWindows
 //     OomfiApp.Dnd.cs            — _dnd file-drop router
@@ -297,7 +297,8 @@ public partial class OomfiApp :
     /// <summary>
     /// Re-scan keybind actions with current overrides. Stacks an app-level
     /// traced <c>escape</c> → <see cref="Quit"/> on top of the AppKit base
-    /// (F5 hot-reload + menu-keybind re-scan). Python: ``OmfiApp.reload_keybinds``.
+    /// (F5 hot-reload notification + menu-keybind re-scan). Python:
+    /// ``OmfiApp.reload_keybinds``.
     /// </summary>
     public override void ReloadKeybinds()
     {

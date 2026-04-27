@@ -181,11 +181,16 @@ public partial class OomfiApp
         notifier?.Push("Copied appearance preset literal to clipboard", 2.0);
     }
 
-    [Vibekit.Platform.Keybinds.Shortcut("c-s-r"), MenuCommand("Dev/Reload GUI", Icon = "rotate-right", EnabledWhen = nameof(DevUiEnabled))]
-    public void ReloadGui()
+    [Vibekit.Platform.Keybinds.Shortcut("c-s-r")]
+    [MenuCommand(
+        "Dev/Hot Reload Notification",
+        Icon = "bell",
+        EnabledWhen = nameof(DevUiEnabled),
+        Tooltip = "Emit the hot-reload breadcrumb without rebuilding the GUI.")]
+    public void EmitHotReloadNotification()
     {
-        TraceMenuAction("dev.reload_gui");
-        ApplyGuiHotreload();
+        TraceMenuAction("dev.hot_reload_notification");
+        NotifyHotReload();
     }
 
     /// <summary>
