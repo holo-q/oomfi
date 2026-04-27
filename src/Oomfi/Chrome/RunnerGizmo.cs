@@ -9,19 +9,16 @@ namespace Oomfi.Chrome;
 /// Nodes top-toolbar gizmo — shared titleless strip above the node canvas.
 ///
 /// The actor is one horizontal host that composes the node-tools section and
-/// the Runner section in a single strip. Keep the legacy <c>runner</c> gizmo
-/// id for now so the current app-side binding path can keep finding the
-/// host without touching OomfiApp in this lane.
+/// the Runner section in a single strip.
 ///
 /// Toolbar strips must respect normal Dear ImGui popup/menu ordering. The
 /// host belongs to vibekit so combo boxes and menus can rise above the
 /// strip instead of being buried under a local bring-to-front hack.
 ///
-/// Class was named <c>NodesTopToolbarGizmo</c> in Python with a backward
-/// compatible alias <c>RunnerGizmo = NodesTopToolbarGizmo</c>. Ported as
-/// <see cref="RunnerGizmo"/> since that's the public binding name.
+/// Class was named <c>NodesTopToolbarGizmo</c> in Python. The C# port keeps
+/// the public actor name aligned with the runner chrome it hosts.
 /// </summary>
-public class RunnerGizmo : Gizmo, IAttachableCanvasGizmo
+public sealed class RunnerGizmo : Gizmo
 {
     public new const string ID               = "runner";
     private const    string LABEL            = "Nodes Top Toolbar";
@@ -41,24 +38,11 @@ public class RunnerGizmo : Gizmo, IAttachableCanvasGizmo
     public override GizmoAnchor GizmoAnchor    => GizmoAnchor.TopBar;
     public override bool        DefaultVisible => true;
 
-    private void BindServer(ComfyNet net, NodesWindow? editor = null)
+    public void Connect(ComfyNet net, NodesWindow editor)
     {
         _net    = net;
         _runner = new RunnerGUI(net);
-        if (editor is not null) _editor = editor;
-    }
-
-    public void Attach(object target)
-    {
-        if (target is GizmoAttachArgs args)
-        {
-            IReadOnlyList<object> values                                     = args.Values;
-            if (values.Count > 0 && values[0] is ComfyNet net) BindServer(net);
-            if (values.Count > 1 && values[1] is NodesWindow editor) _editor = editor;
-            return;
-        }
-
-        if (target is ComfyNet appNet) BindServer(appNet);
+        _editor = editor;
     }
 
     private bool ShowNodeToolsSection()
@@ -144,6 +128,3 @@ public class RunnerGizmo : Gizmo, IAttachableCanvasGizmo
         }
     }
 }
-
-/// <summary>Backward-compatible alias from Python (RunnerGizmo == NodesTopToolbarGizmo).</summary>
-public sealed class NodesTopToolbarGizmo : RunnerGizmo { }

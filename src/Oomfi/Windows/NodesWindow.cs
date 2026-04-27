@@ -113,13 +113,10 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     // from state.editorSessions by RestoreLayoutState.
     private readonly Dictionary<string, EditorSessionState> _layoutEditorSessions = new();
 
-    // The C# outer window still uses OmfiBaseWindow, not CanvasWindowBase, so
-    // the gizmo actor store lives here until the canvas-host bridge lands.
-    private readonly Dictionary<string, ICanvasGizmoActor> _canvasGizmos = new()
-    {
-        [RunnerGizmo.ID] = new RunnerGizmo(),
-        ["queue"]        = new QueueGizmo()
-    };
+    // The C# outer window still uses BaseWindow, not CanvasWindowBase, so
+    // canvas chrome actors live here until the canvas-host bridge lands.
+    private readonly RunnerGizmo _runnerGizmo = new();
+    private readonly QueueGizmo  _queueGizmo  = new();
 
     // --- Node rename dialog binding -----------------------------------------
     private (INodeGraph Model, NodeKey Node, string CurrentTitle)? _pendingNodeRename;
@@ -321,29 +318,20 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
         return states;
     }
 
-    // ── Canvas gizmo attachment — used by OomfiApp.AttachEditorGizmos ─────
-
     /// <summary>
-    /// Attach a named canvas gizmo if it exposes an attach(...) seam. Used by
-    /// <see cref="OomfiApp"/> to wire the runner / queue / node-tools floating
-    /// gizmos into the shared canvas chrome actor.
+    /// Connect the canvas chrome actors to app-owned execution/workspace
+    /// state. The window owns the actors; the app provides the exact live
+    /// collaborators at construction time.
     /// </summary>
-    public bool AttachCanvasGizmo(string gizmoId, object target)
+    public void ConnectCanvasChrome(ComfyNet net, OomfiWorkspace workspace)
     {
-        if (!_canvasGizmos.TryGetValue(gizmoId, out ICanvasGizmoActor? gizmo))
-        {
-            return false;
-        }
-        if (gizmo is not IAttachableCanvasGizmo attachable) return false;
-        attachable.Attach(target);
-        return true;
+        _runnerGizmo.Connect(net, this);
+        _queueGizmo.Connect(net, workspace);
     }
-
-    public ICanvasGizmoActor? CanvasGizmo(string gizmoId) => _canvasGizmos.TryGetValue(gizmoId, out ICanvasGizmoActor? gizmo) ? gizmo : null;
 
     /// <summary>
     /// Return the window-owned routing contract for canvas chrome (top-toolbar
-    /// mode + queue placement). Read by OomfiApp during editor rewiring to
+    /// mode + queue placement). Read by OomfiApp during editor connection to
     /// trace where the shared toolbar actor is currently routed.
     /// </summary>
     public CanvasChromeRouting GetCanvasChromeRouting() => new(state.topToolbarMode, state.queuePlacement);
@@ -861,26 +849,22 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
         if (ctx is null) return;
 
         CanvasChromeRouting routing = GetCanvasChromeRouting();
-        if (routing.TopToolbarMode == TopToolbarMode.Floating &&
-            _canvasGizmos.TryGetValue(RunnerGizmo.ID, out ICanvasGizmoActor? runnerObj) &&
-            runnerObj is RunnerGizmo runner)
+        if (routing.TopToolbarMode == TopToolbarMode.Floating)
         {
-            GizmoSize? size = runner.Measure(ctx);
+            GizmoSize? size = _runnerGizmo.Measure(ctx);
             if (size is not null)
-                runner.Draw(ctx.WithBounds(
+                _runnerGizmo.Draw(ctx.WithBounds(
                     ctx.Left,
                     ctx.Right,
                     ctx.Top,
                     ctx.Top + MathF.Max(1.0f, size.Height)));
         }
 
-        if (routing.QueuePlacement == QueuePlacement.Card &&
-            _canvasGizmos.TryGetValue("queue", out ICanvasGizmoActor? queueObj) &&
-            queueObj is QueueGizmo queue)
+        if (routing.QueuePlacement == QueuePlacement.Card)
         {
-            GizmoSize? size = queue.Measure(ctx);
+            GizmoSize? size = _queueGizmo.Measure(ctx);
             if (size is not null)
-                queue.Draw(ctx.WithBounds(
+                _queueGizmo.Draw(ctx.WithBounds(
                     ctx.Right - MathF.Max(1.0f, size.Width),
                     ctx.Right,
                     ctx.Bottom - MathF.Max(1.0f, size.Height),

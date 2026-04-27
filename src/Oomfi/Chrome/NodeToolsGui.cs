@@ -43,25 +43,4 @@ public static class NodeToolsGui
         ig.EndDisabled();
     }
 
-    /// <summary>Compose the shared nodes top-toolbar strip from reusable sections.</summary>
-    public static void GuiTopToolbarStrip(
-        object? widget,
-        bool paletteVisible,
-        Action<bool> onPaletteToggle,
-        RunnerGUI? runner = null,
-        bool compact = false,
-        bool showProgress = true,
-        bool showNodeTools = true)
-    {
-        bool hasNodeTools = showNodeTools;
-        bool hasRunner    = runner is not null;
-        if (!hasNodeTools && !hasRunner) return;
-
-        if (hasNodeTools) GuiPanel(widget, paletteVisible, onPaletteToggle);
-
-        if (runner is null) return;
-        if (hasNodeTools) ig.SameLine();
-        runner.GUI_ToolbarSection(compact);
-        if (showProgress) runner.GUI_ProgressStrip();
-    }
 }

@@ -92,17 +92,6 @@ public partial class OomfiApp
         return null;
     }
 
-    private Dictionary<string, bool> AttachEditorGizmos(NodesWindow editorWnd)
-    {
-        if (net is null || workspace is null)
-            return new Dictionary<string, bool>();
-        return new Dictionary<string, bool>
-        {
-            ["runner"] = editorWnd.AttachCanvasGizmo("runner", new GizmoAttachArgs(net, editorWnd)),
-            ["queue"]  = editorWnd.AttachCanvasGizmo("queue",  new GizmoAttachArgs(net, workspace))
-        };
-    }
-
     /// <summary>
     /// Connect the long-lived NodesWindow to app-owned services. This runs at
     /// window construction or when LiveEditorWindow discovers a replacement
@@ -115,14 +104,13 @@ public partial class OomfiApp
 
         bool replacedHandle = _connectedEditorWindow is not null;
         current.OnGalleryDrop = OnGalleryDrop;
-        Dictionary<string, bool> attached = AttachEditorGizmos(current);
-        CanvasChromeRouting      routing = current.GetCanvasChromeRouting();
+        current.ConnectCanvasChrome(net, workspace);
+        CanvasChromeRouting routing = current.GetCanvasChromeRouting();
         _log.TraceEvent(
             "editor.window.connected",
             $"reason={reason} replaced={replacedHandle} " +
             $"top_toolbar={routing.TopToolbarMode} queue_placement={routing.QueuePlacement} " +
-            $"runner_attached={attached.GetValueOrDefault("runner")} " +
-            $"queue_attached={attached.GetValueOrDefault("queue")}");
+            "canvas_chrome=connected");
         _connectedEditorWindow = current;
     }
 
