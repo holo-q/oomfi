@@ -687,7 +687,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
     {
         if (WorkflowId.FromNullable(_net.workspace.Active?.ID) is not { } workflow) return null;
 
-        // Output history is protocol/media state keyed by ComfyUI node ids.
+        // Artifact history is protocol/media state keyed by ComfyUI node ids.
         // Keep the editor graph identity local until this lookup boundary.
         ImageArtifact? source = _net.workspace.GetLatestArtifact(workflow, NodeId.From(node));
         if (source is null) return null;

@@ -19,7 +19,8 @@ public sealed class ImageArtifact
     public int        width;
     public int        height;
     public string     filename = string.Empty;
-    public byte[]?    imageBytes;
+    public string     subfolder = string.Empty;
+    public string     type = "output";
     public double     createdAt = UnixNow();
 
     private static double UnixNow() => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;

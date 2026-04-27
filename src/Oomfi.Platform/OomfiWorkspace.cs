@@ -178,12 +178,11 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
         WorkflowTab tab,
         int width,
         int height,
-        string filename,
+        ImageRef image,
         PromptId? prompt = null,
-        NodeId? artifactNode = null,
-        byte[]? imageBytes = null)
+        NodeId? artifactNode = null)
     {
-        ImageArtifact entry = tab.AddArtifact(width, height, filename, prompt, artifactNode, imageBytes);
+        ImageArtifact entry = tab.AddArtifact(width, height, image, prompt, artifactNode);
         _artifactToTab[entry.artifact] = tab;
         _globalArtifactIds.Add(entry.artifact);
         if (prompt is { } promptId && !promptId.IsEmpty)
@@ -261,15 +260,15 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
         WorkflowTab? tab = GetTabForArtifact(entry.artifact) ?? this[entry.workflow];
         if (tab is null)
         {
-            _log.TraceEvent("workspace.output.select",
-                $"output={entry.artifact} result=missing");
+            _log.TraceEvent("workspace.artifact.select",
+                $"artifact={entry.artifact} result=missing");
             return false;
         }
         bool selected = tab.SelectArtifact(entry.artifact);
         if (!selected) return false;
         _selectedGlobalArtifact = entry.artifact;
         if (focusWorkflow) Activate(tab.ID);
-        _log.TraceEvent("workspace.output.select", $"workflow={tab.ID} result=selected");
+        _log.TraceEvent("workspace.artifact.select", $"workflow={tab.ID} result=selected");
         return selected;
     }
 
@@ -277,7 +276,7 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
     {
         // openWindow trace param was dropped when window-routing moved out of
         // OomfiWorkspace; keep target= as the only routing hint here.
-        _log.TraceEvent("workspace.output.reveal", $"output={entry.artifact} target={target}");
+        _log.TraceEvent("workspace.artifact.reveal", $"artifact={entry.artifact} target={target}");
         return RevealArtifact(entry.artifact);
     }
 

@@ -98,10 +98,9 @@ public class WorkflowTab : WorkspaceTab, IDisposable, INodeProvider
     public ImageArtifact AddArtifact(
         int width,
         int height,
-        string filename,
+        ImageRef image,
         PromptId? prompt = null,
-        NodeId? artifactNode = null,
-        byte[]? imageBytes = null)
+        NodeId? artifactNode = null)
     {
         ImageArtifact entry = new()
         {
@@ -111,8 +110,9 @@ public class WorkflowTab : WorkspaceTab, IDisposable, INodeProvider
             ordinal    = _nextArtifactOrdinal++,
             width      = width,
             height     = height,
-            filename   = filename,
-            imageBytes = imageBytes
+            filename   = image.Filename,
+            subfolder  = image.Subfolder,
+            type       = image.Type
         };
         artifacts.Add(entry);
         selectedArtifact = entry.artifact;
@@ -125,7 +125,7 @@ public class WorkflowTab : WorkspaceTab, IDisposable, INodeProvider
             run.lastOutputAt = entry.createdAt;
         }
 
-        _log.TraceEvent("workflow.output.added", $"workflow={ID} output={entry.artifact}");
+        _log.TraceEvent("workflow.artifact.added", $"workflow={ID} artifact={entry.artifact}");
         return entry;
     }
 
@@ -184,7 +184,7 @@ public class WorkflowTab : WorkspaceTab, IDisposable, INodeProvider
         {
             if (artifacts[i].artifact != artifact) continue;
             selectedArtifact = artifact;
-            _log.TraceEvent("workflow.output.selected", $"workflow={ID} output={artifact}");
+            _log.TraceEvent("workflow.artifact.selected", $"workflow={ID} artifact={artifact}");
             return true;
         }
         return false;

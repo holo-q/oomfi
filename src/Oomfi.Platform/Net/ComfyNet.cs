@@ -32,7 +32,7 @@ public sealed class ComfyNet
 
     public delegate void LivePreviewReceivedHandler(PromptId? prompt, byte[] data);
     public delegate void LivePreviewEndedHandler(PromptId prompt);
-    public delegate void OutputImageLoadedHandler(PromptId prompt, NodeId node, string filename, byte[] data);
+    public delegate void OutputImageLoadedHandler(PromptId prompt, NodeId node, ImageRef image, byte[] data);
     public delegate void HistoryPromptRemovedHandler(PromptId prompt);
 
     public event LivePreviewReceivedHandler? LivePreviewReceived;
@@ -293,8 +293,8 @@ public sealed class ComfyNet
                 PromptId prompt = global::Oomfi.PromptId.From(promptId);
                 NodeId   node   = global::Oomfi.NodeId.From(nodeId);
                 log.TraceEvent("workflow.output_image.loaded",
-                    $"prompt={prompt} node={node} filename={imgRef.Filename} bytes={data.Length}");
-                OutputImageLoaded?.Invoke(prompt, node, imgRef.Filename, data);
+                    $"prompt={prompt} node={node} filename={imgRef.Filename} subfolder={imgRef.Subfolder} type={imgRef.Type} bytes={data.Length}");
+                OutputImageLoaded?.Invoke(prompt, node, imgRef, data);
             }
         }
 

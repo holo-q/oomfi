@@ -20,7 +20,7 @@ public sealed class ImageArtifactStore : IDisposable
     private readonly object         _pendingLock = new();
 
     private          (PromptId? Prompt, byte[] Data)?                                   _pendingPreview;
-    private readonly List<(PromptId Prompt, NodeId Node, byte[] Data, string Filename)> _pendingImages      = [];
+    private readonly List<(PromptId Prompt, NodeId Node, ImageRef Image, byte[] Data)>  _pendingImages      = [];
     private readonly List<PromptId>                                                     _pendingRemovals    = [];
     private readonly List<PromptId>                                                     _pendingPreviewEnds = [];
     private readonly Dictionary<ArtifactId, TextureRef>                                 _artifactTextures   = new();
@@ -68,12 +68,12 @@ public sealed class ImageArtifactStore : IDisposable
         }
     }
 
-    public void StageResultImage(PromptId prompt, NodeId node, string filename, byte[] data)
+    public void StageResultImage(PromptId prompt, NodeId node, ImageRef image, byte[] data)
     {
         lock (_pendingLock)
         {
             if (_disposed) return;
-            _pendingImages.Add((prompt, node, data, filename));
+            _pendingImages.Add((prompt, node, image, data));
         }
     }
 
@@ -153,15 +153,15 @@ public sealed class ImageArtifactStore : IDisposable
             {
                 while (true)
                 {
-                    (PromptId Prompt, NodeId Node, byte[] Data, string Filename) pendingImage;
+                    (PromptId Prompt, NodeId Node, ImageRef Image, byte[] Data) pendingImage;
                     lock (_pendingLock)
                     {
                         if (_disposed || _pendingImages.Count == 0) break;
                         pendingImage = _pendingImages[0];
                         _pendingImages.RemoveAt(0);
                     }
-                    (PromptId prompt, NodeId node, byte[] data, string filename) = pendingImage;
-                    TextureRef   texture = _textures.CreateImage(data, filename);
+                    (PromptId prompt, NodeId node, ImageRef image, byte[] data) = pendingImage;
+                    TextureRef   texture = _textures.CreateImage(data, image.Filename);
                     WorkflowTab? tab     = _workspace.GetTabForPrompt(prompt) ?? _workspace.Active;
                     if (tab is not null)
                     {
@@ -169,10 +169,9 @@ public sealed class ImageArtifactStore : IDisposable
                             tab,
                             texture.Width,
                             texture.Height,
-                            filename,
+                            image,
                             prompt,
-                            node,
-                            data);
+                            node);
                         RegisterArtifactTexture(entry, texture);
                         DiscardPrompt(prompt);
                     } else
