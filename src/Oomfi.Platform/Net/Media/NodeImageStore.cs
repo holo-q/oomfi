@@ -20,10 +20,10 @@ namespace Oomfi.Platform.Net.Media;
 /// the renderer is plumbed through the typed <c>(ComfyNet, NodeEditorWidget)</c>
 /// pair. The previous shape took four <c>Func&lt;...&gt;</c> resolvers from the
 /// app shell — those have been collapsed into typed property accessors. The
-/// only remaining app-side knobs are <see cref="notifier"/> (toast channel) and
-/// <see cref="galleryDragResolver"/> (gallery drag-id → path lookup; null means
+/// only remaining app-side hooks are constructor dependencies: the toast
+/// channel and the gallery drag-id → path lookup. Null gallery lookup means
 /// gallery drops are silently ignored, which is fine until a gallery window
-/// exists to wire it).
+/// exists to wire it.
 /// </summary>
 public sealed class NodeImageStore : IDisposable
 {
@@ -35,20 +35,12 @@ public sealed class NodeImageStore : IDisposable
         ("All files", "*")
     ];
 
-    /// <summary>Toast channel for assignment + dialog feedback. Wired by the app shell.</summary>
-    public INotifier? notifier;
-
-    /// <summary>
-    /// Resolve a gallery drag-id → source image path. App-wired; null when
-    /// no gallery is active so <see cref="AssignGalleryEntry"/> graceful-falls
-    /// instead of throwing.
-    /// </summary>
-    public Func<int, string?>? galleryDragResolver;
-
-    private readonly ComfyNet         _net;
-    private readonly NodeEditorWidget _editor;
-    private readonly TextureManager   _textures;
-    private readonly object           _pendingLock = new();
+    private readonly ComfyNet            _net;
+    private readonly NodeEditorWidget    _editor;
+    private readonly TextureManager      _textures;
+    private readonly INotifier?          _notifier;
+    private readonly Func<int, string?>? _galleryDragResolver;
+    private readonly object              _pendingLock = new();
 
     private readonly Dictionary<(string FolderType, string Path), NodeImagePreview> _previews           = new();
     private readonly HashSet<(string FolderType, string Path)>                      _previewFetches     = new();
@@ -60,11 +52,18 @@ public sealed class NodeImageStore : IDisposable
     private string?                 _pendingPickerPath;
     private bool                    _disposed;
 
-    public NodeImageStore(ComfyNet net, NodeEditorWidget editor, TextureManager textures)
+    public NodeImageStore(
+        ComfyNet net,
+        NodeEditorWidget editor,
+        TextureManager textures,
+        INotifier? notifier,
+        Func<int, string?>? galleryDragResolver)
     {
-        _net      = net;
-        _editor   = editor;
-        _textures = textures;
+        _net                 = net;
+        _editor              = editor;
+        _textures            = textures;
+        _notifier            = notifier;
+        _galleryDragResolver = galleryDragResolver;
     }
 
     // Typed accessors — replace the four Func<> closures the python port
@@ -98,8 +97,6 @@ public sealed class NodeImageStore : IDisposable
         if (_disposed) return;
         _disposed = true;
         Reset();
-        notifier            = null;
-        galleryDragResolver = null;
     }
 
     public NodeImagePreview? Preview(string imagePath, string folderType = "input") =>
@@ -196,9 +193,8 @@ public sealed class NodeImageStore : IDisposable
     public void AssignGalleryEntry(NodeKey node, string pinName, int dragId)
     {
         if (_disposed) return;
-        // galleryDragResolver is wired by whoever owns gallery drag state.
         // Null = no gallery active; drop is silently ignored (graceful).
-        string? path = galleryDragResolver?.Invoke(dragId);
+        string? path = _galleryDragResolver?.Invoke(dragId);
         if (path is null) return;
         if (activeWorkflowId is not { } workflow) return;
         RouteImagePath(path, workflow, node, pinName);
@@ -404,5 +400,5 @@ public sealed class NodeImageStore : IDisposable
         PushNotify($"Assigned {assignment.ImagePath} to {assignment.PinName}", 2.5);
     }
 
-    private void PushNotify(string message, double duration) => notifier?.Push(message, duration);
+    private void PushNotify(string message, double duration) => _notifier?.Push(message, duration);
 }

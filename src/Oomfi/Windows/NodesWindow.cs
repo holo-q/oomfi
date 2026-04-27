@@ -11,7 +11,9 @@ using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 
 using Oomfi.Chrome;
+using Oomfi.Platform;
 using Oomfi.Platform.Graph;
+using Oomfi.Platform.Net;
 
 using Vibekit.Canvas.Gizmos;
 using Vibekit.Nodes.Editor;
@@ -94,9 +96,12 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     private readonly Dictionary<string, EditorSessionState> _tabSessions = new();
 
     // --- Palette sidebar state ----------------------------------------------
-    private string        _searchText = "";
-    private CategoryNode? _catTree;
+    private string              _searchText = "";
+    private CategoryNode?       _catTree;
     private NewNodeRequestInfo? _pendingCreationRequest;
+    // Activation injects the exact graph/catalog creation boundary; render and
+    // palette code must not rediscover app-level workspace or catalog singletons.
+    private Func<NodeTypeKey, Vec2, GraphNode?>? _createNode;
 
     // --- Renderer + font source ---------------------------------------------
     // `_renderer` is the ComfyUI-aware node renderer wired by OomfiApp.
@@ -120,8 +125,8 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
 
     // --- Node rename dialog binding -----------------------------------------
     private (INodeGraph Model, NodeKey Node, string CurrentTitle)? _pendingNodeRename;
-    private TraceSpanFactory?                                       _windowSpans;
-    private GizmoContext?                                           _pendingGizmoCtx;
+    private TraceSpanFactory?                                      _windowSpans;
+    private GizmoContext?                                          _pendingGizmoCtx;
 
     /// <summary>
     /// Gallery drag-to-load callback -- wired by OomfiApp to load a workflow
@@ -184,8 +189,19 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     /// (typically the app-session durable state on cold start).
     /// </summary>
     public void ActivateTab(
+        WorkflowTab tab,
+        INodeProvider nodeProvider,
+        Func<NodeTypeKey, Vec2, GraphNode?> createNode,
+        INodeRenderer? renderer = null,
+        UndoStack? undo = null,
+        EditorSessionState? restoreState = null)
+        => ActivateModel(tab.ID, tab.graph, nodeProvider, createNode, renderer, undo, restoreState);
+
+    private void ActivateModel(
         string tabId,
         WorkflowGraph model,
+        INodeProvider? nodeProvider,
+        Func<NodeTypeKey, Vec2, GraphNode?> createNode,
         INodeRenderer? renderer = null,
         UndoStack? undo = null,
         EditorSessionState? restoreState = null)
@@ -253,7 +269,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
         }
 
         _activeTabId            = tabId;
-        ConfigureWidgetInteraction(_widget, tabId, model);
+        ConfigureWidgetInteraction(_widget, nodeProvider, createNode);
         _widget.OnNodeRenameReq = OnNodeRename;
         _widget.OnNodeInfoReq   = OnNodeInfo;
         _catTree                = BuildCategoryTree(_widget.ListNodeDefs());
@@ -273,7 +289,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     public void SetModel(WorkflowGraph model, INodeRenderer? renderer = null, UndoStack? undo = null)
     {
         string tabId = string.IsNullOrEmpty(_activeTabId) ? "_default" : _activeTabId;
-        ActivateTab(tabId, model, renderer, undo);
+        ActivateModel(tabId, model, model as INodeProvider, model.AddNode, renderer, undo);
     }
 
     /// <summary>
@@ -423,7 +439,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
                 }
             }
 
-            NodeEditorWidget? widget = EnsureActiveWidget("render");
+            NodeEditorWidget? widget = _widget;
             if (widget is not null)
             {
                 using (WindowSpan("nodes.editor.prefs", "nodes.editor.prefs"))
@@ -435,8 +451,8 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
             }
             if (state.showPalette && widget is not null)
             {
-                Vec2 avail        = ig.GetContentRegionAvail();
-                float     paletteWidth = MathF.Min(PALETTE_WIDTH, avail.X * 0.4f);
+                Vec2  avail        = ig.GetContentRegionAvail();
+                float paletteWidth = MathF.Min(PALETTE_WIDTH, avail.X * 0.4f);
                 using (WindowSpan("nodes.editor.palette", "nodes.editor.palette", ("width", paletteWidth)))
                 {
                     ig.BeginChild("palette", new Vec2(paletteWidth, avail.Y), ImGuiChildFlags.Borders);
@@ -507,18 +523,6 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
         root.Children["(missing)"] = missing;
     }
 
-    private NodeEditorWidget? EnsureActiveWidget(string reason)
-    {
-        if (_widget is not null) return _widget;
-        string? wid = App.workspace.ActiveID;
-        if (wid is null) return null;
-        _trace.TraceEvent("workflow.window.rebind", $"reason={reason} workflow_id={wid}");
-        App.workspace.Activate(wid);
-        if (_widget is null)
-            _trace.TraceWarn("workflow.window.rebind.missing_widget", $"reason={reason} workflow_id={wid}");
-        return _widget;
-    }
-
     private void GuiTopToolbar()
     {
         NodeToolsGui.GuiTitle();
@@ -583,8 +587,8 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
 
         Vector2 titleSize  = ig.CalcTextSize(title);
         Vector2 detailSize = ig.CalcTextSize(detail);
-        float     boxW       = MathF.Min(windowSize.X - 24.0f, MathF.Max(titleSize.X, detailSize.X) + 44.0f);
-        float     boxH       = titleSize.Y + detailSize.Y + 30.0f;
+        float   boxW       = MathF.Min(windowSize.X - 24.0f, MathF.Max(titleSize.X, detailSize.X) + 44.0f);
+        float   boxH       = titleSize.Y + detailSize.Y + 30.0f;
         if (boxW <= 1.0f || boxH <= 1.0f) return;
 
         Vec2 boxMin = new(windowPos.X + (windowSize.X - boxW) * 0.5f, windowPos.Y + (windowSize.Y - boxH) * 0.5f);
@@ -643,7 +647,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     private void GuiPaletteSearch(NodeEditorWidget widget)
     {
         string query = _searchText.ToLowerInvariant();
-        int count = 0;
+        int    count = 0;
         foreach (NodeDef tdef in widget.EnumerateCompatibleNodeDefs(_pendingCreationRequest))
         {
             string label = string.IsNullOrEmpty(tdef.Label) ? tdef.TypeId : tdef.Label;
@@ -708,10 +712,10 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     {
         NodeEditorWidget? widget = _widget;
         if (widget is null) return;
-        NewNodeRequestInfo? request = _pendingCreationRequest;
-        Vec2 position = request?.CanvasPos ?? new Vec2(400.0f, 300.0f);
-        NodeTypeKey type = NodeTypeKey.New(typeId);
-        GraphNode? created = CreateNode(type, position);
+        NewNodeRequestInfo? request  = _pendingCreationRequest;
+        Vec2                position = request?.CanvasPos ?? new Vec2(400.0f, 300.0f);
+        NodeTypeKey         type     = NodeTypeKey.New(typeId);
+        GraphNode?          created  = CreateNode(type, position);
         if (created is not null)
         {
             _ = widget.Creation.CompleteNewNode(created.id, request);
@@ -722,41 +726,31 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
 
     private GraphNode? CreateNode(NodeTypeKey type, Vec2 position)
     {
-        INodeGraph? model = _widget?.Model;
-        if (model is null) return null;
-        return model is WorkflowGraph workflow
-            ? WorkflowNodeFactory.AddNode(workflow, App.net.nodeCatalog, type, position)
-            : model.AddNode(type, position);
+        if (_createNode is not null) return _createNode(type, position);
+        return _widget?.Model.AddNode(type, position);
     }
 
-    private INodeProvider ResolveWidgetNodeProvider(string tabId, WorkflowGraph model)
+    private void ConfigureWidgetInteraction(
+        NodeEditorWidget widget,
+        INodeProvider? nodeProvider,
+        Func<NodeTypeKey, Vec2, GraphNode?> createNode)
     {
-        if (!string.IsNullOrEmpty(tabId) &&
-            App.workspace[tabId] is { } tabById &&
-            ReferenceEquals(tabById.graph, model))
-            return tabById;
-        if (App.workspace.Active is { } activeTab && ReferenceEquals(activeTab.graph, model))
-            return activeTab;
-        return App.net.nodeCatalog;
-    }
-
-    private void ConfigureWidgetInteraction(NodeEditorWidget widget, string tabId, WorkflowGraph model)
-    {
+        _createNode = createNode;
         widget.InteractionPolicy = widget.InteractionPolicy with
         {
             EnableInternalNodePalette = false,
             EnableNodeHoverFeedback = false
         };
-        widget.NodeProvider = ResolveWidgetNodeProvider(tabId, model);
+        widget.NodeProvider            = nodeProvider;
         widget.OnNodeCreationRequested = OnNodeCreationRequested;
-        widget.OnCreateNode = CreateNode;
+        widget.OnCreateNode            = CreateNode;
     }
 
     private void OnNodeCreationRequested(NewNodeRequestInfo request)
     {
         _pendingCreationRequest = request;
-        state.showPalette = true;
-        _searchText = "";
+        state.showPalette       = true;
+        _searchText             = "";
         _trace.TraceEvent(
             "nodes.creation.requested",
             $"source_node={request.SourceNode} source_pin={request.SourcePin} " +
@@ -820,7 +814,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     public sealed class CategoryNode
     {
         public Dictionary<string, CategoryNode> Children { get; } = new();
-        public List<NodeDef>                Types    { get; } = new();
+        public List<NodeDef>                    Types    { get; } = new();
     }
 
     // ── Lifecycle ──────────────────────────────────────────────────────────
@@ -839,7 +833,8 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
         _trace.TraceEvent(
             "nodes.window.opened",
             $"active_tab={_activeTabId} has_widget={_widget is not null} palette={state.showPalette}");
-        EnsureActiveWidget("window_open");
+        if (_widget is null)
+            _trace.TraceEvent("nodes.window.empty", "reason=window_open status=awaiting_activation");
     }
 
     public override void GUI_AfterWindows()

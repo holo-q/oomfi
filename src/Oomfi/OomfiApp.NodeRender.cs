@@ -1,9 +1,8 @@
 using Oomfi.Chrome;
+using Oomfi.Platform.Graph;
 using Oomfi.Platform.Render;
 using Oomfi.Windows;
 
-using Vibekit.Canvas;
-using Vibekit.Canvas.Gizmos;
 using Vibekit.Nodes.Editor;
 
 // Node renderer + editor lifecycle wiring.
@@ -32,21 +31,23 @@ public partial class OomfiApp
     /// Build a fresh ComfyNodeRenderer wired to the live editor + server.
     ///
     /// The renderer owns NodeImageStore now (see Render/ComfyNodeRenderer.cs).
-    /// The store has two app-scoped knobs that don't belong in its
-    /// (ComfyNet, NodeEditorWidget) constructor pair: a notifier hook
-    /// for toasts, and a gallery drag-id → path resolver. Both are wired
-    /// here so the renderer's image pipeline is fully live before the
-    /// editor sees it.
+    /// The store still needs app-scoped hooks for toasts and gallery drag-id
+    /// resolution; pass them through construction so the renderer's image
+    /// pipeline is fully live before the editor sees it.
     /// </summary>
     private ComfyNodeRenderer? BuildNodeRenderer()
     {
         NodesWindow? ed = LiveEditorWindow();
         NodeEditorWidget? widget = ed?.ActiveWidget;
         if (widget is null) return null;
-        ComfyNodeRenderer renderer = new(widget, net, Textures, GetArtifactTexture, RevealArtifactEntry);
-        renderer.Images.notifier            = notifier;
-        renderer.Images.galleryDragResolver = ResolveGalleryDragPath;
-        return renderer;
+        return new ComfyNodeRenderer(
+            widget,
+            net,
+            Textures,
+            GetArtifactTexture,
+            RevealArtifactEntry,
+            notifier,
+            ResolveGalleryDragPath);
     }
 
     /// <summary>
@@ -137,8 +138,9 @@ public partial class OomfiApp
 
         NodeEditorWidget? before = current.ActiveWidget;
         current.ActivateTab(
-            tab.ID,
-            tab.graph,
+            tab,
+            tab,
+            (type, pos) => WorkflowNodeFactory.AddNode(tab.graph, net.nodeCatalog, type, pos),
             before is null ? null : _nodeRenderer,
             tab.Undo);
 

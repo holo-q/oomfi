@@ -43,11 +43,10 @@ public sealed class ComfyNodeRenderer : INodeRenderer
     private readonly Dictionary<string, (NodeDef TypeDef, NodeDragPolicy? Policy)> _dragPolicyCache     = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (NodeDef TypeDef, bool IsMissing)>         _missingTypeCache    = new(StringComparer.Ordinal);
 
-    // Image-side chrome lives on the renderer now. The store's deps
+    // Image-side chrome lives on the renderer now. The store's core deps
     // ((ComfyNet, NodeEditorWidget)) match what the renderer already owns,
-    // so it's always present once the renderer exists. App-side knobs
-    // (notifier, galleryDragResolver) are wired through the public
-    // <see cref="Images"/> accessor below.
+    // while app-owned hooks enter through this constructor so the store is
+    // fully wired before the editor sees the renderer.
     private readonly NodeImageStore _images;
 
     private readonly NodeEditorWidget _editor;
@@ -63,17 +62,19 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         ComfyNet net,
         TextureManager textures,
         Func<ArtifactId, TextureRef?> getArtifactTexture,
-        Func<ComfyRenderImage, string, bool> revealArtifactEntry)
+        Func<ComfyRenderImage, string, bool> revealArtifactEntry,
+        INotifier? notifier,
+        Func<int, string?>? galleryDragResolver)
     {
         this._editor = editor;
         _net      = net;
         _textures = textures;
         _getArtifactTexture = getArtifactTexture;
         _revealArtifactEntry = revealArtifactEntry;
-        _images   = new NodeImageStore(_net, _editor, _textures);
+        _images = new NodeImageStore(_net, _editor, _textures, notifier, galleryDragResolver);
     }
 
-    /// <summary>App-shell access to the image store (notifier + gallery wiring).</summary>
+    /// <summary>Renderer-owned LoadImage / SaveImage preview and assignment state.</summary>
     public NodeImageStore Images => _images;
 
     /// <summary>Frame-thread drain for async image-picker dialogs.</summary>
