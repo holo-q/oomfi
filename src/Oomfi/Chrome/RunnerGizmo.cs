@@ -38,7 +38,7 @@ public class RunnerGizmo : Gizmo, IAttachableCanvasGizmo
     public override GizmoAnchor GizmoAnchor    => GizmoAnchor.TopBar;
     public override bool        DefaultVisible => true;
 
-    public void SetServer(ComfyNet net, NodesWindow? editor = null)
+    private void BindServer(ComfyNet net, NodesWindow? editor = null)
     {
         _net    = net;
         _runner = new RunnerGUI(net);
@@ -50,12 +50,12 @@ public class RunnerGizmo : Gizmo, IAttachableCanvasGizmo
         if (target is GizmoAttachArgs args)
         {
             IReadOnlyList<object> values                                     = args.Values;
-            if (values.Count > 0 && values[0] is ComfyNet net) SetServer(net);
+            if (values.Count > 0 && values[0] is ComfyNet net) BindServer(net);
             if (values.Count > 1 && values[1] is NodesWindow editor) _editor = editor;
             return;
         }
 
-        if (target is ComfyNet appNet) SetServer(appNet);
+        if (target is ComfyNet appNet) BindServer(appNet);
     }
 
     private bool ShowNodeToolsSection()

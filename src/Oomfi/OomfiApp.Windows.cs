@@ -1,5 +1,3 @@
-using Vibekit.Platform.Layout;
-
 // Window construction + long-lived window slots.
 //
 // Window handles live as plain typed fields directly on `OomfiApp`, and
@@ -46,9 +44,7 @@ public partial class OomfiApp
         queue = new QueueWindow(this, net);
         AddWindow(queue);
 
-        runner = new RunnerWindow(this);
-        runner.SetServer(net);
-        AddWindow(runner);
+        AddWindow(runner = new RunnerWindow(this, net));
 
         AddWindow(drawer     = new DrawerWindow(this));
         AddWindow(bench      = new BenchWindow(this));

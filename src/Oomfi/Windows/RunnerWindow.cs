@@ -18,29 +18,19 @@ public sealed class RunnerWindow : BaseWindow<OomfiApp>
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.runner");
 
-    private ComfyNet?  _net;
-    private RunnerGUI? _runner;
+    private readonly RunnerGUI _runner;
 
     public override string  Title => "Runner";
     public override string? Icon  => null;
 
-    public RunnerWindow(OomfiApp app) : base(app) { }
-
-    public void SetServer(ComfyNet server)
+    public RunnerWindow(OomfiApp app, ComfyNet server) : base(app)
     {
-        _net    = server;
         _runner = new RunnerGUI(server);
         _log.TraceEvent("runner.window.server_set", $"address={server.Address}");
     }
 
     public override void GUI_Inside()
     {
-        RunnerGUI? runner = _runner;
-        if (runner is null)
-        {
-            ig.TextDisabled("Runner: server not set");
-            return;
-        }
-        runner.GUI();
+        _runner.GUI();
     }
 }

@@ -49,10 +49,10 @@ public sealed class QueueGizmo : Gizmo, IAttachableCanvasGizmo
         if (target is not GizmoAttachArgs args || args.Values.Count < 2) return;
         if (args.Values[0] is not ComfyNet server) return;
         if (args.Values[1] is not OomfiWorkspace workspace) return;
-        SetServer(server, workspace);
+        BindServer(server, workspace);
     }
 
-    public void SetServer(ComfyNet server, OomfiWorkspace workspace)
+    private void BindServer(ComfyNet server, OomfiWorkspace workspace)
     {
         _server    = server;
         _workspace = workspace;
