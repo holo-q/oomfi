@@ -11,10 +11,9 @@ using Vibekit.Core.Render;
 // through _nodeRenderer.DrainImages / DrainImageDialogs so the app shell no
 // longer forwards image-picker operations.
 //
-// The renderer/window artifact-history methods (GetLatestArtifact,
-// RevealArtifactEntry, RevealPrompt) stay here because they reach into workspace-owned
-// workflow artifact state that lives outside the node renderer. Artifact history
-// is still protocol/media keyed, so NodeKey crosses to NodeId only at lookup.
+// Renderer/window media verbs stay here when they need app-owned texture reads
+// or window routing. Node-local artifact lookup belongs at the renderer /
+// workspace boundary, not on OomfiApp.
 namespace Oomfi;
 
 public partial class OomfiApp
@@ -24,25 +23,6 @@ public partial class OomfiApp
     public TextureRef? GetArtifactTexture(ArtifactId artifact) => _imageArtifacts.GetArtifactTexture(artifact);
 
     public TextureRef? GetLivePreviewTexture(PromptId prompt) => _imageArtifacts.GetLivePreviewTexture(prompt);
-
-    public ComfyRenderImage? GetLatestArtifact(NodeKey node)
-    {
-        WorkflowId? workflow = ActiveWorkflow;
-        if (workflow is null) return null;
-
-        ImageArtifact? entry = workspace.GetLatestArtifact(workflow, NodeId.From(node));
-        nint textureId = entry is null
-            ? 0
-            : GetArtifactTexture(entry.artifact)?.ImGuiId ?? 0;
-        return entry is null
-            ? null
-            : new ComfyRenderImage(
-                entry,
-                entry.width,
-                entry.height,
-                entry.filename,
-                textureId);
-    }
 
     public bool RevealArtifactEntry(ComfyRenderImage image, string target)
     {
