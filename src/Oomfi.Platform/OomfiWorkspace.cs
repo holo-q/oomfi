@@ -154,7 +154,7 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
         if (statuses is not null)
             runs = runs.Where(run => statuses.Contains(run.status));
         return runs
-            .OrderByDescending(run => run.finishedAt ?? run.lastOutputAt ?? run.startedAt ?? run.queuedAt)
+            .OrderByDescending(run => run.finishedAt ?? run.lastArtifactAt ?? run.startedAt ?? run.queuedAt)
             .ToList();
     }
 
@@ -290,13 +290,13 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
         if (entry is null)
         {
             _log.TraceEvent("workspace.history.reveal",
-                $"output={artifact} result=missing");
+                $"artifact={artifact} result=missing");
             return false;
         }
         Activate(entry.workflow);
         // if (openWindow is not null) _windowset.OpenNamed(openWindow);
         _log.TraceEvent("workspace.history.reveal",
-            $"output={entry.artifact} workflow={entry.workflow} result=revealed");
+            $"artifact={entry.artifact} workflow={entry.workflow} result=revealed");
         return true;
     }
 

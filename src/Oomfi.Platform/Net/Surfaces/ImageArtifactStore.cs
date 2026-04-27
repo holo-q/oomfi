@@ -97,11 +97,11 @@ public sealed class ImageArtifactStore : IDisposable
 
     public void Drain()
     {
-        int pendingOutputCount;
+        int pendingArtifactCount;
         lock (_pendingLock)
         {
             if (_disposed) return;
-            pendingOutputCount = _pendingImages.Count;
+            pendingArtifactCount = _pendingImages.Count;
         }
         using (log.TraceSpan("oomfi.workflow_images"))
         {
@@ -149,7 +149,7 @@ public sealed class ImageArtifactStore : IDisposable
                 }
             }
 
-            using (log.TraceSpan("oomfi.workflow_images.outputs"))
+            using (log.TraceSpan("oomfi.workflow_images.artifacts"))
             {
                 while (true)
                 {
@@ -196,9 +196,9 @@ public sealed class ImageArtifactStore : IDisposable
                 }
             }
         }
-        if (pendingOutputCount > 0)
+        if (pendingArtifactCount > 0)
         {
-            log.TraceEvent("workflow_images.outputs.drained", $"count={pendingOutputCount}");
+            log.TraceEvent("workflow_images.artifacts.drained", $"count={pendingArtifactCount}");
         }
     }
 

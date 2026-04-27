@@ -18,7 +18,7 @@ public class PromptRun
     public double? startedAt;
     public double? finishedAt;
     public double? lastPreviewAt;
-    public double? lastOutputAt;
+    public double? lastArtifactAt;
     public string? errorMessage;
 
     // Pure runtime collection — accumulated as artifacts arrive for this

@@ -332,7 +332,7 @@ public class HistoryUI
     {
         string detail =
             $"surface_id={surfaceId} source={source} action={action} "
-            + $"output={entry.artifact} workflow={entry.workflow} "
+            + $"artifact={entry.artifact} workflow={entry.workflow} "
             + $"prompt={entry.prompt} node={entry.node}";
         if (shifted is not null) detail += $" shifted={shifted.Value}";
         _log.TraceEvent("history.entry.action", detail);

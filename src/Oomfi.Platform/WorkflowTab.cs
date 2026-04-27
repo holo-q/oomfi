@@ -122,7 +122,7 @@ public class WorkflowTab : WorkspaceTab, IDisposable, INodeProvider
         {
             PromptRun run = GetRun(promptId) ?? AddPrompt(promptId);
             run.artifacts.Add(entry.artifact);
-            run.lastOutputAt = entry.createdAt;
+            run.lastArtifactAt = entry.createdAt;
         }
 
         _log.TraceEvent("workflow.artifact.added", $"workflow={ID} artifact={entry.artifact}");
@@ -221,7 +221,7 @@ public class WorkflowTab : WorkspaceTab, IDisposable, INodeProvider
             selectedArtifact = artifacts.Count > 0 ? artifacts[^1].artifact : null;
         runs.Remove(prompt);
         artifactVersion++;
-        _log.TraceEvent("workflow.prompt.outputs.removed", $"workflow={ID} prompt={prompt} count={removed.Count}");
+        _log.TraceEvent("workflow.prompt.artifacts.removed", $"workflow={ID} prompt={prompt} count={removed.Count}");
         return removed;
     }
 

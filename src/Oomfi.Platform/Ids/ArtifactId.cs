@@ -1,6 +1,6 @@
 namespace Oomfi;
 
-/// <summary>Strong identity for one generated preview/output image.</summary>
+/// <summary>Strong identity for one generated image artifact.</summary>
 public readonly record struct ArtifactId(string Value)
 {
     public bool IsEmpty => string.IsNullOrEmpty(Value);
