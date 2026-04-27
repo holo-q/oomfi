@@ -42,8 +42,8 @@ public abstract record ComfyWsMessage(string Type)
                 ComfyJson.CloneObject(data["output"])),
             "status" => new StatusMessage(type,
                 data["status"] is JsonObject status
-                    ? ComfyPromptStatusResponse.FromJson(status)
-                    : ComfyPromptStatusResponse.Empty),
+                    ? ComfyPromptStatusResult.FromJson(status)
+                    : ComfyPromptStatusResult.Empty),
             "execution_start" => new ExecutionStartMessage(type,
                 ComfyJson.String(data, "prompt_id")),
             "execution_error" => new ExecutionErrorMessage(type,

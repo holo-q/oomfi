@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 
 using Oomfi.Platform.Net.Catalog;
+using Oomfi.Platform.Net.Client;
 using Oomfi.Platform.Net.Http.Schema;
 
 using SixLabors.ImageSharp;

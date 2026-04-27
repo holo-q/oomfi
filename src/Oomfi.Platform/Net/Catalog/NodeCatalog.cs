@@ -23,7 +23,7 @@ public sealed class NodeCatalog : INodeProvider
 
     public Dictionary<string, ComfyNodeDef> Defs { get; } = new();
 
-    public void LoadFromObjectInfo(ComfyObjectInfoResponse data)
+    public void LoadFromObjectInfo(ComfyObjectInfoResult data)
     {
         Defs.Clear();
         foreach ((string name, JsonObject nodeDef) in data.Nodes)

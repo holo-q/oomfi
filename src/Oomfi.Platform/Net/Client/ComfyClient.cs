@@ -208,7 +208,7 @@ public sealed class ComfyClient : IAsyncDisposable
     /// slots this prompt at the head of the queue (number = -1). Mirrors
     /// ComfyUI's Shift+click queue-at-front behavior.
     /// </summary>
-    public async Task<ComfyQueueResponse?> QueuePromptAsync(
+    public async Task<ComfyQueueResult?> QueuePromptAsync(
         IReadOnlyDictionary<string, object?> prompt,
         IReadOnlyDictionary<string, object?>? extraData = null,
         bool front = false,
@@ -222,7 +222,7 @@ public sealed class ComfyClient : IAsyncDisposable
         if (extraData is not null) body["extra_data"] = extraData;
         if (front) body["front"]                      = true;
         JsonNode? node                                = await PostJsonNodeAsync("/prompt", body, ct);
-        return node is null ? null : ComfyQueueResponse.FromJson(node);
+        return node is null ? null : ComfyQueueResult.FromJson(node);
     }
 
     /// <summary>Get current queue state (running + pending items).</summary>
@@ -241,10 +241,10 @@ public sealed class ComfyClient : IAsyncDisposable
     /// the real signal. Keep the heartbeat probe quiet unless it actually
     /// fails or changes backend lifecycle state.
     /// </summary>
-    public async Task<ComfyPromptStatusResponse?> GetPromptStatusAsync(CancellationToken ct = default)
+    public async Task<ComfyPromptStatusResult?> GetPromptStatusAsync(CancellationToken ct = default)
     {
         JsonNode? node = await GetJsonNodeAsync("/prompt", trace: false, ct: ct);
-        return node is null ? null : ComfyPromptStatusResponse.FromJson(node);
+        return node is null ? null : ComfyPromptStatusResult.FromJson(node);
     }
 
     /// <summary>Clear the entire execution queue.</summary>
@@ -263,28 +263,28 @@ public sealed class ComfyClient : IAsyncDisposable
     // HTTP API -- Object Info (node definitions)
     // ════════════════════════════════════════════════════════════════════════
 
-    public async Task<ComfyObjectInfoResponse> GetObjectInfoAsync(
+    public async Task<ComfyObjectInfoResult> GetObjectInfoAsync(
         string? nodeType = null,
         CancellationToken ct = default)
     {
         string path = nodeType is null ? "/object_info" : $"/object_info/{nodeType}";
-        return ComfyObjectInfoResponse.FromJson(await GetJsonNodeAsync(path, ct: ct));
+        return ComfyObjectInfoResult.FromJson(await GetJsonNodeAsync(path, ct: ct));
     }
 
     // ════════════════════════════════════════════════════════════════════════
     // HTTP API -- History
     // ════════════════════════════════════════════════════════════════════════
 
-    public async Task<ComfyHistoryResponse> GetHistoryAsync(
+    public async Task<ComfyHistoryResult> GetHistoryAsync(
         int? maxItems = null,
         string? promptId = null,
         CancellationToken ct = default)
     {
         if (!string.IsNullOrEmpty(promptId))
-            return ComfyHistoryResponse.FromJson(await GetJsonNodeAsync($"/history/{promptId}", ct: ct));
+            return ComfyHistoryResult.FromJson(await GetJsonNodeAsync($"/history/{promptId}", ct: ct));
         Dictionary<string, string> p             = new();
         if (maxItems is not null) p["max_items"] = maxItems.Value.ToString();
-        return ComfyHistoryResponse.FromJson(await GetJsonNodeAsync("/history", p, ct: ct));
+        return ComfyHistoryResult.FromJson(await GetJsonNodeAsync("/history", p, ct: ct));
     }
 
     public Task ClearHistoryAsync(CancellationToken ct = default)
@@ -316,7 +316,7 @@ public sealed class ComfyClient : IAsyncDisposable
     /// Upload an image to ComfyUI's input folder. Returns the server response
     /// with {name, subfolder, type} or null on failure.
     /// </summary>
-    public async Task<ComfyUploadImageResponse?> UploadImageAsync(
+    public async Task<ComfyUploadImageResult?> UploadImageAsync(
         string filename,
         byte[] imageData,
         string subfolder = "",
@@ -338,7 +338,7 @@ public sealed class ComfyClient : IAsyncDisposable
         {
             using HttpResponseMessage resp = await _http!.PostAsync($"{BaseUrl}/upload/image", form, ct);
             if ((int)resp.StatusCode == 200)
-                return ComfyUploadImageResponse.FromJson(
+                return ComfyUploadImageResult.FromJson(
                     await JsonNode.ParseAsync(await resp.Content.ReadAsStreamAsync(ct), cancellationToken: ct));
             _log.TraceErr("comfy.http.upload_image", $"status={(int)resp.StatusCode}");
             return null;
@@ -474,7 +474,7 @@ public sealed class ComfyClient : IAsyncDisposable
                     await Task.Delay(TimeSpan.FromSeconds(1), ct);
                     continue;
                 }
-                ComfyPromptStatusResponse? status = await GetPromptStatusAsync(ct);
+                ComfyPromptStatusResult? status = await GetPromptStatusAsync(ct);
                 if (status is not null)
                 {
                     MarkServerAvailable("heartbeat");

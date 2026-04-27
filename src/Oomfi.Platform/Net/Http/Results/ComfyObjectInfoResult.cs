@@ -4,15 +4,15 @@ using Oomfi.Platform.Net.Client;
 
 namespace Oomfi.Platform.Net.Http.Results;
 
-public sealed record ComfyObjectInfoResponse(
+public sealed record ComfyObjectInfoResult(
     IReadOnlyDictionary<string, JsonObject> Nodes,
     JsonObject? Extra = null)
 {
     public int Count => Nodes.Count;
 
-    public static ComfyObjectInfoResponse Empty { get; } = new(new Dictionary<string, JsonObject>(StringComparer.Ordinal));
+    public static ComfyObjectInfoResult Empty { get; } = new(new Dictionary<string, JsonObject>(StringComparer.Ordinal));
 
-    public static ComfyObjectInfoResponse FromJson(JsonNode? node)
+    public static ComfyObjectInfoResult FromJson(JsonNode? node)
     {
         JsonObject                     obj   = ComfyJson.AsObject(node);
         Dictionary<string, JsonObject> nodes = new(StringComparer.Ordinal);
@@ -29,6 +29,6 @@ public sealed record ComfyObjectInfoResponse(
                 extra[key] = value?.DeepClone();
             }
         }
-        return new ComfyObjectInfoResponse(nodes, extra.Count > 0 ? extra : null);
+        return new ComfyObjectInfoResult(nodes, extra.Count > 0 ? extra : null);
     }
 }

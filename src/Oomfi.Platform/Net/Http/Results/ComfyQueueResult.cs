@@ -4,7 +4,7 @@ using Oomfi.Platform.Net.Client;
 
 namespace Oomfi.Platform.Net.Http.Results;
 
-public sealed record ComfyQueueResponse(
+public sealed record ComfyQueueResult(
     string PromptID,
     int? Number,
     JsonObject? NodeErrors = null,
@@ -14,10 +14,10 @@ public sealed record ComfyQueueResponse(
     public bool Accepted       => !string.IsNullOrEmpty(PromptID);
     public int  NodeErrorCount => NodeErrors?.Count ?? 0;
 
-    public static ComfyQueueResponse FromJson(JsonNode? node)
+    public static ComfyQueueResult FromJson(JsonNode? node)
     {
         JsonObject obj = ComfyJson.AsObject(node);
-        return new ComfyQueueResponse(
+        return new ComfyQueueResult(
             ComfyJson.String(obj, "prompt_id"),
             obj["number"] is null ? null : ComfyJson.Int(obj, "number"),
             ComfyJson.CloneObject(obj["node_errors"]),

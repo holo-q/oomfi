@@ -187,7 +187,7 @@ public sealed class ComfyNet
 
         using (log.TraceSpan("server.hydrate", $"address={client.Address} reconnected={reconnected}"))
         {
-            ComfyObjectInfoResponse res = await client.GetObjectInfoAsync();
+            ComfyObjectInfoResult res = await client.GetObjectInfoAsync();
             if (res.Count > 0)
             {
                 nodeCatalog.LoadFromObjectInfo(res);
@@ -372,16 +372,16 @@ public sealed class ComfyNet
             return null;
         }
         string                    uploadName = Path.GetFileName(sourcePath);
-        ComfyUploadImageResponse? response   = await client.UploadImageAsync(uploadName, data, ct: ct);
-        if (response is null)
+        ComfyUploadImageResult? result     = await client.UploadImageAsync(uploadName, data, ct: ct);
+        if (result is null)
         {
             log.TraceEvent("workflow.media.upload_failed", $"path={sourcePath}");
             notifier?.Push($"Image upload failed: {uploadName}", 4.0);
             return null;
         }
-        string imagePath                    = response.Name.Length > 0 ? response.Name : uploadName;
-        string subfolder                    = response.Subfolder;
-        string folderType                   = response.Type.Length > 0 ? response.Type : "input";
+        string imagePath                    = result.Name.Length > 0 ? result.Name : uploadName;
+        string subfolder                    = result.Subfolder;
+        string folderType                   = result.Type.Length > 0 ? result.Type : "input";
         if (subfolder.Length > 0) imagePath = $"{subfolder}/{imagePath}";
         log.TraceEvent("workflow.media.uploaded",
             $"path={imagePath} folder={folderType}");
@@ -502,7 +502,7 @@ public sealed class ComfyNet
             int               accepted = 0;
             for (int i = 0; i < batch; i++)
             {
-                ComfyQueueResponse? result = await client.QueuePromptAsync(prompt, front: front);
+                ComfyQueueResult? result = await client.QueuePromptAsync(prompt, front: front);
                 if (result is { Accepted: true })
                 {
                     PromptId queuedPrompt = global::Oomfi.Platform.Ids.PromptId.From(result.PromptID);
