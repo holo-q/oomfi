@@ -42,6 +42,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
     private readonly ComfyNet         _net;
     private readonly TextureManager   _textures;
     private readonly Func<ArtifactId, TextureRef?> _getArtifactTexture;
+    private readonly Action<ComfyRenderImage, string> _revealOutputEntry;
 
     private sealed record PreviewRecord(object Source, int Width, int Height, string Filename, IntPtr TextureId);
 
@@ -49,12 +50,14 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         NodeEditorWidget editor,
         ComfyNet net,
         TextureManager textures,
-        Func<ArtifactId, TextureRef?> getArtifactTexture)
+        Func<ArtifactId, TextureRef?> getArtifactTexture,
+        Action<ComfyRenderImage, string> revealOutputEntry)
     {
         this._editor = editor;
         _net      = net;
         _textures = textures;
         _getArtifactTexture = getArtifactTexture;
+        _revealOutputEntry = revealOutputEntry;
         _images   = new NodeImageStore(_net, _editor, _textures);
     }
 
@@ -702,9 +705,17 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 
     private void RevealOutputEntry(object entry, string target)
     {
-        // _host.RevealOutputEntry(
-        //     new ComfyRenderImage(entry, 0, 0, string.Empty, IntPtr.Zero),
-        //     target);
+        if (entry is not ImageArtifact artifact) return;
+
+        nint textureId = _getArtifactTexture(artifact.artifact)?.ImGuiId ?? 0;
+        _revealOutputEntry(
+            new ComfyRenderImage(
+                artifact,
+                artifact.width,
+                artifact.height,
+                artifact.filename,
+                textureId),
+            target);
     }
 
 }

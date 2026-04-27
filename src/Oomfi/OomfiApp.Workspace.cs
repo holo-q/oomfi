@@ -54,8 +54,13 @@ public partial class OomfiApp
 
     public void SetExecutingNodes(HashSet<string> nodeIds)
     {
-        NodeEditorWidget? widget                      = editor?.ActiveWidget;
-        if (widget is not null) widget.ExecutingNodes = [..nodeIds];
+        NodeEditorWidget? widget = editor?.ActiveWidget;
+        if (widget is null) return;
+
+        HashSet<NodeKey> nodes = [];
+        foreach (string nodeId in nodeIds)
+            nodes.Add(NodeKey.From(nodeId));
+        widget.ExecutingNodes = nodes;
     }
 
     // ════════════════════════════════════════════════════════════════════
