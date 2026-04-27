@@ -1,7 +1,7 @@
 using Vibekit.Core.Render;
 
-// WorkflowOutputImages — GUI-thread image staging for live previews and
-// workflow outputs. The live instance is owned here on the app because it's
+// ImageArtifactStore — GUI-thread image staging for live previews and
+// workflow artifacts. The live instance is owned here on the app because it's
 // fed asynchronously by ComfyNet media events and drained every frame from
 // OnGui.
 //
@@ -11,27 +11,29 @@ using Vibekit.Core.Render;
 // through _nodeRenderer.DrainImages / DrainImageDialogs so the app shell no
 // longer forwards image-picker operations.
 //
-// The IComfyRenderHost output-history methods (LatestOutputForNode,
+// The IComfyRenderHost artifact-history methods (GetLatestArtifact,
 // RevealOutputEntry) stay here because they reach into workspace-owned
-// workflow output state that lives outside the node renderer. Output history
+// workflow artifact state that lives outside the node renderer. Artifact history
 // is still protocol/media keyed, so NodeKey crosses to NodeId only at lookup.
 namespace Oomfi;
 
-public partial class OomfiApp {
-    private WorkflowOutputImages _outputImages;
+public partial class OomfiApp
+{
+    private ImageArtifactStore _imageArtifacts;
 
-    public TextureRef? GetOutputTexture(OutputId output) => _outputImages.GetOutputTexture(output);
+    public TextureRef? GetArtifactTexture(ArtifactId artifact) => _imageArtifacts.GetArtifactTexture(artifact);
 
-    public TextureRef? GetLivePreviewTexture(PromptId prompt) => _outputImages.GetLivePreviewTexture(prompt);
+    public TextureRef? GetLivePreviewTexture(PromptId prompt) => _imageArtifacts.GetLivePreviewTexture(prompt);
 
-    public ComfyRenderImage? LatestOutputForNode(NodeKey node) {
+    public ComfyRenderImage? GetLatestArtifact(NodeKey node)
+    {
         WorkflowId? workflow = ActiveWorkflow;
         if (workflow is null) return null;
 
-        NodeOutput? entry = workspace.GetLatestOutput(workflow, NodeId.From(node));
+        ImageArtifact? entry = workspace.GetLatestArtifact(workflow, NodeId.From(node));
         nint textureId = entry is null
             ? 0
-            : GetOutputTexture(entry.output)?.ImGuiId ?? 0;
+            : GetArtifactTexture(entry.artifact)?.ImGuiId ?? 0;
         return entry is null
             ? null
             : new ComfyRenderImage(
@@ -42,8 +44,9 @@ public partial class OomfiApp {
                 textureId);
     }
 
-    public void RevealOutputEntry(ComfyRenderImage output, string target) {
-        if (output.Source is NodeOutput entry)
-            workspace?.RevealOutputEntry(entry, target);
+    public void RevealOutputEntry(ComfyRenderImage output, string target)
+    {
+        if (output.Source is ImageArtifact entry)
+            workspace?.RevealArtifact(entry, target);
     }
 }

@@ -39,3 +39,6 @@ Thumbs.db
 
 # ImGui auto-saved state (window positions, dock layout)
 imgui.ini
+
+# Code imported for reference and comparison
+references/

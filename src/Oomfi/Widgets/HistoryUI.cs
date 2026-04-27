@@ -4,7 +4,7 @@ namespace Oomfi.Platform;
 
 /// <summary>
 /// The exact collaborators the shared history UI needs. Keep this surface
-/// narrow: workflow-local output state lives on WorkflowTab, and all
+/// narrow: workflow-local artifact state lives on WorkflowTab, and all
 /// cross-tab routing goes through the live <see cref="OomfiWorkspace"/>.
 /// Texture lookup is an injected media-cache read so workspace does not
 /// expose renderer-owned image state.
@@ -20,25 +20,25 @@ public sealed class HistorySurfaceContext
 {
     public OomfiWorkspace    Workspace         { get; }
     public Func<WorkflowId?> GetActiveWorkflow { get; }
-    public Func<OutputId, TextureRef?> GetOutputTexture { get; }
+    public Func<ArtifactId, TextureRef?> GetArtifactTexture { get; }
 
     public HistorySurfaceContext(
         OomfiWorkspace workspace,
         Func<WorkflowId?> getActiveWorkflow,
-        Func<OutputId, TextureRef?> getOutputTexture)
+        Func<ArtifactId, TextureRef?> getArtifactTexture)
     {
         Workspace         = workspace         ?? throw new ArgumentNullException(nameof(workspace));
         GetActiveWorkflow = getActiveWorkflow ?? throw new ArgumentNullException(nameof(getActiveWorkflow));
-        GetOutputTexture  = getOutputTexture  ?? throw new ArgumentNullException(nameof(getOutputTexture));
+        GetArtifactTexture  = getArtifactTexture  ?? throw new ArgumentNullException(nameof(getArtifactTexture));
     }
 
-    public IReadOnlyList<NodeOutput> FilteredByWorkflow(WorkflowId workflow) =>
-        Workspace.EntriesForWorkflow(workflow);
+    public IReadOnlyList<ImageArtifact> FilteredByWorkflow(WorkflowId workflow) =>
+        Workspace.GetEntriesForWorkflow(workflow);
 }
 
 /// <summary>
 /// Shared history surface — same widget rendered inside the bench, the
-/// preview window, and any other panel that wants the workflow output
+/// preview window, and any other panel that wants the workflow artifact
 /// timeline. State (last scope/presentation per surface) is per-instance
 /// so multiple surfaces don't fight each other.
 /// </summary>
@@ -72,11 +72,11 @@ public class HistoryUI
         _ctx = ctx ?? throw new ArgumentNullException(nameof(ctx));
     }
 
-    public IReadOnlyList<NodeOutput> QueryEntries(string scope)
+    public IReadOnlyList<ImageArtifact> QueryEntries(string scope)
     {
         WorkflowId? workflow = scope == "workflow" ? _ctx.GetActiveWorkflow() : null;
         return workflow is not { } workflowId
-            ? _ctx.Workspace.HistoryEntries()
+            ? _ctx.Workspace.GetArtifacts()
             : _ctx.FilteredByWorkflow(workflowId);
     }
 
@@ -128,7 +128,7 @@ public class HistoryUI
         string emptyMessage,
         Action<string>? onFallbackAction)
     {
-        IReadOnlyList<NodeOutput> entries = QueryEntries(scope);
+        IReadOnlyList<ImageArtifact> entries = QueryEntries(scope);
         if (entries.Count == 0)
         {
             ImGui.TextDisabled(emptyMessage);
@@ -144,27 +144,27 @@ public class HistoryUI
 
     private void GUI_Strip(
         string surfaceId,
-        IReadOnlyList<NodeOutput> entries,
+        IReadOnlyList<ImageArtifact> entries,
         string scope,
         string primaryAction,
         string shiftAction)
     {
-        NodeOutput? selected   = GetSelectedHistoryEntry(scope, entries);
-        string?     selectedId = selected?.output;
+        ImageArtifact? selected   = GetSelectedHistoryEntry(scope, entries);
+        string?     selectedId = selected?.artifact;
 
         ImGui.BeginChild($"{surfaceId}_strip", new Vec2(0, 0));
         for (int i = 0; i < entries.Count; i++)
         {
-            NodeOutput entry = entries[i];
-            if (_ctx.GetOutputTexture(entry.output) is not { IsDisposed: false } texture ||
+            ImageArtifact entry = entries[i];
+            if (_ctx.GetArtifactTexture(entry.artifact) is not { IsDisposed: false } texture ||
                 entry.height <= 0)
                 continue;
             if (i > 0) ImGui.SameLine();
             float thumbW     = STRIP_THUMB_H * (entry.width / Math.Max(1.0f, entry.height));
-            bool  isSelected = selectedId == entry.output;
+            bool  isSelected = selectedId == entry.artifact;
             if (isSelected) ImGui.PushStyleColor(ImGuiCol.Button, new Vec4(1.0f, 1.0f, 1.0f, 0.18f));
             if (ImGui.ImageButton(
-                    $"##{surfaceId}_strip_{entry.output}",
+                    $"##{surfaceId}_strip_{entry.artifact}",
                     texture.ImGuiId,
                     new Vec2(thumbW, STRIP_THUMB_H)))
                 DispatchEntryAction(entry, primaryAction, shiftAction, surfaceId, "primary_click");
@@ -177,7 +177,7 @@ public class HistoryUI
 
     private void GUI_Table(
         string surfaceId,
-        IReadOnlyList<NodeOutput> entries,
+        IReadOnlyList<ImageArtifact> entries,
         string scope,
         string primaryAction,
         string shiftAction,
@@ -198,13 +198,13 @@ public class HistoryUI
         ImGui.TableSetupColumn("When", ImGuiTableColumnFlags.WidthFixed, 88.0f);
         ImGui.TableHeadersRow();
 
-        NodeOutput? selected   = GetSelectedHistoryEntry(scope, entries);
-        string?     selectedId = selected?.output;
+        ImageArtifact? selected   = GetSelectedHistoryEntry(scope, entries);
+        string?     selectedId = selected?.artifact;
 
         for (int i = 0; i < entries.Count; i++)
         {
-            NodeOutput entry         = entries[i];
-            string     entryId       = entry.output;
+            ImageArtifact entry         = entries[i];
+            string     entryId       = entry.artifact;
             string     workflow      = entry.workflow;
             string?    prompt        = entry.prompt;
             string     workflowLabel = GetWorkspaceLabel(WorkflowId.FromNullable(workflow));
@@ -215,7 +215,7 @@ public class HistoryUI
 
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
-            if (_ctx.GetOutputTexture(entry.output) is { IsDisposed: false } texture &&
+            if (_ctx.GetArtifactTexture(entry.artifact) is { IsDisposed: false } texture &&
                 entry.height > 0)
             {
                 float thumbW = TABLE_THUMB_H * (entry.width / Math.Max(1.0f, entry.height));
@@ -277,23 +277,23 @@ public class HistoryUI
         ImGui.EndTable();
     }
 
-    private void GUI_EntryContext(string surfaceId, NodeOutput entry)
+    private void GUI_EntryContext(string surfaceId, ImageArtifact entry)
     {
-        if (!ImGui.BeginPopupContextItem($"##{surfaceId}_ctx_{entry.output}")) return;
+        if (!ImGui.BeginPopupContextItem($"##{surfaceId}_ctx_{entry.artifact}")) return;
         if (ImGui.MenuItem("Select output"))
         {
             TraceEntryAction(surfaceId, "context_menu", "select_output", entry);
-            _ctx.Workspace.SelectOutputEntry(entry, true);
+            _ctx.Workspace.SelectArtifactEntry(entry, true);
         }
         if (ImGui.MenuItem("Show on Bench"))
         {
             TraceEntryAction(surfaceId, "context_menu", "show_on_bench", entry);
-            _ctx.Workspace.RevealOutputEntry(entry, "bench");
+            _ctx.Workspace.RevealArtifact(entry, "bench");
         }
         if (ImGui.MenuItem("Show on Preview"))
         {
             TraceEntryAction(surfaceId, "context_menu", "show_on_preview", entry);
-            _ctx.Workspace.RevealOutputEntry(entry, "preview");
+            _ctx.Workspace.RevealArtifact(entry, "preview");
         }
         if (ImGui.MenuItem("Focus workflow"))
         {
@@ -304,7 +304,7 @@ public class HistoryUI
     }
 
     private void DispatchEntryAction(
-        NodeOutput entry,
+        ImageArtifact entry,
         string primaryAction,
         string shiftAction,
         string surfaceId,
@@ -314,11 +314,11 @@ public class HistoryUI
         string action  = shifted ? shiftAction : primaryAction;
         TraceEntryAction(surfaceId, source, action, entry, shifted);
         if (action == "select_output")
-            _ctx.Workspace.SelectOutputEntry(entry, true);
+            _ctx.Workspace.SelectArtifactEntry(entry, true);
         else if (action == "show_on_bench")
-            _ctx.Workspace.RevealOutputEntry(entry, "bench");
+            _ctx.Workspace.RevealArtifact(entry, "bench");
         else if (action == "show_on_preview")
-            _ctx.Workspace.RevealOutputEntry(entry, "preview");
+            _ctx.Workspace.RevealArtifact(entry, "preview");
         else if (action == "focus_workflow")
             FocusWorkflow(entry.workflow);
     }
@@ -327,31 +327,31 @@ public class HistoryUI
         string surfaceId,
         string source,
         string action,
-        NodeOutput entry,
+        ImageArtifact entry,
         bool? shifted = null)
     {
         string detail =
             $"surface_id={surfaceId} source={source} action={action} "
-            + $"output={entry.output} workflow={entry.workflow} "
+            + $"output={entry.artifact} workflow={entry.workflow} "
             + $"prompt={entry.prompt} node={entry.node}";
         if (shifted is not null) detail += $" shifted={shifted.Value}";
         _log.TraceEvent("history.entry.action", detail);
     }
 
-    private NodeOutput? GetSelectedHistoryEntry(
+    private ImageArtifact? GetSelectedHistoryEntry(
         string scope,
-        IReadOnlyList<NodeOutput> entries)
+        IReadOnlyList<ImageArtifact> entries)
     {
         // Selection lives on the workspace, not on the raw store: it's UX
         // state, not history state. Falling back to the first entry keeps
         // the strip/table from rendering nothing on a fresh tab.
-        NodeOutput? selected = _ctx.Workspace.GetSelectedHistoryEntry(_ctx.GetActiveWorkflow());
+        ImageArtifact? selected = _ctx.Workspace.GetSelectedArtifact(_ctx.GetActiveWorkflow());
         if (scope != "workflow") return selected;
-        return entries.FirstOrDefault(entry => selected is not null && entry.output == selected.output)
+        return entries.FirstOrDefault(entry => selected is not null && entry.artifact == selected.artifact)
                ?? entries.FirstOrDefault();
     }
 
-    private string FormatEntryTooltip(NodeOutput entry)
+    private string FormatEntryTooltip(ImageArtifact entry)
     {
         string  workflowLabel = GetWorkspaceLabel(entry.workflow);
         string? prompt        = entry.prompt;

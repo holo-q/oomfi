@@ -29,7 +29,7 @@ using KeybindManager = Vibekit.Platform.Keybinds.KeybindManager;
 //     OomfiApp.Workspace.cs      — workspace/session helpers + active workflow
 //     OomfiApp.Windows.cs        — typed window fields + CreateWindows
 //     OomfiApp.Dnd.cs            — _dnd file-drop router
-//     OomfiApp.Media.cs          — workflow output images + render host surface
+//     OomfiApp.Media.cs          — image artifacts + render host surface
 namespace Oomfi;
 
 /// <summary>
@@ -71,7 +71,7 @@ public partial class OomfiApp :
     // App-singleton history surface — owns per-surface state (last scope /
     // presentation by surface_id). Instantiated in OnSetup once workspace
     // exists; consumed by HistoryWindow and any other panel
-    // that wants to render the workflow output timeline.
+    // that wants to render the workflow artifact timeline.
     public  HistoryUI                   historyUI        = null!;
     private OmfiExecutionChromeProvider _executionChrome = null!;
     private OmfiTheme?                  _theme;
@@ -104,9 +104,9 @@ public partial class OomfiApp :
     {
         _serverAddress = serverAddress;
         _loadPath      = loadPath;
-        // _outputImages lives on OomfiApp.Media.cs; the analyzer cannot prove
+        // _imageArtifacts lives on OomfiApp.Media.cs; the analyzer cannot prove
         // OnSetup runs before any consumer, so we suppress the CS8618 here.
-        _outputImages  = null!;
+        _imageArtifacts  = null!;
     }
 
     public new OomfiWorkspace workspace => (OomfiWorkspace)base.workspace;
@@ -172,18 +172,18 @@ public partial class OomfiApp :
 
         // ── Live workspace ───────────────────────────────────────────
 
-        _outputImages = new WorkflowOutputImages(workspace, Textures);
-        workspace.OutputRemoved  += _outputImages.DiscardOutput;
-        workspace.PromptRemoved  += _outputImages.DiscardPrompt;
-        workspace.WorkflowClosed += _outputImages.DiscardWorkflow;
+        _imageArtifacts = new ImageArtifactStore(workspace, Textures);
+        workspace.ArtifactRemoved  += _imageArtifacts.DiscardArtifact;
+        workspace.PromptRemoved  += _imageArtifacts.DiscardPrompt;
+        workspace.WorkflowClosed += _imageArtifacts.DiscardWorkflow;
 
         net = new ComfyNet(
             Prefs.Get<ServerConfig>().Address,
             workspace);
-        net.LivePreviewReceived += _outputImages.StageLivePreview;
-        net.LivePreviewEnded    += _outputImages.StageLivePreviewEnd;
-        net.OutputImageLoaded   += _outputImages.StageResultImage;
-        net.HistoryPromptRemoved += _outputImages.StagePromptRemoval;
+        net.LivePreviewReceived += _imageArtifacts.StageLivePreview;
+        net.LivePreviewEnded    += _imageArtifacts.StageLivePreviewEnd;
+        net.OutputImageLoaded   += _imageArtifacts.StageResultImage;
+        net.HistoryPromptRemoved += _imageArtifacts.StagePromptRemoval;
         net.notifier = notifier;
         workspace.nodeCatalog = net.nodeCatalog;
 
@@ -193,7 +193,7 @@ public partial class OomfiApp :
         historyUI = new HistoryUI(new HistorySurfaceContext(
             workspace,
             () => WorkflowId.FromNullable(workspace.ActiveID),
-            _outputImages.GetOutputTexture));
+            _imageArtifacts.GetArtifactTexture));
 
         _executionChrome = new OmfiExecutionChromeProvider(net);
 

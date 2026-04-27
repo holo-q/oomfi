@@ -13,14 +13,13 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
     private readonly PrefsRegistry _prefs;
     private readonly Notifier?     _notifier;
 
-    private readonly Dictionary<PromptId, WorkflowTab> _promptToTab = new();
-    private readonly Dictionary<OutputId, WorkflowTab> _outputToTab = new();
-    private readonly List<OutputId>                    _globalOutputIds = [];
+    private readonly Dictionary<PromptId, WorkflowTab>   _promptToTab       = new();
+    private readonly Dictionary<ArtifactId, WorkflowTab> _artifactToTab     = new();
+    private readonly List<ArtifactId>                    _globalArtifactIds = [];
 
-    private OutputId? _selectedGlobalOutput;
+    private ArtifactId? _selectedGlobalArtifact;
 
     private NodeCatalog? _nodeCatalog;
-
     public NodeCatalog? nodeCatalog
     {
         get => _nodeCatalog;
@@ -32,7 +31,7 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
         }
     }
 
-    public event Action<OutputId>?   OutputRemoved;
+    public event Action<ArtifactId>? ArtifactRemoved;
     public event Action<PromptId>?   PromptRemoved;
     public event Action<WorkflowId>? WorkflowClosed;
 
@@ -64,9 +63,9 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
     {
         NodeCatalog catalog = nodeCatalog ?? new NodeCatalog();
         IReadOnlyDictionary<string, NodeDef> fallbacks = Tabs
-            .FirstOrDefault(tab => ReferenceEquals(tab.graph, graph))
-            ?.FallbackTypes
-            ?? new Dictionary<string, NodeDef>(StringComparer.Ordinal);
+                                                             .FirstOrDefault(tab => ReferenceEquals(tab.graph, graph))
+                                                             ?.FallbackTypes
+                                                         ?? new Dictionary<string, NodeDef>(StringComparer.Ordinal);
         WorkflowIO.SaveWorkflow(graph, path, catalog, fallbacks);
     }
 
@@ -77,13 +76,13 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
 
     protected override void OnClosed(WorkflowTab tab)
     {
-        WorkflowId workflow = WorkflowId.From(tab.ID);
-        List<OutputId> outputs = tab.outputs.Select(entry => entry.output).ToList();
-        foreach (OutputId output in outputs)
+        WorkflowId       workflow = WorkflowId.From(tab.ID);
+        List<ArtifactId> artifacts = tab.artifacts.Select(entry => entry.artifact).ToList();
+        foreach (ArtifactId artifact in artifacts)
         {
-            _outputToTab.Remove(output);
-            _globalOutputIds.Remove(output);
-            OutputRemoved?.Invoke(output);
+            _artifactToTab.Remove(artifact);
+            _globalArtifactIds.Remove(artifact);
+            ArtifactRemoved?.Invoke(artifact);
         }
 
         foreach (PromptId prompt in _promptToTab
@@ -96,11 +95,11 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
         }
         WorkflowClosed?.Invoke(workflow);
 
-        if (_selectedGlobalOutput is { } selected && outputs.Contains(selected))
-            _selectedGlobalOutput = null;
+        if (_selectedGlobalArtifact is { } selected && artifacts.Contains(selected))
+            _selectedGlobalArtifact = null;
         base.OnClosed(tab);
         SyncGlobalSelection();
-        _log.TraceEvent("workspace.tab.media_disposed", $"id={tab.ID} outputs={outputs.Count}");
+        _log.TraceEvent("workspace.tab.media_disposed", $"id={tab.ID} artifacts={artifacts.Count}");
     }
 
     /// <summary>Open the initial tab set once startup dependencies have settled.</summary>
@@ -131,7 +130,7 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
 
     public PromptRun? GetRun(PromptId? prompt)
     {
-        WorkflowTab? tab = TabForPrompt(prompt);
+        WorkflowTab? tab = GetTabForPrompt(prompt);
         return tab?.GetRun(prompt);
     }
 
@@ -157,39 +156,39 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
             .ToList();
     }
 
-    public WorkflowTab? TabForPrompt(string? prompt) => TabForPrompt(PromptId.FromNullable(prompt));
+    public WorkflowTab? GetTabForPrompt(string? prompt) => GetTabForPrompt(PromptId.FromNullable(prompt));
 
-    public WorkflowTab? TabForPrompt(PromptId? prompt) =>
+    public WorkflowTab? GetTabForPrompt(PromptId? prompt) =>
         prompt is { } promptId && _promptToTab.TryGetValue(promptId, out WorkflowTab? tab)
             ? tab
             : null;
 
-    public WorkflowTab? TabForOutput(OutputId? output) =>
-        output is { } outputId && _outputToTab.TryGetValue(outputId, out WorkflowTab? tab)
+    public WorkflowTab? GetTabForArtifact(ArtifactId? artifact) =>
+        artifact is { } outputId && _artifactToTab.TryGetValue(outputId, out WorkflowTab? tab)
             ? tab
             : null;
 
-    public WorkflowId? WorkflowForPrompt(string? prompt) =>
-        TabForPrompt(prompt) is { } tab ? WorkflowId.From(tab.ID) : null;
+    public WorkflowId? GetWorkflowForPrompt(string? prompt) =>
+        GetTabForPrompt(prompt) is { } tab ? WorkflowId.From(tab.ID) : null;
 
     public string? GetLabel(string? wid) =>
         (wid is null ? null : this[wid]) is { } tab ? GetLabel(tab) : null;
 
-    public NodeOutput AddOutput(
+    public ImageArtifact AddArtifact(
         WorkflowTab tab,
         int width,
         int height,
         string filename,
         PromptId? prompt = null,
-        NodeId? outputNode = null,
+        NodeId? artifactNode = null,
         byte[]? imageBytes = null)
     {
-        NodeOutput entry = tab.AddOutput(width, height, filename, prompt, outputNode, imageBytes);
-        _outputToTab[entry.output] = tab;
-        _globalOutputIds.Add(entry.output);
+        ImageArtifact entry = tab.AddArtifact(width, height, filename, prompt, artifactNode, imageBytes);
+        _artifactToTab[entry.artifact] = tab;
+        _globalArtifactIds.Add(entry.artifact);
         if (prompt is { } promptId && !promptId.IsEmpty)
             _promptToTab.TryAdd(promptId, tab);
-        _selectedGlobalOutput = entry.output;
+        _selectedGlobalArtifact = entry.artifact;
         return entry;
     }
 
@@ -200,51 +199,51 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
             _promptToTab.TryAdd(promptId, tab);
     }
 
-    public IReadOnlyList<NodeOutput> EntriesForWorkflow(string? workflow) =>
-        EntriesForWorkflow(WorkflowId.FromNullable(workflow));
+    public IReadOnlyList<ImageArtifact> GetEntriesForWorkflow(string? workflow) =>
+        GetEntriesForWorkflow(WorkflowId.FromNullable(workflow));
 
-    public IReadOnlyList<NodeOutput> EntriesForWorkflow(WorkflowId? workflow)
+    public IReadOnlyList<ImageArtifact> GetEntriesForWorkflow(WorkflowId? workflow)
     {
         if (workflow is not { } workflowId) return [];
-        return this[workflowId]?.Entries() ?? [];
+        return this[workflowId]?.Artifacts ?? [];
     }
 
-    public IReadOnlyList<NodeOutput> HistoryEntries(WorkflowId? workflow = null)
+    public IReadOnlyList<ImageArtifact> GetArtifacts(WorkflowId? workflow = null)
     {
         if (workflow is { } workflowId)
-            return EntriesForWorkflow(workflowId).OrderByDescending(entry => entry.ordinal).ToList();
+            return GetEntriesForWorkflow(workflowId).OrderByDescending(entry => entry.ordinal).ToList();
 
-        List<NodeOutput> entries = [];
-        for (int i = _globalOutputIds.Count - 1; i >= 0; i--)
+        List<ImageArtifact> entries = [];
+        for (int i = _globalArtifactIds.Count - 1; i >= 0; i--)
         {
-            OutputId output = _globalOutputIds[i];
-            NodeOutput? entry = GetOutput(output);
+            ArtifactId     artifact = _globalArtifactIds[i];
+            ImageArtifact? entry    = GetArtifact(artifact);
             if (entry is not null) entries.Add(entry);
         }
         return entries;
     }
 
-    public NodeOutput? GetOutput(string? output) => GetOutput(OutputId.FromNullable(output));
+    public ImageArtifact? GetArtifact(string? artifact) => GetArtifact(ArtifactId.FromNullable(artifact));
 
-    public NodeOutput? GetOutput(OutputId? output)
+    public ImageArtifact? GetArtifact(ArtifactId? artifact)
     {
-        if (output is not { } outputId) return null;
-        return TabForOutput(outputId)?.GetOutput(outputId);
+        if (artifact is not { } artifactId) return null;
+        return GetTabForArtifact(artifactId)?.GetArtifact(artifactId);
     }
 
-    public NodeOutput? GetLatestOutput(WorkflowId? workflow, NodeId node) =>
-        workflow is { } workflowId ? this[workflowId]?.LatestOutputForNode(node) : null;
+    public ImageArtifact? GetLatestArtifact(WorkflowId? workflow, NodeId node) =>
+        workflow is { } workflowId ? this[workflowId]?.GetLatestArtifactForNode(node) : null;
 
-    public void RemoveEntriesForPrompt(PromptId prompt)
+    public void RemoveArtifactsForPrompt(PromptId prompt)
     {
-        WorkflowTab? tab = TabForPrompt(prompt);
+        WorkflowTab? tab = GetTabForPrompt(prompt);
         if (tab is null) return;
-        List<NodeOutput> removed = tab.RemoveEntriesForPrompt(prompt);
-        foreach (NodeOutput entry in removed)
+        List<ImageArtifact> removed = tab.RemoveArtifactsForPrompt(prompt);
+        foreach (ImageArtifact entry in removed)
         {
-            _outputToTab.Remove(entry.output);
-            _globalOutputIds.Remove(entry.output);
-            OutputRemoved?.Invoke(entry.output);
+            _artifactToTab.Remove(entry.artifact);
+            _globalArtifactIds.Remove(entry.artifact);
+            ArtifactRemoved?.Invoke(entry.artifact);
         }
         PromptRemoved?.Invoke(prompt);
         _promptToTab.Remove(prompt);
@@ -257,46 +256,46 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
     /// <see cref="HistoryUI"/> primary-click and context-menu paths — the name
     /// reflects the consumer-side verb (HistoryUI is the legitimate caller).
     /// </summary>
-    public bool SelectOutputEntry(NodeOutput entry, bool focusWorkflow = false)
+    public bool SelectArtifactEntry(ImageArtifact entry, bool focusWorkflow = false)
     {
-        WorkflowTab? tab = TabForOutput(entry.output) ?? this[entry.workflow];
+        WorkflowTab? tab = GetTabForArtifact(entry.artifact) ?? this[entry.workflow];
         if (tab is null)
         {
             _log.TraceEvent("workspace.output.select",
-                $"output={entry.output} result=missing");
+                $"output={entry.artifact} result=missing");
             return false;
         }
-        bool selected = tab.SelectOutput(entry.output);
+        bool selected = tab.SelectArtifact(entry.artifact);
         if (!selected) return false;
-        _selectedGlobalOutput = entry.output;
+        _selectedGlobalArtifact = entry.artifact;
         if (focusWorkflow) Activate(tab.ID);
         _log.TraceEvent("workspace.output.select", $"workflow={tab.ID} result=selected");
         return selected;
     }
 
-    public bool RevealOutputEntry(NodeOutput entry, string target = "bench")
+    public bool RevealArtifact(ImageArtifact entry, string target = "bench")
     {
         // openWindow trace param was dropped when window-routing moved out of
         // OomfiWorkspace; keep target= as the only routing hint here.
-        _log.TraceEvent("workspace.output.reveal", $"output={entry.output} target={target}");
-        return RevealHistoryEntry(entry.output);
+        _log.TraceEvent("workspace.output.reveal", $"output={entry.artifact} target={target}");
+        return RevealArtifact(entry.artifact);
     }
 
-    public bool RevealHistoryEntry(string output) => RevealHistoryEntry(OutputId.From(output));
+    public bool RevealArtifact(string artifact) => RevealArtifact(ArtifactId.From(artifact));
 
-    public bool RevealHistoryEntry(OutputId output)
+    public bool RevealArtifact(ArtifactId artifact)
     {
-        NodeOutput? entry = SelectHistoryEntry(output);
+        ImageArtifact? entry = SelectArtifact(artifact);
         if (entry is null)
         {
             _log.TraceEvent("workspace.history.reveal",
-                $"output={output} result=missing");
+                $"output={artifact} result=missing");
             return false;
         }
         Activate(entry.workflow);
         // if (openWindow is not null) _windowset.OpenNamed(openWindow);
         _log.TraceEvent("workspace.history.reveal",
-            $"output={entry.output} workflow={entry.workflow} result=revealed");
+            $"output={entry.artifact} workflow={entry.workflow} result=revealed");
         return true;
     }
 
@@ -312,76 +311,76 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
             return false;
         }
         Activate(run.workflow);
-        if (run.outputs.Count > 0)
+        if (run.artifacts.Count > 0)
         {
             _log.TraceEvent("workspace.prompt.reveal",
                 $"prompt={prompt} workflow={run.workflow} open={openWindow} " +
-                $"outputs={run.outputs.Count} result=history_entry");
-            return RevealHistoryEntry(run.outputs[^1]);
+                $"outputs={run.artifacts.Count} result=history_entry");
+            return RevealArtifact(run.artifacts[^1]);
         }
         // if (openWindow is not null) _windowset.OpenNamed(openWindow);
         _log.TraceEvent("workspace.prompt.reveal", $"prompt={prompt} workflow={run.workflow} open={openWindow} result=window_only");
         return true;
     }
 
-    public NodeOutput? GetSelectedHistoryEntry(WorkflowId? workflow = null)
+    public ImageArtifact? GetSelectedArtifact(WorkflowId? workflow = null)
     {
         if (workflow is { } workflowId)
-            return this[workflowId]?.DisplayEntry();
-        return GetOutput(_selectedGlobalOutput)
-               ?? (_globalOutputIds.Count > 0 ? GetOutput(_globalOutputIds[^1]) : null);
+            return this[workflowId]?.DisplayArtifact;
+        return GetArtifact(_selectedGlobalArtifact)
+               ?? (_globalArtifactIds.Count > 0 ? GetArtifact(_globalArtifactIds[^1]) : null);
     }
 
-    public NodeOutput? GetSelectedHistoryEntry(string? workflow) =>
-        GetSelectedHistoryEntry(WorkflowId.FromNullable(workflow));
+    public ImageArtifact? GetSelectedArtifact(string? workflow) =>
+        GetSelectedArtifact(WorkflowId.FromNullable(workflow));
 
-    public NodeOutput? SelectHistoryEntry(string? output) =>
-        SelectHistoryEntry(OutputId.FromNullable(output));
+    public ImageArtifact? SelectArtifact(string? artifact) =>
+        SelectArtifact(ArtifactId.FromNullable(artifact));
 
-    public NodeOutput? SelectHistoryEntry(OutputId? output)
+    public ImageArtifact? SelectArtifact(ArtifactId? artifact)
     {
-        NodeOutput? entry = GetOutput(output);
+        ImageArtifact? entry = GetArtifact(artifact);
         if (entry is null) return null;
-        SelectOutputEntry(entry, true);
+        SelectArtifactEntry(entry, true);
         return entry;
     }
 
-    public NodeOutput? SelectRelativeHistoryEntry(int step, WorkflowId? workflow = null)
+    public ImageArtifact? SelectArtifactRelative(int step, WorkflowId? workflow = null)
     {
-        IReadOnlyList<NodeOutput> source = workflow is null ? HistoryEntries() : EntriesForWorkflow(workflow);
-        List<NodeOutput> entries = source
+        IReadOnlyList<ImageArtifact> source = workflow is null ? GetArtifacts() : GetEntriesForWorkflow(workflow);
+        List<ImageArtifact> entries = source
             .OrderByDescending(entry => entry.ordinal)
             .ToList();
         if (entries.Count == 0) return null;
-        NodeOutput? current = GetSelectedHistoryEntry(workflow);
-        if (current is null) return SelectHistoryEntry(entries[0].output);
-        int index = entries.FindIndex(entry => entry.output == current.output);
-        if (index < 0) return SelectHistoryEntry(entries[0].output);
-        NodeOutput target = entries[Math.Max(0, Math.Min(entries.Count - 1, index + step))];
-        return SelectHistoryEntry(target.output);
+        ImageArtifact? current = GetSelectedArtifact(workflow);
+        if (current is null) return SelectArtifact(entries[0].artifact);
+        int index = entries.FindIndex(entry => entry.artifact == current.artifact);
+        if (index < 0) return SelectArtifact(entries[0].artifact);
+        ImageArtifact target = entries[Math.Max(0, Math.Min(entries.Count - 1, index + step))];
+        return SelectArtifact(target.artifact);
     }
 
-    public NodeOutput? SelectRelativeHistoryEntry(int step, string? workflow) =>
-        SelectRelativeHistoryEntry(step, WorkflowId.FromNullable(workflow));
+    public ImageArtifact? SelectArtifactRelative(int step, string? workflow) =>
+        SelectArtifactRelative(step, WorkflowId.FromNullable(workflow));
 
-    public NodeOutput? GetDisplayEntry(WorkflowId? workflow)
+    public ImageArtifact? GetDisplayArtifact(WorkflowId? workflow)
     {
         return workflow is { } workflowId
-            ? this[workflowId]?.DisplayEntry()
+            ? this[workflowId]?.DisplayArtifact
             : null;
     }
 
-    public NodeOutput? GetDisplayEntry(string? workflow) =>
-        GetDisplayEntry(WorkflowId.FromNullable(workflow));
+    public ImageArtifact? GetDisplayArtifact(string? workflow) =>
+        GetDisplayArtifact(WorkflowId.FromNullable(workflow));
 
     public PromptId? GetLivePreviewPrompt(WorkflowId? workflow) =>
-        workflow is { } workflowId ? this[workflowId]?.LatestPreviewPrompt() : null;
+        workflow is { } workflowId ? this[workflowId]?.GetLatestPreviewPrompt() : null;
 
     private void SyncGlobalSelection()
     {
-        if (_selectedGlobalOutput is { } selected && _outputToTab.ContainsKey(selected))
+        if (_selectedGlobalArtifact is { } selected && _artifactToTab.ContainsKey(selected))
             return;
-        _selectedGlobalOutput = _globalOutputIds.Count > 0 ? _globalOutputIds[^1] : null;
+        _selectedGlobalArtifact = _globalArtifactIds.Count > 0 ? _globalArtifactIds[^1] : null;
     }
 
     // /// <summary>Project the live multi-workflow session into prefs before writing.</summary>

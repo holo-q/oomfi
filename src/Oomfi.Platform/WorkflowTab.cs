@@ -8,25 +8,26 @@ public class WorkflowTab : WorkspaceTab, IDisposable, INodeProvider
     private static readonly TraceLogger _log = TraceLogger.Get(nameof(WorkflowTab));
 
     public readonly WorkflowGraph graph;
-    private readonly Dictionary<string, NodeDef> _fallbackTypes = new(StringComparer.Ordinal);
 
-    public INotifier? notifier;
+
+    public INotifier?                     notifier;
     public Action<WorkflowGraph, string>? saveWorkflow;
-    public NodeCatalog? nodeCatalog;
+    public NodeCatalog?                   nodeCatalog;
 
-    // Workflow-local output/run timeline. Cross-tab routing lives on
+    // Workflow-local artifact/run timeline. Cross-tab routing lives on
     // OomfiWorkspace; renderer texture lifetime and transient live previews are
-    // held by WorkflowOutputImages so history stays metadata-only.
-    public readonly List<NodeOutput>                outputs = [];
-    public readonly Dictionary<PromptId, PromptRun> runs    = new();
+    // held by ImageArtifactStore so history stays metadata-only.
+    public readonly List<ImageArtifact>             artifacts = [];
+    public readonly Dictionary<PromptId, PromptRun> runs      = new();
 
-    public OutputId?   selectedOutput;
-    public int         outputVersion;
+    public ArtifactId? selectedArtifact;
+    public int         artifactVersion;
 
     private string? _pendingSavePath;
-    private int     _nextOutputOrdinal;
+    private int     _nextArtifactOrdinal;
 
-    private readonly Action<Action<string>>? _saveFileDialog;
+    private readonly Action<Action<string>>?     _saveFileDialog;
+    private readonly Dictionary<string, NodeDef> _fallbackTypes = new(StringComparer.Ordinal);
 
     public WorkflowTab(WorkflowGraph graph)
     {
@@ -56,7 +57,7 @@ public class WorkflowTab : WorkspaceTab, IDisposable, INodeProvider
 
     public IReadOnlyList<NodeDef> GetNodeDefs()
     {
-        List<NodeDef> defs = nodeCatalog?.GetNodeDefs().ToList() ?? [];
+        List<NodeDef>   defs = nodeCatalog?.GetNodeDefs().ToList() ?? [];
         HashSet<string> seen = defs.Select(t => t.TypeId).ToHashSet(StringComparer.Ordinal);
         foreach ((string typeId, NodeDef def) in _fallbackTypes)
         {
@@ -83,7 +84,7 @@ public class WorkflowTab : WorkspaceTab, IDisposable, INodeProvider
         {
             prompt      = prompt,
             workflow    = WorkflowId.From(ID),
-            ordinal     = _nextOutputOrdinal++,
+            ordinal     = _nextArtifactOrdinal++,
             queueNumber = queueNumber
         };
         runs[prompt] = run;
@@ -94,50 +95,50 @@ public class WorkflowTab : WorkspaceTab, IDisposable, INodeProvider
     public PromptRun? GetRun(PromptId? prompt) =>
         prompt is not { } promptId ? null : runs.GetValueOrDefault(promptId);
 
-    public NodeOutput AddOutput(
+    public ImageArtifact AddArtifact(
         int width,
         int height,
         string filename,
         PromptId? prompt = null,
-        NodeId? outputNode = null,
+        NodeId? artifactNode = null,
         byte[]? imageBytes = null)
     {
-        NodeOutput entry = new()
+        ImageArtifact entry = new()
         {
             workflow   = WorkflowId.From(ID),
             prompt     = prompt,
-            node       = outputNode,
-            ordinal    = _nextOutputOrdinal++,
+            node       = artifactNode,
+            ordinal    = _nextArtifactOrdinal++,
             width      = width,
             height     = height,
             filename   = filename,
             imageBytes = imageBytes
         };
-        outputs.Add(entry);
-        selectedOutput = entry.output;
-        outputVersion++;
+        artifacts.Add(entry);
+        selectedArtifact = entry.artifact;
+        artifactVersion++;
 
         if (prompt is { } promptId && !promptId.IsEmpty)
         {
             PromptRun run = GetRun(promptId) ?? AddPrompt(promptId);
-            run.outputs.Add(entry.output);
+            run.artifacts.Add(entry.artifact);
             run.lastOutputAt = entry.createdAt;
         }
 
-        _log.TraceEvent("workflow.output.added", $"workflow={ID} output={entry.output}");
+        _log.TraceEvent("workflow.output.added", $"workflow={ID} output={entry.artifact}");
         return entry;
     }
 
     public void RecordLivePreview(PromptId? prompt, double createdAt)
     {
-        outputVersion++;
+        artifactVersion++;
         if (prompt is { } promptId && GetRun(promptId) is { } run)
             run.lastPreviewAt = createdAt;
 
         _log.TraceEvent("workflow.preview.recorded", $"workflow={ID} prompt={prompt}");
     }
 
-    public PromptId? LatestRunningPrompt()
+    public PromptId? GetLatestRunningPrompt()
     {
         PromptRun? latest = null;
         foreach (PromptRun run in runs.Values)
@@ -149,7 +150,7 @@ public class WorkflowTab : WorkspaceTab, IDisposable, INodeProvider
         return latest?.prompt;
     }
 
-    public PromptId? LatestPreviewPrompt()
+    public PromptId? GetLatestPreviewPrompt()
     {
         PromptRun? latest = null;
         foreach (PromptRun run in runs.Values)
@@ -161,63 +162,65 @@ public class WorkflowTab : WorkspaceTab, IDisposable, INodeProvider
         return latest?.prompt;
     }
 
-    public IReadOnlyList<NodeOutput> Entries() => outputs;
+    public IReadOnlyList<ImageArtifact> Artifacts => artifacts;
 
-    public NodeOutput? DisplayEntry() =>
-        SelectedOutput() ?? (outputs.Count > 0 ? outputs[^1] : null);
+    public ImageArtifact? DisplayArtifact => SelectedArtifact ?? (artifacts.Count > 0 ? artifacts[^1] : null);
 
-    public NodeOutput? SelectedOutput()
+    public ImageArtifact? SelectedArtifact
     {
-        if (selectedOutput is { } selected)
-            for (int i = outputs.Count - 1; i >= 0; i--)
-                if (outputs[i].output == selected)
-                    return outputs[i];
-        return null;
+        get
+        {
+            if (selectedArtifact is null) return null;
+            for (int i = artifacts.Count - 1; i >= 0; i--)
+                if (artifacts[i].artifact == selectedArtifact)
+                    return artifacts[i];
+            return null;
+        }
     }
 
-    public bool SelectOutput(OutputId output)
+    public bool SelectArtifact(ArtifactId artifact)
     {
-        for (int i = 0; i < outputs.Count; i++)
+        for (int i = 0; i < artifacts.Count; i++)
         {
-            if (outputs[i].output != output) continue;
-            selectedOutput = output;
-            _log.TraceEvent("workflow.output.selected", $"workflow={ID} output={output}");
+            if (artifacts[i].artifact != artifact) continue;
+            selectedArtifact = artifact;
+            _log.TraceEvent("workflow.output.selected", $"workflow={ID} output={artifact}");
             return true;
         }
         return false;
     }
 
-    public NodeOutput? GetOutput(OutputId output)
+    public ImageArtifact? GetArtifact(ArtifactId artifact)
     {
-        for (int i = outputs.Count - 1; i >= 0; i--)
-            if (outputs[i].output == output)
-                return outputs[i];
+        for (int i = artifacts.Count - 1; i >= 0; i--)
+            if (artifacts[i].artifact == artifact)
+                return artifacts[i];
         return null;
     }
 
-    public NodeOutput? LatestOutputForNode(NodeId node)
+    public ImageArtifact? GetLatestArtifactForNode(NodeId node)
     {
-        for (int i = outputs.Count - 1; i >= 0; i--)
-            if (outputs[i].node == node)
-                return outputs[i];
+        for (int i = artifacts.Count - 1; i >= 0; i--)
+            if (artifacts[i].node == node)
+                return artifacts[i];
         return null;
     }
 
-    internal List<NodeOutput> RemoveEntriesForPrompt(PromptId prompt)
+    internal List<ImageArtifact> RemoveArtifactsForPrompt(PromptId prompt)
     {
-        List<NodeOutput> removed = outputs.Where(entry => entry.prompt == prompt).ToList();
+        List<ImageArtifact> removed = artifacts.Where(entry => entry.prompt == prompt).ToList();
         if (removed.Count == 0)
         {
             runs.Remove(prompt);
             return removed;
         }
 
-        HashSet<OutputId> doomed = removed.Select(entry => entry.output).ToHashSet();
-        outputs.RemoveAll(entry => doomed.Contains(entry.output));
-        if (selectedOutput is { } selected && doomed.Contains(selected))
-            selectedOutput = outputs.Count > 0 ? outputs[^1].output : null;
+        HashSet<ArtifactId> doomed = removed.Select(entry => entry.artifact).ToHashSet();
+        artifacts.RemoveAll(entry => doomed.Contains(entry.artifact));
+        if (selectedArtifact is { } selected && doomed.Contains(selected))
+            selectedArtifact = artifacts.Count > 0 ? artifacts[^1].artifact : null;
         runs.Remove(prompt);
-        outputVersion++;
+        artifactVersion++;
         _log.TraceEvent("workflow.prompt.outputs.removed", $"workflow={ID} prompt={prompt} count={removed.Count}");
         return removed;
     }
@@ -288,10 +291,10 @@ public class WorkflowTab : WorkspaceTab, IDisposable, INodeProvider
 
     public void Dispose()
     {
-        outputs.Clear();
+        artifacts.Clear();
         runs.Clear();
-        selectedOutput = null;
-        outputVersion++;
+        selectedArtifact = null;
+        artifactVersion++;
     }
 
     // ════════════════════════════════════════════════════════════════════

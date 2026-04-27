@@ -3,7 +3,7 @@ using Vibekit.Core.Render;
 namespace Oomfi.Platform;
 
 /// <summary>
-/// GUI-thread image staging for live previews and workflow outputs.
+/// GUI-thread image staging for live previews and workflow artifacts.
 ///
 /// ComfyNet emits server media bytes; this actor converts those bytes into
 /// renderer textures through Vibekit's app-scoped TextureManager. It owns the
@@ -11,7 +11,7 @@ namespace Oomfi.Platform;
 /// does not fetch from ComfyUI, assign LoadImage node params, or own
 /// gallery/picker state.
 /// </summary>
-public sealed class WorkflowOutputImages : IDisposable
+public sealed class ImageArtifactStore : IDisposable
 {
     private static readonly TraceLogger log = TraceLogger.Get("oomfi.workflow_images");
 
@@ -19,15 +19,15 @@ public sealed class WorkflowOutputImages : IDisposable
     private readonly TextureManager _textures;
     private readonly object         _pendingLock = new();
 
-    private (PromptId? Prompt, byte[] Data)? _pendingPreview;
-    private readonly List<(PromptId Prompt, NodeId Node, byte[] Data, string Filename)> _pendingImages = [];
-    private readonly List<PromptId> _pendingRemovals = [];
-    private readonly List<PromptId> _pendingPreviewEnds = [];
-    private readonly Dictionary<OutputId, TextureRef> _outputTextures = new();
-    private readonly Dictionary<PromptId, (WorkflowId Workflow, TextureRef Texture)> _livePreviews = new();
-    private bool _disposed;
+    private          (PromptId? Prompt, byte[] Data)?                                   _pendingPreview;
+    private readonly List<(PromptId Prompt, NodeId Node, byte[] Data, string Filename)> _pendingImages      = [];
+    private readonly List<PromptId>                                                     _pendingRemovals    = [];
+    private readonly List<PromptId>                                                     _pendingPreviewEnds = [];
+    private readonly Dictionary<ArtifactId, TextureRef>                                 _artifactTextures   = new();
+    private readonly Dictionary<PromptId, (WorkflowId Workflow, TextureRef Texture)>    _livePreviews       = new();
+    private          bool                                                               _disposed;
 
-    public WorkflowOutputImages(OomfiWorkspace workspace, TextureManager textures)
+    public ImageArtifactStore(OomfiWorkspace workspace, TextureManager textures)
     {
         _workspace = workspace;
         _textures  = textures;
@@ -43,9 +43,9 @@ public sealed class WorkflowOutputImages : IDisposable
             _pendingPreviewEnds.Clear();
         }
 
-        foreach (TextureRef texture in _outputTextures.Values)
+        foreach (TextureRef texture in _artifactTextures.Values)
             texture.Dispose();
-        _outputTextures.Clear();
+        _artifactTextures.Clear();
 
         foreach (var preview in _livePreviews.Values)
             preview.Texture.Dispose();
@@ -116,7 +116,7 @@ public sealed class WorkflowOutputImages : IDisposable
                         prompt = _pendingRemovals[0];
                         _pendingRemovals.RemoveAt(0);
                     }
-                    _workspace.RemoveEntriesForPrompt(prompt);
+                    _workspace.RemoveArtifactsForPrompt(prompt);
                     DiscardPrompt(prompt);
                 }
             }
@@ -127,14 +127,14 @@ public sealed class WorkflowOutputImages : IDisposable
                 lock (_pendingLock)
                 {
                     if (_disposed) return;
-                    pendingPreview = _pendingPreview;
+                    pendingPreview  = _pendingPreview;
                     _pendingPreview = null;
                 }
                 if (pendingPreview.HasValue)
                 {
                     (PromptId? prompt, byte[] data) = pendingPreview.Value;
-                    TextureRef texture = _textures.CreateImage(data, "live_preview");
-                    WorkflowTab? tab = _workspace.TabForPrompt(prompt) ?? _workspace.Active;
+                    TextureRef   texture = _textures.CreateImage(data, "live_preview");
+                    WorkflowTab? tab     = _workspace.GetTabForPrompt(prompt) ?? _workspace.Active;
                     if (tab is not null)
                     {
                         PromptId? resolvedPrompt = ResolvePreviewPrompt(tab, prompt);
@@ -161,11 +161,11 @@ public sealed class WorkflowOutputImages : IDisposable
                         _pendingImages.RemoveAt(0);
                     }
                     (PromptId prompt, NodeId node, byte[] data, string filename) = pendingImage;
-                    TextureRef texture = _textures.CreateImage(data, filename);
-                    WorkflowTab? tab = _workspace.TabForPrompt(prompt) ?? _workspace.Active;
+                    TextureRef   texture = _textures.CreateImage(data, filename);
+                    WorkflowTab? tab     = _workspace.GetTabForPrompt(prompt) ?? _workspace.Active;
                     if (tab is not null)
                     {
-                        NodeOutput entry = _workspace.AddOutput(
+                        ImageArtifact entry = _workspace.AddArtifact(
                             tab,
                             texture.Width,
                             texture.Height,
@@ -173,7 +173,7 @@ public sealed class WorkflowOutputImages : IDisposable
                             prompt,
                             node,
                             data);
-                        RegisterOutputTexture(entry, texture);
+                        RegisterArtifactTexture(entry, texture);
                         DiscardPrompt(prompt);
                     } else
                     {
@@ -203,8 +203,8 @@ public sealed class WorkflowOutputImages : IDisposable
         }
     }
 
-    public TextureRef? GetOutputTexture(OutputId output) =>
-        !_disposed && _outputTextures.TryGetValue(output, out TextureRef? texture) && !texture.IsDisposed
+    public TextureRef? GetArtifactTexture(ArtifactId artifact) =>
+        !_disposed && _artifactTextures.TryGetValue(artifact, out TextureRef? texture) && !texture.IsDisposed
             ? texture
             : null;
 
@@ -213,9 +213,9 @@ public sealed class WorkflowOutputImages : IDisposable
             ? preview.Texture
             : null;
 
-    public void DiscardOutput(OutputId output)
+    public void DiscardArtifact(ArtifactId artifact)
     {
-        if (!_outputTextures.Remove(output, out TextureRef? texture)) return;
+        if (!_artifactTextures.Remove(artifact, out TextureRef? texture)) return;
         texture.Dispose();
     }
 
@@ -229,25 +229,25 @@ public sealed class WorkflowOutputImages : IDisposable
     {
         foreach (KeyValuePair<PromptId, (WorkflowId Workflow, TextureRef Texture)> pair in _livePreviews.ToList())
         {
-            PromptId prompt = pair.Key;
-            var preview = pair.Value;
+            PromptId prompt  = pair.Key;
+            var      preview = pair.Value;
             if (preview.Workflow != workflow) continue;
             _livePreviews.Remove(prompt);
             preview.Texture.Dispose();
         }
     }
 
-    private void RegisterOutputTexture(NodeOutput entry, TextureRef texture)
+    private void RegisterArtifactTexture(ImageArtifact entry, TextureRef texture)
     {
-        if (_outputTextures.Remove(entry.output, out TextureRef? oldTexture))
+        if (_artifactTextures.Remove(entry.artifact, out TextureRef? oldTexture))
             oldTexture.Dispose();
-        _outputTextures[entry.output] = texture;
+        _artifactTextures[entry.artifact] = texture;
     }
 
     private PromptId? ResolvePreviewPrompt(WorkflowTab tab, PromptId? prompt)
     {
         if (prompt is { IsEmpty: false } promptId) return promptId;
-        return tab.LatestRunningPrompt();
+        return tab.GetLatestRunningPrompt();
     }
 
     private void SetLivePreview(WorkflowTab tab, PromptId prompt, TextureRef texture)

@@ -67,7 +67,7 @@ public partial class OomfiApp
             _nodeRenderer?.DrainImageDialogs();
         }
         _nodeRenderer?.DrainImages();
-        _outputImages?.Drain();
+        _imageArtifacts?.Drain();
     }
 
     /// <summary>
@@ -99,7 +99,7 @@ public partial class OomfiApp
         // returns when the C# port lands.
         ClearWorkflowFileState();
         _nodeRenderer?.ClearImageState();
-        _outputImages?.ClearState();
+        _imageArtifacts?.ClearState();
         store?.Prefs.SaveAll();
         _log.TraceEvent("app.lifecycle.exit.done", "session_changed=false");
     }

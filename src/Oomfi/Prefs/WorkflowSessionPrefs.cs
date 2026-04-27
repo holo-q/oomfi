@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
+
 using Oomfi.Platform;
+
 using Vibekit.Nodes;
 
 namespace Oomfi;
@@ -36,7 +38,7 @@ public sealed class WorkflowTabSessionPrefs : IEquatable<WorkflowTabSessionPrefs
     public string             TabId        { get; init; } = string.Empty;
     public string             Name         { get; init; } = string.Empty;
     public string             BirthName    { get; init; } = string.Empty;
-    public SessionNameOrigin NameOrigin   { get; init; } = SessionNameOrigin.Explicit;
+    public SessionNameOrigin  NameOrigin   { get; init; } = SessionNameOrigin.Explicit;
     public string?            SavePath     { get; init; }
     public JsonObject?        WorkflowData { get; init; }
     public EditorSessionState Editor       { get; init; } = new();
@@ -54,4 +56,3 @@ public sealed class WorkflowTabSessionPrefs : IEquatable<WorkflowTabSessionPrefs
     public override bool Equals(object? obj) => obj is WorkflowTabSessionPrefs w && Equals(w);
     public override int GetHashCode() => HashCode.Combine(TabId, Name, BirthName, NameOrigin, SavePath);
 }
-

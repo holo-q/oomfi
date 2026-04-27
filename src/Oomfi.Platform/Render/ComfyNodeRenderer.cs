@@ -41,7 +41,7 @@ public sealed class ComfyNodeRenderer : INodeRenderer
     private readonly NodeEditorWidget _editor;
     private readonly ComfyNet         _net;
     private readonly TextureManager   _textures;
-    private readonly Func<OutputId, TextureRef?> _getOutputTexture;
+    private readonly Func<ArtifactId, TextureRef?> _getArtifactTexture;
 
     private sealed record PreviewRecord(object Source, int Width, int Height, string Filename, IntPtr TextureId);
 
@@ -49,12 +49,12 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         NodeEditorWidget editor,
         ComfyNet net,
         TextureManager textures,
-        Func<OutputId, TextureRef?> getOutputTexture)
+        Func<ArtifactId, TextureRef?> getArtifactTexture)
     {
         this._editor = editor;
         _net      = net;
         _textures = textures;
-        _getOutputTexture = getOutputTexture;
+        _getArtifactTexture = getArtifactTexture;
         _images   = new NodeImageStore(_net, _editor, _textures);
     }
 
@@ -689,9 +689,9 @@ public sealed class ComfyNodeRenderer : INodeRenderer
 
         // Output history is protocol/media state keyed by ComfyUI node ids.
         // Keep the editor graph identity local until this lookup boundary.
-        NodeOutput? source = _net.workspace.GetLatestOutput(workflow, NodeId.From(node));
+        ImageArtifact? source = _net.workspace.GetLatestArtifact(workflow, NodeId.From(node));
         if (source is null) return null;
-        if (_getOutputTexture(source.output) is not { IsDisposed: false } texture) return null;
+        if (_getArtifactTexture(source.artifact) is not { IsDisposed: false } texture) return null;
         return new PreviewRecord(
             source,
             source.width,

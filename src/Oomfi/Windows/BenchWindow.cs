@@ -4,12 +4,12 @@ using Vibekit.Core.Render;
 namespace Oomfi;
 
 /// <summary>
-/// Bench window — centered media viewer for the active workflow output.
+/// Bench window — centered media viewer for the active workflow artifact.
 ///
 /// Bench is intentionally thin. The interaction model belongs to vibekit's
 /// media canvas substrate: screen-space backdrop, centered world-space image,
 /// controller-owned pan/zoom/double-click fit. Oomfi's responsibility is only
-/// selecting which workflow output is currently being shown.
+/// selecting which workflow artifact is currently being shown.
 /// </summary>
 public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
 {
@@ -34,10 +34,10 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
     {
         if (ActivePreviewTexture() is { } preview)
             return new PreviewMediaEntry(preview);
-        NodeOutput? entry = ActiveEntry();
+        ImageArtifact? entry = ActiveEntry();
         if (entry is null) return null;
-        nint texture = App.GetOutputTexture(entry.output)?.ImGuiId ?? 0;
-        return new OutputMediaEntry(entry, texture);
+        nint texture = App.GetArtifactTexture(entry.artifact)?.ImGuiId ?? 0;
+        return new ArtifactMediaEntry(entry, texture);
     }
 
     public override string? GetMediaSignature(IMediaEntry entry)
@@ -46,14 +46,14 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
         return GetMediaSignature(ActiveEntry());
     }
 
-    private NodeOutput? ActiveEntry()
+    private ImageArtifact? ActiveEntry()
     {
         WorkflowId? workflow = App.ActiveWorkflow;
-        return App.workspace.GetDisplayEntry(workflow);
+        return App.workspace.GetDisplayArtifact(workflow);
     }
 
 
-    private string? GetMediaSignature(NodeOutput? entry)
+    private string? GetMediaSignature(ImageArtifact? entry)
     {
         _ = entry;
         WorkflowId? workflow = App.ActiveWorkflow;
@@ -61,8 +61,8 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
         PromptId? preview = ActivePreviewPrompt();
         if (preview is { } prompt)
             return $"preview:{prompt}";
-        NodeOutput? selected = App.workspace.GetDisplayEntry(workflowId);
-        return selected is null ? null : $"output:{selected.output}";
+        ImageArtifact? selected = App.workspace.GetDisplayArtifact(workflowId);
+        return selected is null ? null : $"output:{selected.artifact}";
     }
 
     private void GUI_Toolbar()
@@ -70,18 +70,18 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
         GuiMediaToolbar();
 
         WorkflowId?               workflow = App.ActiveWorkflow;
-        IReadOnlyList<NodeOutput> entries  = App.workspace.EntriesForWorkflow(workflow);
+        IReadOnlyList<ImageArtifact> entries  = App.workspace.GetEntriesForWorkflow(workflow);
         if (entries.Count == 0) ig.BeginDisabled();
 
-        NodeOutput? current   = ActiveEntry();
-        string?     currentId = current?.output;
+        ImageArtifact? current   = ActiveEntry();
+        string?     currentId = current?.artifact;
         if (ig.Button("Prev"))
         {
             _log.TraceEvent(
                 "bench.toolbar.action",
                 $"action=prev workflow={workflow} current_output={currentId}");
             if (workflow is { } workflowId) App.workspace.Activate(workflowId);
-            App.workspace.SelectRelativeHistoryEntry(1, workflow);
+            App.workspace.SelectArtifactRelative(1, workflow);
         }
         ig.SameLine();
         if (ig.Button("Next"))
@@ -89,7 +89,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
             _log.TraceEvent(
                 "bench.toolbar.action",
                 $"action=next workflow={workflow} current_output={currentId}");
-            App.workspace.SelectRelativeHistoryEntry(-1, workflow);
+            App.workspace.SelectArtifactRelative(-1, workflow);
         }
 
         if (entries.Count == 0) ig.EndDisabled();
@@ -106,12 +106,12 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
         ig.Separator();
     }
 
-    private readonly struct OutputMediaEntry : IMediaEntry
+    private readonly struct ArtifactMediaEntry : IMediaEntry
     {
-        private readonly NodeOutput _entry;
+        private readonly ImageArtifact _entry;
         private readonly nint       _texture;
 
-        public OutputMediaEntry(NodeOutput entry, nint texture)
+        public ArtifactMediaEntry(ImageArtifact entry, nint texture)
         {
             _entry   = entry;
             _texture = texture;
@@ -142,7 +142,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
     private void TraceMediaTarget()
     {
         WorkflowId?  workflow  = App.ActiveWorkflow;
-        NodeOutput?  entry     = ActiveEntry();
+        ImageArtifact?  entry     = ActiveEntry();
         string?      signature = GetMediaSignature(entry);
         string?      prev      = _lastMediaSignature;
         if (prev == signature) return;
@@ -157,7 +157,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
         _log.TraceEvent(
             "bench.media.target.detail",
             $"workflow={workflow} workflow_label={workflowLabel} " +
-            $"output={entry?.output} prompt={entry?.prompt} node={entry?.node} " +
+            $"output={entry?.artifact} prompt={entry?.prompt} node={entry?.node} " +
             $"live_preview={ActivePreviewPrompt()}");
         _lastMediaSignature = signature;
     }

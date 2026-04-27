@@ -1,7 +1,7 @@
 namespace Oomfi;
 
 /// <summary>
-/// Execution/run identity shared by live preview and completed outputs.
+/// Execution/run identity shared by live preview and completed artifacts.
 ///
 /// Direct port of Python <c>oomfi.session.prompt_run.PromptRun</c>.
 /// </summary>
@@ -21,10 +21,10 @@ public class PromptRun
     public double? lastOutputAt;
     public string? errorMessage;
 
-    // Pure runtime collection — accumulated as outputs arrive for this
+    // Pure runtime collection — accumulated as artifacts arrive for this
     // prompt. Not persisted, not in the JSON source-gen context; WorkflowTab
     // owns the entries and appends these ids as result images arrive.
-    public List<OutputId> outputs = [];
+    public List<ArtifactId> artifacts = [];
 
     private static double UnixNow() => (DateTime.UtcNow - DateTime.UnixEpoch).TotalSeconds;
 

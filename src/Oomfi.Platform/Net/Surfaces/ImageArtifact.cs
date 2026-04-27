@@ -1,15 +1,17 @@
+using Oomfi.Platform;
+
 namespace Oomfi;
 
 /// <summary>
-/// One workflow output or transient preview metadata record.
+/// One durable workflow image artifact metadata record.
 ///
-/// Renderer texture lifetime is owned by <see cref="Platform.WorkflowOutputImages"/>;
-/// this record stays serializable/history-shaped so output state can live on
+/// Renderer texture lifetime is owned by <see cref="ImageArtifactStore"/>;
+/// this record stays serializable/history-shaped so artifact state can live on
 /// workflow tabs without carrying GUI resources.
 /// </summary>
-public sealed class NodeOutput
+public sealed class ImageArtifact
 {
-    public OutputId   output = OutputId.New();
+    public ArtifactId   artifact = ArtifactId.New();
     public WorkflowId workflow;
     public PromptId?  prompt;
     public NodeId?    node;
