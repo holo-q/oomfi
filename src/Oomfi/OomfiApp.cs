@@ -168,13 +168,14 @@ public partial class OomfiApp :
         net.notifier = notifier;
         workspace.nodeCatalog = net.nodeCatalog;
 
-        // History surface reads workflow-local output/run state through workspace.
+        // History surface reads workflow-local artifact/run state through workspace.
         // Wired once at app boot; reused by every panel that renders history
         // (HistoryWindow today, BenchWindow strip in the future).
         historyUI = new HistoryUI(new HistorySurfaceContext(
             workspace,
             () => WorkflowId.FromNullable(workspace.ActiveID),
-            _imageArtifacts.GetArtifactTexture));
+            _imageArtifacts.GetArtifactTexture,
+            RevealArtifactEntry));
 
         _executionChrome = new OmfiExecutionChromeProvider(net);
 

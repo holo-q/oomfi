@@ -79,7 +79,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
         {
             _log.TraceEvent(
                 "bench.toolbar.action",
-                $"action=prev workflow={workflow} current_output={currentId}");
+                $"action=prev workflow={workflow} current_artifact={currentId}");
             if (workflow is { } workflowId) App.workspace.Activate(workflowId);
             App.workspace.SelectArtifactRelative(1, workflow);
         }
@@ -88,7 +88,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
         {
             _log.TraceEvent(
                 "bench.toolbar.action",
-                $"action=next workflow={workflow} current_output={currentId}");
+                $"action=next workflow={workflow} current_artifact={currentId}");
             App.workspace.SelectArtifactRelative(-1, workflow);
         }
 
@@ -157,7 +157,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
         _log.TraceEvent(
             "bench.media.target.detail",
             $"workflow={workflow} workflow_label={workflowLabel} " +
-            $"output={entry?.artifact} prompt={entry?.prompt} node={entry?.node} " +
+            $"artifact={entry?.artifact} prompt={entry?.prompt} node={entry?.node} " +
             $"live_preview={ActivePreviewPrompt()}");
         _lastMediaSignature = signature;
     }

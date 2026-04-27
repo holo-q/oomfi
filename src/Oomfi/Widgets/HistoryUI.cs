@@ -5,9 +5,10 @@ namespace Oomfi.Platform;
 /// <summary>
 /// The exact collaborators the shared history UI needs. Keep this surface
 /// narrow: workflow-local artifact state lives on WorkflowTab, and all
-/// cross-tab routing goes through the live <see cref="OomfiWorkspace"/>.
-/// Texture lookup is an injected media-cache read so workspace does not
-/// expose renderer-owned image state.
+/// selection flows through the live <see cref="OomfiWorkspace"/>, while media
+/// reveal is an app-owned callback so target windows belong to the app shell.
+/// Texture lookup is an injected media-cache read so workspace does not expose
+/// renderer-owned image state.
 /// </summary>
 /// <remarks>
 /// Bundling these into a context object keeps <see cref="HistoryUI"/> a
@@ -18,18 +19,21 @@ namespace Oomfi.Platform;
 /// </remarks>
 public sealed class HistorySurfaceContext
 {
-    public OomfiWorkspace    Workspace         { get; }
-    public Func<WorkflowId?> GetActiveWorkflow { get; }
-    public Func<ArtifactId, TextureRef?> GetArtifactTexture { get; }
+    public OomfiWorkspace                   Workspace           { get; }
+    public Func<WorkflowId?>                GetActiveWorkflow   { get; }
+    public Func<ArtifactId, TextureRef?>    GetArtifactTexture  { get; }
+    public Func<ImageArtifact, string, bool> RevealArtifactEntry { get; }
 
     public HistorySurfaceContext(
         OomfiWorkspace workspace,
         Func<WorkflowId?> getActiveWorkflow,
-        Func<ArtifactId, TextureRef?> getArtifactTexture)
+        Func<ArtifactId, TextureRef?> getArtifactTexture,
+        Func<ImageArtifact, string, bool> revealArtifactEntry)
     {
-        Workspace         = workspace         ?? throw new ArgumentNullException(nameof(workspace));
-        GetActiveWorkflow = getActiveWorkflow ?? throw new ArgumentNullException(nameof(getActiveWorkflow));
-        GetArtifactTexture  = getArtifactTexture  ?? throw new ArgumentNullException(nameof(getArtifactTexture));
+        Workspace           = workspace            ?? throw new ArgumentNullException(nameof(workspace));
+        GetActiveWorkflow   = getActiveWorkflow    ?? throw new ArgumentNullException(nameof(getActiveWorkflow));
+        GetArtifactTexture  = getArtifactTexture   ?? throw new ArgumentNullException(nameof(getArtifactTexture));
+        RevealArtifactEntry = revealArtifactEntry  ?? throw new ArgumentNullException(nameof(revealArtifactEntry));
     }
 
     public IReadOnlyList<ImageArtifact> FilteredByWorkflow(WorkflowId workflow) =>
@@ -292,12 +296,12 @@ public class HistoryUI
         if (ImGui.MenuItem("Show on Bench"))
         {
             TraceEntryAction(surfaceId, "context_menu", "show_on_bench", entry);
-            _ctx.Workspace.RevealArtifact(entry, "bench");
+            _ctx.RevealArtifactEntry(entry, "bench");
         }
         if (ImGui.MenuItem("Show on Preview"))
         {
             TraceEntryAction(surfaceId, "context_menu", "show_on_preview", entry);
-            _ctx.Workspace.RevealArtifact(entry, "preview");
+            _ctx.RevealArtifactEntry(entry, "preview");
         }
         if (ImGui.MenuItem("Focus workflow"))
         {
@@ -320,9 +324,9 @@ public class HistoryUI
         if (action == SelectArtifactAction || action == LegacySelectOutputAction)
             _ctx.Workspace.SelectArtifactEntry(entry, true);
         else if (action == "show_on_bench")
-            _ctx.Workspace.RevealArtifact(entry, "bench");
+            _ctx.RevealArtifactEntry(entry, "bench");
         else if (action == "show_on_preview")
-            _ctx.Workspace.RevealArtifact(entry, "preview");
+            _ctx.RevealArtifactEntry(entry, "preview");
         else if (action == "focus_workflow")
             FocusWorkflow(entry.workflow);
     }
@@ -346,10 +350,14 @@ public class HistoryUI
         string scope,
         IReadOnlyList<ImageArtifact> entries)
     {
-        // Selection lives on the workspace, not on the raw store: it's UX
-        // state, not history state. Falling back to the first entry keeps
-        // the strip/table from rendering nothing on a fresh tab.
-        ImageArtifact? selected = _ctx.Workspace.GetSelectedArtifact(_ctx.GetActiveWorkflow());
+        // Selection lives on the workspace, not on the raw store: it's UX state,
+        // not history state. Workflow surfaces highlight the display artifact,
+        // which intentionally falls back to the latest artifact when no strict
+        // selection exists yet.
+        WorkflowId? activeWorkflow = _ctx.GetActiveWorkflow();
+        ImageArtifact? selected = activeWorkflow is { } workflow
+            ? _ctx.Workspace.GetDisplayArtifact(workflow)
+            : _ctx.Workspace.GetSelectedArtifact(null);
         if (scope != "workflow") return selected;
         return entries.FirstOrDefault(entry => selected is not null && entry.artifact == selected.artifact)
                ?? entries.FirstOrDefault();

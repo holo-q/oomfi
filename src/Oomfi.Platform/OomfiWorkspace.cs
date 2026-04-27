@@ -166,7 +166,7 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
             : null;
 
     public WorkflowTab? GetTabForArtifact(ArtifactId? artifact) =>
-        artifact is { } outputId && _artifactToTab.TryGetValue(outputId, out WorkflowTab? tab)
+        artifact is { } artifactId && _artifactToTab.TryGetValue(artifactId, out WorkflowTab? tab)
             ? tab
             : null;
 
@@ -252,7 +252,7 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
     }
 
     /// <summary>
-    /// Select a history entry as the active/displayed output for its workflow.
+    /// Select a history entry as the active artifact for its workflow.
     /// Optionally pulls focus to the owning workflow tab. Called from
     /// <see cref="HistoryUI"/> primary-click and context-menu paths — the name
     /// reflects the consumer-side verb (HistoryUI is the legitimate caller).
@@ -316,7 +316,7 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
         {
             _log.TraceEvent("workspace.prompt.reveal",
                 $"prompt={prompt} workflow={run.workflow} open={openWindow} " +
-                $"outputs={run.artifacts.Count} result=history_entry");
+                $"artifacts={run.artifacts.Count} result=history_entry");
             return RevealArtifact(run.artifacts[^1]);
         }
         // if (openWindow is not null) _windowset.OpenNamed(openWindow);
@@ -327,9 +327,8 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
     public ImageArtifact? GetSelectedArtifact(WorkflowId? workflow = null)
     {
         if (workflow is { } workflowId)
-            return this[workflowId]?.DisplayArtifact;
-        return GetArtifact(_selectedGlobalArtifact)
-               ?? (_globalArtifactIds.Count > 0 ? GetArtifact(_globalArtifactIds[^1]) : null);
+            return this[workflowId]?.SelectedArtifact;
+        return GetArtifact(_selectedGlobalArtifact);
     }
 
     public ImageArtifact? GetSelectedArtifact(string? workflow) =>

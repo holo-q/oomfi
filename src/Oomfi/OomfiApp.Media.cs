@@ -27,6 +27,11 @@ public partial class OomfiApp
     public bool RevealArtifactEntry(ComfyRenderImage image, string target)
     {
         if (image.Source is not ImageArtifact entry) return false;
+        return RevealArtifactEntry(entry, target);
+    }
+
+    public bool RevealArtifactEntry(ImageArtifact entry, string target)
+    {
         bool revealed = workspace.RevealArtifact(entry, target);
         if (revealed) OpenRevealTarget(target);
         return revealed;
