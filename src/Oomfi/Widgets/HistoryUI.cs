@@ -6,7 +6,7 @@ using Vibekit.Core.Render;
 namespace Oomfi.Widgets;
 
 /// <summary>
-/// The exact collaborators the shared history UI needs. Keep this surface
+/// The exact collaborators the shared history UI needs. Keep this context
 /// narrow: workflow-local artifact state lives on WorkflowTab, and all
 /// selection flows through the live <see cref="OomfiWorkspace"/>, while media
 /// reveal is an app-owned callback so target windows belong to the app shell.
@@ -15,19 +15,19 @@ namespace Oomfi.Widgets;
 /// </summary>
 /// <remarks>
 /// Bundling these into a context object keeps <see cref="HistoryUI"/> a
-/// pure surface — every method shares the same collaborators, so passing them
+/// pure widget — every method shares the same collaborators, so passing them
 /// individually is just noise. The active-workflow accessor is a
-/// <see cref="Func{TResult}"/> because the surface re-queries it every
+/// <see cref="Func{TResult}"/> because the widget re-queries it every
 /// frame; capturing a stale value would silently drift.
 /// </remarks>
-public sealed class HistorySurfaceContext
+public sealed class HistoryUIContext
 {
     public OomfiWorkspace                   Workspace           { get; }
     public Func<WorkflowId?>                GetActiveWorkflow   { get; }
     public Func<ArtifactId, TextureRef?>    GetArtifactTexture  { get; }
     public Func<ImageArtifact, string, bool> RevealArtifactEntry { get; }
 
-    public HistorySurfaceContext(
+    public HistoryUIContext(
         OomfiWorkspace workspace,
         Func<WorkflowId?> getActiveWorkflow,
         Func<ArtifactId, TextureRef?> getArtifactTexture,
@@ -44,24 +44,24 @@ public sealed class HistorySurfaceContext
 }
 
 /// <summary>
-/// Shared history surface — same widget rendered inside the bench, the
+/// Shared history UI — same widget rendered inside the bench, the
 /// preview window, and any other panel that wants the workflow artifact
-/// timeline. State (last scope/presentation per surface) is per-instance
-/// so multiple surfaces don't fight each other.
+/// timeline. State (last scope/presentation per view) is per-instance
+/// so multiple views don't fight each other.
 /// </summary>
 public class HistoryUI
 {
-    private static readonly TraceLogger _log = TraceLogger.Get("oomfi.history.surface");
+    private static readonly TraceLogger _log = TraceLogger.Get("oomfi.history.ui");
 
-    private readonly HistorySurfaceContext        _ctx;
-    private readonly Dictionary<string, string>   _lastScopeBySurface        = new();
-    private readonly Dictionary<string, string>   _lastPresentationBySurface = new();
+    private readonly HistoryUIContext        _ctx;
+    private readonly Dictionary<string, string>   _lastScopeByView        = new();
+    private readonly Dictionary<string, string>   _lastPresentationByView = new();
 
     public const string SelectArtifactAction = "select_artifact";
 
     private const string LegacySelectOutputAction = "select_output";
 
-    // Constant choice tables — shared across all surfaces, not per-instance
+    // Constant choice tables — shared across all views, not per-instance
     // state. Static so HistoryWindow can hoist label arrays at class init
     // without needing an instance handle just to read invariants.
     public static readonly IReadOnlyList<string> SCOPES        = ["global", "workflow"];
@@ -78,7 +78,7 @@ public class HistoryUI
     public const float STRIP_THUMB_H = 88.0f;
     public const float TABLE_THUMB_H = 40.0f;
 
-    public HistoryUI(HistorySurfaceContext ctx)
+    public HistoryUI(HistoryUIContext ctx)
     {
         _ctx = ctx ?? throw new ArgumentNullException(nameof(ctx));
     }
@@ -103,12 +103,12 @@ public class HistoryUI
         string currentPresentation,
         Action<string> onScope,
         Action<string> onPresentation,
-        string surfaceId)
+        string viewId)
     {
-        if (!_lastScopeBySurface.TryGetValue(surfaceId, out string? prevScope) || prevScope != currentScope)
+        if (!_lastScopeByView.TryGetValue(viewId, out string? prevScope) || prevScope != currentScope)
         {
             _log.TraceTransition("history.toolbar.scope", prevScope ?? "<none>", currentScope);
-            _lastScopeBySurface[surfaceId] = currentScope;
+            _lastScopeByView[viewId] = currentScope;
         }
 
         int scopeIdx = IndexOf(SCOPES, currentScope);
@@ -117,11 +117,11 @@ public class HistoryUI
             onScope(SCOPES[Math.Clamp(scopeIdx, 0, SCOPES.Count - 1)]);
 
         ImGui.SameLine();
-        if (!_lastPresentationBySurface.TryGetValue(surfaceId, out string? prevPresentation)
+        if (!_lastPresentationByView.TryGetValue(viewId, out string? prevPresentation)
             || prevPresentation != currentPresentation)
         {
             _log.TraceTransition("history.toolbar.presentation", prevPresentation ?? "<none>", currentPresentation);
-            _lastPresentationBySurface[surfaceId] = currentPresentation;
+            _lastPresentationByView[viewId] = currentPresentation;
         }
 
         int presentationIdx = IndexOf(PRESENTATIONS, currentPresentation);
@@ -131,7 +131,7 @@ public class HistoryUI
     }
 
     public void GUI(
-        string surfaceId,
+        string viewId,
         string scope,
         string presentation,
         string primaryAction,
@@ -147,14 +147,14 @@ public class HistoryUI
         }
         if (presentation == "strip")
         {
-            GUI_Strip(surfaceId, entries, scope, primaryAction, shiftAction);
+            GUI_Strip(viewId, entries, scope, primaryAction, shiftAction);
             return;
         }
-        GUI_Table(surfaceId, entries, scope, primaryAction, shiftAction, onFallbackAction);
+        GUI_Table(viewId, entries, scope, primaryAction, shiftAction, onFallbackAction);
     }
 
     private void GUI_Strip(
-        string surfaceId,
+        string viewId,
         IReadOnlyList<ImageArtifact> entries,
         string scope,
         string primaryAction,
@@ -163,7 +163,7 @@ public class HistoryUI
         ImageArtifact? selected   = GetSelectedHistoryEntry(scope, entries);
         string?     selectedId = selected?.artifact;
 
-        ImGui.BeginChild($"{surfaceId}_strip", new Vec2(0, 0));
+        ImGui.BeginChild($"{viewId}_strip", new Vec2(0, 0));
         for (int i = 0; i < entries.Count; i++)
         {
             ImageArtifact entry = entries[i];
@@ -175,19 +175,19 @@ public class HistoryUI
             bool  isSelected = selectedId == entry.artifact;
             if (isSelected) ImGui.PushStyleColor(ImGuiCol.Button, new Vec4(1.0f, 1.0f, 1.0f, 0.18f));
             if (ImGui.ImageButton(
-                    $"##{surfaceId}_strip_{entry.artifact}",
+                    $"##{viewId}_strip_{entry.artifact}",
                     texture.ImGuiId,
                     new Vec2(thumbW, STRIP_THUMB_H)))
-                DispatchEntryAction(entry, primaryAction, shiftAction, surfaceId, "primary_click");
+                DispatchEntryAction(entry, primaryAction, shiftAction, viewId, "primary_click");
             if (isSelected) ImGui.PopStyleColor();
             if (ImGui.IsItemHovered()) ImGui.SetTooltip(FormatEntryTooltip(entry));
-            GUI_EntryContext(surfaceId, entry);
+            GUI_EntryContext(viewId, entry);
         }
         ImGui.EndChild();
     }
 
     private void GUI_Table(
-        string surfaceId,
+        string viewId,
         IReadOnlyList<ImageArtifact> entries,
         string scope,
         string primaryAction,
@@ -200,7 +200,7 @@ public class HistoryUI
             | ImGuiTableFlags.Resizable
             | ImGuiTableFlags.ScrollY
             | ImGuiTableFlags.SizingFixedFit;
-        if (!ImGui.BeginTable($"{surfaceId}_table", 5, FLAGS, new Vec2(0, 0))) return;
+        if (!ImGui.BeginTable($"{viewId}_table", 5, FLAGS, new Vec2(0, 0))) return;
 
         ImGui.TableSetupColumn("Thumb", ImGuiTableColumnFlags.WidthFixed, 56.0f);
         ImGui.TableSetupColumn("Artifact");
@@ -231,39 +231,39 @@ public class HistoryUI
             {
                 float thumbW = TABLE_THUMB_H * (entry.width / Math.Max(1.0f, entry.height));
                 if (ImGui.ImageButton(
-                        $"##{surfaceId}_thumb_{entryId}",
+                        $"##{viewId}_thumb_{entryId}",
                         texture.ImGuiId,
                         new Vec2(Math.Min(64.0f, thumbW), TABLE_THUMB_H)))
-                    DispatchEntryAction(entry, primaryAction, shiftAction, surfaceId, "primary_click");
+                    DispatchEntryAction(entry, primaryAction, shiftAction, viewId, "primary_click");
             } else
             {
                 ImGui.TextDisabled("n/a");
             }
-            GUI_EntryContext(surfaceId, entry);
+            GUI_EntryContext(viewId, entry);
 
             ImGui.TableNextColumn();
             string rowLabel                              = entry.filename;
             if (string.IsNullOrEmpty(rowLabel)) rowLabel = $"{entry.width}x{entry.height}";
             if (ImGui.Selectable(rowLabel, selectedId == entryId, ImGuiSelectableFlags.SpanAllColumns))
-                DispatchEntryAction(entry, primaryAction, shiftAction, surfaceId, "primary_click");
+                DispatchEntryAction(entry, primaryAction, shiftAction, viewId, "primary_click");
             if (ImGui.IsItemHovered()) ImGui.SetTooltip(FormatEntryTooltip(entry));
-            GUI_EntryContext(surfaceId, entry);
+            GUI_EntryContext(viewId, entry);
 
             ImGui.TableNextColumn();
-            if (ImGui.SmallButton($"{workflowLabel}##{surfaceId}_wf_{entryId}"))
+            if (ImGui.SmallButton($"{workflowLabel}##{viewId}_wf_{entryId}"))
             {
-                TraceEntryAction(surfaceId, "workflow_column", "focus_workflow", entry);
+                TraceEntryAction(viewId, "workflow_column", "focus_workflow", entry);
                 FocusWorkflow(entry.workflow);
             }
-            GUI_EntryContext(surfaceId, entry);
+            GUI_EntryContext(viewId, entry);
 
             ImGui.TableNextColumn();
             if (!string.IsNullOrEmpty(prompt))
             {
-                if (ImGui.SmallButton($"{promptLabel}##{surfaceId}_prompt_{entryId}"))
+                if (ImGui.SmallButton($"{promptLabel}##{viewId}_prompt_{entryId}"))
                 {
-                    TraceEntryAction(surfaceId, "prompt_column", SelectArtifactAction, entry);
-                    DispatchEntryAction(entry, SelectArtifactAction, "noop", surfaceId, "prompt_column");
+                    TraceEntryAction(viewId, "prompt_column", SelectArtifactAction, entry);
+                    DispatchEntryAction(entry, SelectArtifactAction, "noop", viewId, "prompt_column");
                 }
             } else
             {
@@ -275,7 +275,7 @@ public class HistoryUI
             {
                 if (ImGui.MenuItem("Delete server history entry"))
                 {
-                    TraceEntryAction(surfaceId, "context_menu", "remove_server_entry", entry);
+                    TraceEntryAction(viewId, "context_menu", "remove_server_entry", entry);
                     onFallbackAction(prompt);
                 }
                 ImGui.EndPopup();
@@ -288,27 +288,27 @@ public class HistoryUI
         ImGui.EndTable();
     }
 
-    private void GUI_EntryContext(string surfaceId, ImageArtifact entry)
+    private void GUI_EntryContext(string viewId, ImageArtifact entry)
     {
-        if (!ImGui.BeginPopupContextItem($"##{surfaceId}_ctx_{entry.artifact}")) return;
+        if (!ImGui.BeginPopupContextItem($"##{viewId}_ctx_{entry.artifact}")) return;
         if (ImGui.MenuItem("Select artifact"))
         {
-            TraceEntryAction(surfaceId, "context_menu", SelectArtifactAction, entry);
+            TraceEntryAction(viewId, "context_menu", SelectArtifactAction, entry);
             _ctx.Workspace.SelectArtifactEntry(entry, true);
         }
         if (ImGui.MenuItem("Show on Bench"))
         {
-            TraceEntryAction(surfaceId, "context_menu", "show_on_bench", entry);
+            TraceEntryAction(viewId, "context_menu", "show_on_bench", entry);
             _ctx.RevealArtifactEntry(entry, "bench");
         }
         if (ImGui.MenuItem("Show on Preview"))
         {
-            TraceEntryAction(surfaceId, "context_menu", "show_on_preview", entry);
+            TraceEntryAction(viewId, "context_menu", "show_on_preview", entry);
             _ctx.RevealArtifactEntry(entry, "preview");
         }
         if (ImGui.MenuItem("Focus workflow"))
         {
-            TraceEntryAction(surfaceId, "context_menu", "focus_workflow", entry);
+            TraceEntryAction(viewId, "context_menu", "focus_workflow", entry);
             FocusWorkflow(entry.workflow);
         }
         ImGui.EndPopup();
@@ -318,12 +318,12 @@ public class HistoryUI
         ImageArtifact entry,
         string primaryAction,
         string shiftAction,
-        string surfaceId,
+        string viewId,
         string source)
     {
         bool   shifted = ImGui.GetIO().KeyShift;
         string action  = shifted ? shiftAction : primaryAction;
-        TraceEntryAction(surfaceId, source, action, entry, shifted);
+        TraceEntryAction(viewId, source, action, entry, shifted);
         if (action == SelectArtifactAction || action == LegacySelectOutputAction)
             _ctx.Workspace.SelectArtifactEntry(entry, true);
         else if (action == "show_on_bench")
@@ -335,14 +335,14 @@ public class HistoryUI
     }
 
     private void TraceEntryAction(
-        string surfaceId,
+        string viewId,
         string source,
         string action,
         ImageArtifact entry,
         bool? shifted = null)
     {
         string detail =
-            $"surface_id={surfaceId} source={source} action={action} "
+            $"view_id={viewId} source={source} action={action} "
             + $"artifact={entry.artifact} workflow={entry.workflow} "
             + $"prompt={entry.prompt} node={entry.node}";
         if (shifted is not null) detail += $" shifted={shifted.Value}";

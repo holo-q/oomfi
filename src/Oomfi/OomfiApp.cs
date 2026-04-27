@@ -82,8 +82,8 @@ public partial class OomfiApp :
     // Initialized in OnSetup before any consumer; null! suppresses CS8618 for
     // fields the lifecycle guarantees but the analyzer cannot prove.
     public  ComfyNet                    net              = null!;
-    // App-singleton history surface — owns per-surface state (last scope /
-    // presentation by surface_id). Instantiated in OnSetup once workspace
+    // App-singleton history UI — owns per-view state (last scope /
+    // presentation by view_id). Instantiated in OnSetup once workspace
     // exists; consumed by HistoryWindow and any other panel
     // that wants to render the workflow artifact timeline.
     public  HistoryUI                   historyUI        = null!;
@@ -182,10 +182,10 @@ public partial class OomfiApp :
         net.notifier = notifier;
         workspace.nodeCatalog = net.nodeCatalog;
 
-        // History surface reads workflow-local artifact/run state through workspace.
+        // History UI reads workflow-local artifact/run state through workspace.
         // Wired once at app boot; reused by every panel that renders history
         // (HistoryWindow today, BenchWindow strip in the future).
-        historyUI = new HistoryUI(new HistorySurfaceContext(
+        historyUI = new HistoryUI(new HistoryUIContext(
             workspace,
             () => WorkflowId.FromNullable(workspace.ActiveID),
             _imageArtifacts.GetArtifactTexture,
