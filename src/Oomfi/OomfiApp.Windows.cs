@@ -113,7 +113,11 @@ public partial class OomfiApp
             menuPath: "View/Preferences",
             defaultDockLocation: Vibekit.Platform.Layout.DockSide.Right,
             windowResizable: false,
-            onReset: () => PreferenceTabs.ResetAll(this))
+            onReset: () =>
+            {
+                PreferenceTabs.ResetAll(this);
+                prefs.ReloadTabs(PreferenceTabs.Build(this));
+            })
         );
 
         foreach (BaseWindow wnd in window)
