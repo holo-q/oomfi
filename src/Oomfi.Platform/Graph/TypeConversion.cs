@@ -91,7 +91,7 @@ public static class TypeConversion
             options = dynamicOptions.Select(o => o.Key).ToList();
 
         // Residual metadata — only non-promoted domain-specific keys
-        Dictionary<string, object?> residual = new() { ["required"] = inp.Required };
+        Dictionary<string, object?> residual = new() { ["required"] = inp.required };
         if (!dynamicOptions.IsDefaultOrEmpty)
             residual["dynamic_combo_options"] = DynamicComboMetadata(dynamicOptions);
         foreach (string k in new[] { "step", "round" })
@@ -100,9 +100,9 @@ public static class TypeConversion
 
         return new PinDef
         {
-            Name              = inp.Name,
+            Name              = inp.name,
             Direction         = PinDirection.Input,
-            TypeName          = inp.Type,
+            TypeName          = inp.type,
             Default           = NodeInputDefs.GetResolvedInputDefault(inp),
             Tooltip           = c.TryGetValue("tooltip", out ComfyValue? tt) && tt is ComfyValue.Text tooltip ? tooltip.Value : "",
             Multiline         = multiline,
@@ -145,7 +145,7 @@ public static class TypeConversion
         foreach (NodeInputDef inp in cdef.Inputs)
         {
             PinDef pin = MakePinFromInputDef(inp);
-            if (HasWidgetDrawer(inp.Type, pin))
+            if (HasWidgetDrawer(inp.type, pin))
                 widgetPins.Add(pin);
             else
                 connPins.Add(pin);

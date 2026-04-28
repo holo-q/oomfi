@@ -60,7 +60,7 @@ public sealed class QueueController
     /// <c>activeJobsCount</c> shape: a count the Runner shows when non-zero
     /// and pulses to telegraph live work.
     /// </summary>
-    public int GetActiveCount() => Status.Running.Count + Status.Pending.Count;
+    public int GetActiveCount() => Status.running.Count + Status.pending.Count;
 
     public void SetStatus(QueueStatus? queueStatus)
         => Status = queueStatus ?? new QueueStatus();

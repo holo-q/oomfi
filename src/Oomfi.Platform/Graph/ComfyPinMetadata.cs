@@ -14,18 +14,18 @@ namespace Oomfi.Platform.Graph;
 /// </summary>
 internal static class ComfyPinMetadata
 {
-    public const string OutputIndexKey = "comfy_output_index";
+    public const string OUTPUT_INDEX_KEY = "comfy_output_index";
 
     public static Dictionary<string, object?> CreateOutputIndex(int index) =>
         new(StringComparer.Ordinal)
         {
-            [OutputIndexKey] = index
+            [OUTPUT_INDEX_KEY] = index
         };
 
     public static bool TryGetOutputIndex(PinDef pin, out int index)
     {
         index = 0;
-        if (pin.Metadata is null || !pin.Metadata.TryGetValue(OutputIndexKey, out object? raw))
+        if (pin.Metadata is null || !pin.Metadata.TryGetValue(OUTPUT_INDEX_KEY, out object? raw))
             return false;
 
         return TryCoerceIndex(raw, out index);

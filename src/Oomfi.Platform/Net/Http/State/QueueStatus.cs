@@ -11,9 +11,9 @@ namespace Oomfi.Platform.Net.Http.State;
 /// </summary>
 public sealed class QueueStatus
 {
-    public List<QueueItem> Running = new();
-    public List<QueueItem> Pending = new();
-    public JsonObject?     Extra;
+    public List<QueueItem> running = new();
+    public List<QueueItem> pending = new();
+    public JsonObject?     extra;
 
     public static QueueStatus FromJson(JsonNode? node)
     {
@@ -33,9 +33,9 @@ public sealed class QueueStatus
 
         return new QueueStatus
         {
-            Running = Parse(obj, "queue_running"),
-            Pending = Parse(obj, "queue_pending"),
-            Extra   = ComfyJson.ExtraOrNull(obj, "queue_running", "queue_pending")
+            running = Parse(obj, "queue_running"),
+            pending = Parse(obj, "queue_pending"),
+            extra   = ComfyJson.ExtraOrNull(obj, "queue_running", "queue_pending")
         };
     }
 
@@ -53,8 +53,8 @@ public sealed class QueueStatus
 
         return new QueueStatus
         {
-            Running = Parse(data, "queue_running"),
-            Pending = Parse(data, "queue_pending")
+            running = Parse(data, "queue_running"),
+            pending = Parse(data, "queue_pending")
         };
     }
 }

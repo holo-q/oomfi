@@ -122,7 +122,7 @@ public partial class OomfiApp {
     private static JsonObject HistoryConfig(
         string scope,
         string presentation,
-        string primaryAction = HistoryUI.SelectArtifactAction,
+        string primaryAction = HistoryUi.SELECT_ARTIFACT_ACTION,
         string shiftAction = "show_on_bench") =>
         new() {
             [nameof(HistoryWindow.State.scope)]         = scope,
@@ -159,7 +159,7 @@ public partial class OomfiApp {
             Config<HistoryWindow>(HistoryConfig(
                 "workflow",
                 "table",
-                HistoryUI.SelectArtifactAction,
+                HistoryUi.SELECT_ARTIFACT_ACTION,
                 "show_on_bench")),
             Config<GalleryWindow>(GalleryConfig(
                 "filesystem",
@@ -202,21 +202,21 @@ public partial class OomfiApp {
             Config<HistoryWindow>(HistoryConfig(
                 "global",
                 "table",
-                HistoryUI.SelectArtifactAction,
+                HistoryUi.SELECT_ARTIFACT_ACTION,
                 "show_on_bench")),
             Config<GalleryWindow>(GalleryConfig(
                 "history",
                 "strip",
-                HistoryUI.SelectArtifactAction,
+                HistoryUi.SELECT_ARTIFACT_ACTION,
                 "lightbox",
                 false,
                 "global"))));
 
     private static IReadOnlyList<string> NodesLayoutWindows { get; } =
-        _nodesLayoutBlueprint.OpenWindows;
+        _nodesLayoutBlueprint.openWindows;
 
     private static IReadOnlyList<string> BenchLayoutWindows { get; } =
-        _benchLayoutBlueprint.OpenWindows;
+        _benchLayoutBlueprint.openWindows;
 
     public static IReadOnlyDictionary<string, LayoutBlueprint> BuiltinLayoutBlueprints { get; } =
         new Dictionary<string, LayoutBlueprint> {
@@ -248,36 +248,36 @@ public partial class OomfiApp {
         string       activeBefore  = activeSection.Value;
 
         Dictionary<string, LayoutPreset> presetsByName = presetsSection.Items
-            .ToDictionary(p => p.Name, p => p);
+            .ToDictionary(p => p.name, p => p);
 
         foreach ((string name, LayoutBlueprint blueprint) in BuiltinLayoutBlueprints) {
             if (!presetsByName.TryGetValue(name, out LayoutPreset? preset)) {
                 seededLayouts.Add(name);
                 preset = new LayoutPreset {
-                    Name    = name,
-                    IniData = string.Empty,
-                    OpenWindows = (name == NODES_LAYOUT_NAME
+                    name    = name,
+                    iniData = string.Empty,
+                    openWindows = (name == NODES_LAYOUT_NAME
                         ? NodesLayoutWindows
                         : BenchLayoutWindows).ToList(),
-                    WindowConfig = blueprint.WindowConfig.ToDictionary(
+                    windowConfig = blueprint.windowConfig.ToDictionary(
                         kv => kv.Key,
                         kv => CloneJsonObject(kv.Value)),
-                    IsBuiltin    = true
+                    isBuiltin    = true
                 };
                 presetsSection.Items.Add(preset);
                 presetsByName[name] = preset;
                 continue;
             }
 
-            if (!preset.IsBuiltin) continue;
-            if (preset.IniData.Length == 0 && preset.OpenWindows.Count == 0) {
-                preset.OpenWindows = (name == NODES_LAYOUT_NAME
+            if (!preset.isBuiltin) continue;
+            if (preset.iniData.Length == 0 && preset.openWindows.Count == 0) {
+                preset.openWindows = (name == NODES_LAYOUT_NAME
                     ? NodesLayoutWindows
                     : BenchLayoutWindows).ToList();
             }
-            foreach ((string windowName, JsonObject config) in blueprint.WindowConfig) {
-                if (!preset.WindowConfig.TryGetValue(windowName, out JsonObject? current)) {
-                    preset.WindowConfig[windowName] = CloneJsonObject(config);
+            foreach ((string windowName, JsonObject config) in blueprint.windowConfig) {
+                if (!preset.windowConfig.TryGetValue(windowName, out JsonObject? current)) {
+                    preset.windowConfig[windowName] = CloneJsonObject(config);
                     continue;
                 }
                 foreach ((string key, JsonNode? value) in config) {

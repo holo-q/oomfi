@@ -38,7 +38,7 @@ public sealed class HistoryEntry
         }
     }
 
-    public bool Succeeded => status is { StatusStr: "success", Completed: true };
+    public bool Succeeded => status is { statusStr: "success", completed: true };
 
     public static HistoryEntry FromJson(string pid, JsonObject data)
     {

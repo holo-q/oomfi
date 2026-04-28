@@ -56,7 +56,7 @@ public partial class OomfiApp
     {
         if (gallery is null) return null;
         GalleryEntry? entry = gallery.ResolveDrag(dragId);
-        return entry?.Path;
+        return entry?.path;
     }
 
     public void SetExecutingNodes(HashSet<NodeKey> nodes)

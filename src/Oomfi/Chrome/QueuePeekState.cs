@@ -54,8 +54,8 @@ public static class QueuePeek
 
         if (state.Executing)
         {
-            int runningRows = status is not null && status.Running.Count > 0
-                ? status.Running.Count
+            int runningRows = status is not null && status.running.Count > 0
+                ? status.running.Count
                 : 1;
             rows += 1 + runningRows;
         }
@@ -63,8 +63,8 @@ public static class QueuePeek
         if (state.QueuedCount > 0)
         {
             if (rows > 0) rows += 1;
-            int pendingRows = status is not null && status.Pending.Count > 0
-                ? Math.Min(status.Pending.Count, maxPending)
+            int pendingRows = status is not null && status.pending.Count > 0
+                ? Math.Min(status.pending.Count, maxPending)
                 : 1;
             rows += 1 + pendingRows;
         }
@@ -91,7 +91,7 @@ public static class QueuePeek
         if (state.Executing)
         {
             ig.TextDisabled("Running");
-            List<QueueItem>? running = status?.Running;
+            List<QueueItem>? running = status?.running;
             if (running is not null && running.Count > 0)
             {
                 for (int i = 0; i < running.Count; i++)
@@ -116,7 +116,7 @@ public static class QueuePeek
         if (state.QueuedCount > 0)
         {
             if (state.Executing) ig.Spacing();
-            List<QueueItem>? pending = status?.Pending;
+            List<QueueItem>? pending = status?.pending;
             if (pending is not null && pending.Count > 0)
             {
                 ig.TextDisabled("Pending");
@@ -153,13 +153,13 @@ public static class QueuePeek
             return;
         }
 
-        if (status.Running.Count > 0)
+        if (status.running.Count > 0)
         {
             ig.TextDisabled("Running");
-            for (int i = 0; i < status.Running.Count; i++)
+            for (int i = 0; i < status.running.Count; i++)
             {
                 GuiQueueItem(
-                    status.Running[i],
+                    status.running[i],
                     true,
                     workspace,
                     onReveal,
@@ -167,22 +167,22 @@ public static class QueuePeek
             }
         }
 
-        if (status.Pending.Count > 0)
+        if (status.pending.Count > 0)
         {
-            if (status.Running.Count > 0) ig.Spacing();
+            if (status.running.Count > 0) ig.Spacing();
             ig.TextDisabled("Pending");
-            int limit = Math.Min(status.Pending.Count, maxPending);
+            int limit = Math.Min(status.pending.Count, maxPending);
             for (int i = 0; i < limit; i++)
             {
                 GuiQueueItem(
-                    status.Pending[i],
+                    status.pending[i],
                     false,
                     workspace,
                     onReveal,
                     onRemove);
             }
         }
-        else if (status.Running.Count == 0)
+        else if (status.running.Count == 0)
         {
             ig.TextDisabled(emptyHint);
         }

@@ -9,9 +9,9 @@ namespace Oomfi.Platform.Net.Http.Schema;
 /// </summary>
 public sealed class NodeInputDef
 {
-    public string                                  Name        = "";
-    public string                                  Type        = "";
-    public bool                                    Required    = true;
+    public string                                  name        = "";
+    public string                                  type        = "";
+    public bool                                    required    = true;
     // combo/constraints are pure storage — demoted to fields. NodeInputDef is
     // not registered on OomfiPlatformJson (it's internal-only, hydrated by
     // NodeInputParsing), so wire compat isn't at stake here; the rename only
@@ -30,7 +30,7 @@ public sealed class NodeInputDef
     public bool IsConnection =>
         combo is null
         && constraints.Count == 0
-        && Type != "INT" && Type != "FLOAT" && Type != "STRING" && Type != "BOOLEAN";
+        && type != "INT" && type != "FLOAT" && type != "STRING" && type != "BOOLEAN";
 }
 
 /// <summary>Explicit ComfyUI tuple shape: [type, constraints?, meta?].</summary>
@@ -74,9 +74,9 @@ public static class NodeInputParsing
             log.TraceEvent("nodeinput.parse.combo", $"name={name} options={combo.Count}");
             return new NodeInputDef
             {
-                Name        = name,
-                Type        = "COMBO",
-                Required    = required,
+                name        = name,
+                type        = "COMBO",
+                required    = required,
                 combo       = combo,
                 constraints = spec.Constraints
             };
@@ -84,12 +84,12 @@ public static class NodeInputParsing
 
         NodeInputDef result = new()
         {
-            Name        = name,
-            Type        = spec.TypeSpec as string ?? "",
-            Required    = required,
+            name        = name,
+            type        = spec.TypeSpec as string ?? "",
+            required    = required,
             constraints = spec.Constraints
         };
-        log.TraceEvent("nodeinput.parse.typed", $"name={name} type={result.Type} constraints={result.constraints.Count}");
+        log.TraceEvent("nodeinput.parse.typed", $"name={name} type={result.type} constraints={result.constraints.Count}");
         return result;
     }
 

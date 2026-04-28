@@ -545,9 +545,9 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         CanvasOverlayHost overlayHost,
         OverlayChildFrame frame)
     {
-        PinDef? pin = ResolvePinFromOverlayKey(state.Key);
+        PinDef? pin = ResolvePinFromOverlayKey(state.key);
         if (pin is null) return;
-        string wid = $"##widget_overlay_{state.Key}";
+        string wid = $"##widget_overlay_{state.key}";
         ImGui.PushItemWidth(-1.0f);
         try
         {
@@ -557,16 +557,16 @@ public sealed class ComfyNodeRenderer : INodeRenderer
                     return;
                 ParamEditContext ctx = ComfyParamRender.CreateEditContext(
                     paramHost,
-                    state.Node,
-                    state.Params);
-                state.CaptureActive = ComfyDynamicComboRender.GuiDynamicCombo(
+                    state.node,
+                    state.@params);
+                state.captureActive = ComfyDynamicComboRender.GuiDynamicCombo(
                     ctx,
                     pin,
                     overlayHost,
-                    state.SetParam);
+                    state.setParam);
                 return;
             }
-            state.CaptureActive = GuiOverlayPinValue(pin, WorkflowGraph.ToComfyValue(state.Value), wid, state.SetParam);
+            state.captureActive = GuiOverlayPinValue(pin, WorkflowGraph.ToComfyValue(state.value), wid, state.setParam);
         } finally
         {
             ImGui.PopItemWidth();
@@ -691,9 +691,9 @@ public sealed class ComfyNodeRenderer : INodeRenderer
         if (preview is null) return null;
         return new PreviewRecord(
             preview,
-            preview.Width,
-            preview.Height,
-            preview.ImagePath,
+            preview.width,
+            preview.height,
+            preview.imagePath,
             preview.TextureId);
     }
 

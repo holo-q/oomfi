@@ -86,7 +86,7 @@ public partial class OomfiApp :
     // presentation by view_id). Instantiated in OnSetup once workspace
     // exists; consumed by HistoryWindow and any other panel
     // that wants to render the workflow artifact timeline.
-    public  HistoryUI                   historyUI        = null!;
+    public  HistoryUi                   historyUi        = null!;
     private OmfiExecutionChromeProvider _executionChrome = null!;
     private OmfiTheme?                  _theme;
     private OmfiKeybindStore?           _keybindStore;
@@ -185,7 +185,7 @@ public partial class OomfiApp :
         // History UI reads workflow-local artifact/run state through workspace.
         // Wired once at app boot; reused by every panel that renders history
         // (HistoryWindow today, BenchWindow strip in the future).
-        historyUI = new HistoryUI(new HistoryUIContext(
+        historyUi = new HistoryUi(new HistoryUiContext(
             workspace,
             () => WorkflowId.FromNullable(workspace.ActiveID),
             _imageArtifacts.GetArtifactTexture,

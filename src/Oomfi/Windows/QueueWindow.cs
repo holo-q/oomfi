@@ -117,7 +117,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         if (err is null) return;
         ig.Separator();
         ig.TextColored(colError, "Last Error:");
-        ig.TextWrapped($"{err.NodeType} ({err.NodeId}): {err.ExceptionMessage}");
+        ig.TextWrapped($"{err.nodeType} ({err.nodeId}): {err.exceptionMessage}");
     }
 
     private void GUI_Queue()
@@ -138,11 +138,11 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
         ig.TextDisabled("Server");
         if (!string.IsNullOrEmpty(stats.ComfyuiVersion))
             ig.TextDisabled($"ComfyUI {stats.ComfyuiVersion}");
-        if (stats.Devices.Count == 0) return;
-        DeviceInfo device   = stats.Devices[0];
-        double     totalGib = device.VramTotal != 0 ? device.VramTotal / Math.Pow(1024, 3) : 0.0;
-        double     usedGib  = device.VramTotal != 0 ? device.VramUsed / Math.Pow(1024, 3) : 0.0;
-        ig.Text($"{device.Name}: {usedGib:F1} / {totalGib:F1} GiB");
+        if (stats.devices.Count == 0) return;
+        DeviceInfo device   = stats.devices[0];
+        double     totalGib = device.vramTotal != 0 ? device.vramTotal / Math.Pow(1024, 3) : 0.0;
+        double     usedGib  = device.vramTotal != 0 ? device.VramUsed / Math.Pow(1024, 3) : 0.0;
+        ig.Text($"{device.name}: {usedGib:F1} / {totalGib:F1} GiB");
     }
 
     private void GUI_Controls()
@@ -172,25 +172,25 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
             return;
         }
 
-        if (status.Running.Count > 0)
+        if (status.running.Count > 0)
         {
             ig.TextDisabled("Running");
-            for (int i = 0; i < status.Running.Count; i++)
+            for (int i = 0; i < status.running.Count; i++)
             {
-                GUI_QueueItems(status.Running[i], true, null);
+                GUI_QueueItems(status.running[i], true, null);
             }
         }
 
-        if (status.Pending.Count > 0)
+        if (status.pending.Count > 0)
         {
-            if (status.Running.Count > 0) ig.Spacing();
+            if (status.running.Count > 0) ig.Spacing();
             ig.TextDisabled("Pending");
-            int limit = Math.Min(status.Pending.Count, maxPending);
+            int limit = Math.Min(status.pending.Count, maxPending);
             for (int i = 0; i < limit; i++)
             {
-                GUI_QueueItems(status.Pending[i], false, onRemove);
+                GUI_QueueItems(status.pending[i], false, onRemove);
             }
-        } else if (status.Running.Count == 0)
+        } else if (status.running.Count == 0)
         {
             ig.TextDisabled(emptyHint);
         }

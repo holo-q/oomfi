@@ -6,14 +6,14 @@ namespace Oomfi.Platform.Net.Http.Schema;
 /// </summary>
 public sealed class DeviceInfo
 {
-    public string Name           = "";
-    public string Type           = ""; // 'cuda', 'cpu', etc.
-    public int    Index;
-    public long   VramTotal;
-    public long   VramFree;
-    public long   TorchVramTotal;
-    public long   TorchVramFree;
+    public string name           = "";
+    public string type           = ""; // 'cuda', 'cpu', etc.
+    public int    index;
+    public long   vramTotal;
+    public long   vramFree;
+    public long   torchVramTotal;
+    public long   torchVramFree;
 
-    public long   VramUsed          => VramTotal - VramFree;
-    public double VramUsageFraction => VramTotal != 0 ? (double)VramUsed / VramTotal : 0.0;
+    public long   VramUsed          => vramTotal - vramFree;
+    public double VramUsageFraction => vramTotal != 0 ? (double)VramUsed / vramTotal : 0.0;
 }

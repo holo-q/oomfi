@@ -55,9 +55,9 @@ public sealed class GalleryScanner
                     FileInfo fi = new(p);
                     entries.Add(new GalleryEntry
                     {
-                        Path     = p,
-                        Mtime    = ((DateTimeOffset)fi.LastWriteTimeUtc).ToUnixTimeMilliseconds() / 1000.0,
-                        Filename = fi.Name
+                        path     = p,
+                        mtime    = ((DateTimeOffset)fi.LastWriteTimeUtc).ToUnixTimeMilliseconds() / 1000.0,
+                        filename = fi.Name
                     });
                 }
                 catch (IOException) { }
@@ -72,11 +72,11 @@ public sealed class GalleryScanner
 
         entries = sortOrder switch
         {
-            "newest"    => entries.OrderByDescending(e => e.Mtime).ToList(),
-            "oldest"    => entries.OrderBy(e => e.Mtime).ToList(),
-            "name_asc"  => entries.OrderBy(e => e.Filename, StringComparer.OrdinalIgnoreCase).ToList(),
-            "name_desc" => entries.OrderByDescending(e => e.Filename, StringComparer.OrdinalIgnoreCase).ToList(),
-            var _       => entries.OrderByDescending(e => e.Mtime).ToList()
+            "newest"    => entries.OrderByDescending(e => e.mtime).ToList(),
+            "oldest"    => entries.OrderBy(e => e.mtime).ToList(),
+            "name_asc"  => entries.OrderBy(e => e.filename, StringComparer.OrdinalIgnoreCase).ToList(),
+            "name_desc" => entries.OrderByDescending(e => e.filename, StringComparer.OrdinalIgnoreCase).ToList(),
+            var _       => entries.OrderByDescending(e => e.mtime).ToList()
         };
 
         @out.Enqueue(entries);

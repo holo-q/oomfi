@@ -42,7 +42,7 @@ public static class WorkflowNodeFactory
         {
             ComfyValue? dflt = NodeInputDefs.GetResolvedInputDefault(inp);
             if (dflt is not null)
-                comfyParameters[inp.Name] = WorkflowGraph.ToComfyValue(dflt);
+                comfyParameters[inp.name] = WorkflowGraph.ToComfyValue(dflt);
         }
         ComboHelpers.NormalizeInputs(comfyParameters, cdef.Inputs);
 

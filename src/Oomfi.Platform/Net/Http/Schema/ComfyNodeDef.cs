@@ -26,8 +26,8 @@ public sealed record ComfyNodeDef
     public bool                  Deprecated   { get; init; }
     public bool                  Experimental { get; init; }
 
-    public IEnumerable<NodeInputDef> RequiredInputs => Inputs.Where(i => i.Required);
-    public IEnumerable<NodeInputDef> OptionalInputs => Inputs.Where(i => !i.Required);
+    public IEnumerable<NodeInputDef> RequiredInputs => Inputs.Where(i => i.required);
+    public IEnumerable<NodeInputDef> OptionalInputs => Inputs.Where(i => !i.required);
 
     /// <summary>
     /// Parse a single node entry from the /object_info response.

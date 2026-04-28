@@ -370,18 +370,18 @@ public sealed class WsListener
         PromptId pid = PromptId.From(error.PromptId);
         RunError err = new()
         {
-            PromptId         = pid.ToString(),
-            NodeId           = error.NodeId,
-            NodeType         = error.NodeType,
-            ExceptionType    = error.ExceptionType,
-            ExceptionMessage = error.ExceptionMessage,
-            Traceback        = error.Traceback.ToList()
+            promptId         = pid.ToString(),
+            nodeId           = error.NodeId,
+            nodeType         = error.NodeType,
+            exceptionType    = error.ExceptionType,
+            exceptionMessage = error.ExceptionMessage,
+            traceback        = error.Traceback.ToList()
         };
         isExecuting = false;
         currentNode = null;
         lastError   = err;
         TraceStateTransition("ws.execution.active", "executing", "idle");
-        _log.TraceErr("ws.execution_error", $"{err.NodeType}:{err.NodeId} {err.ExceptionMessage}");
+        _log.TraceErr("ws.execution_error", $"{err.nodeType}:{err.nodeId} {err.exceptionMessage}");
         TraceEvent(nameof(ExecutionFailed));
         ExecutionFailed?.Invoke(pid, err);
     }

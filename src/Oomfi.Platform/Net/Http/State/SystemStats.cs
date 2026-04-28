@@ -14,11 +14,11 @@ namespace Oomfi.Platform.Net.Http.State;
 /// </summary>
 public sealed class SystemStats
 {
-    public JsonObject       System  = new();
-    public List<DeviceInfo> Devices = new();
-    public JsonObject?      Extra;
+    public JsonObject       system  = new();
+    public List<DeviceInfo> devices = new();
+    public JsonObject?      extra;
 
-    public string ComfyuiVersion => ComfyJson.String(System, "comfyui_version");
+    public string ComfyuiVersion => ComfyJson.String(system, "comfyui_version");
 
     public static SystemStats FromJson(JsonNode? node)
     {
@@ -31,22 +31,22 @@ public sealed class SystemStats
                 if (entry is not JsonObject dd) continue;
                 devs.Add(new DeviceInfo
                 {
-                    Name           = ComfyJson.String(dd, "name"),
-                    Type           = ComfyJson.String(dd, "type"),
-                    Index          = ComfyJson.Int(dd, "index"),
-                    VramTotal      = ComfyJson.Long(dd, "vram_total"),
-                    VramFree       = ComfyJson.Long(dd, "vram_free"),
-                    TorchVramTotal = ComfyJson.Long(dd, "torch_vram_total"),
-                    TorchVramFree  = ComfyJson.Long(dd, "torch_vram_free")
+                    name           = ComfyJson.String(dd, "name"),
+                    type           = ComfyJson.String(dd, "type"),
+                    index          = ComfyJson.Int(dd, "index"),
+                    vramTotal      = ComfyJson.Long(dd, "vram_total"),
+                    vramFree       = ComfyJson.Long(dd, "vram_free"),
+                    torchVramTotal = ComfyJson.Long(dd, "torch_vram_total"),
+                    torchVramFree  = ComfyJson.Long(dd, "torch_vram_free")
                 });
             }
         }
 
         return new SystemStats
         {
-            System  = ComfyJson.CloneObject(data["system"]) ?? new JsonObject(),
-            Devices = devs,
-            Extra   = ComfyJson.ExtraOrNull(data, "system", "devices")
+            system  = ComfyJson.CloneObject(data["system"]) ?? new JsonObject(),
+            devices = devs,
+            extra   = ComfyJson.ExtraOrNull(data, "system", "devices")
         };
     }
 

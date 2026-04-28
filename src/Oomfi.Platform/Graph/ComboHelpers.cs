@@ -33,12 +33,12 @@ public static class ComboHelpers
         foreach (NodeInputDef child in option.Inputs)
         {
             ComfyValue? dflt = NodeInputDefs.GetResolvedInputDefault(child);
-            if (dflt is not null && !inputs.ContainsKey(child.Name))
-                inputs[child.Name] = dflt;
+            if (dflt is not null && !inputs.ContainsKey(child.name))
+                inputs[child.name] = dflt;
             ImmutableArray<DynamicComboOptionDef> nested = child.DynamicComboOptions;
             if (!nested.IsDefaultOrEmpty)
             {
-                ComfyValue nestedSelected = inputs.TryGetValue(child.Name, out ComfyValue? v)
+                ComfyValue nestedSelected = inputs.TryGetValue(child.name, out ComfyValue? v)
                     ? v
                     : dflt ?? new ComfyValue.Null();
                 SeedDefaults(inputs, nested, nestedSelected);
@@ -58,11 +58,11 @@ public static class ComboHelpers
         HashSet<string> activeNames = new(StringComparer.Ordinal);
         foreach (NodeInputDef child in option.Inputs)
         {
-            activeNames.Add(child.Name);
+            activeNames.Add(child.name);
             ImmutableArray<DynamicComboOptionDef> nested = child.DynamicComboOptions;
             if (!nested.IsDefaultOrEmpty)
             {
-                ComfyValue nestedSelected = inputs.TryGetValue(child.Name, out ComfyValue? v)
+                ComfyValue nestedSelected = inputs.TryGetValue(child.name, out ComfyValue? v)
                     ? v
                     : NodeInputDefs.GetResolvedInputDefault(child) ?? new ComfyValue.Null();
                 PruneInactive(inputs, nested, nestedSelected);
@@ -72,7 +72,7 @@ public static class ComboHelpers
         HashSet<string> allNames = new(StringComparer.Ordinal);
         foreach (DynamicComboOptionDef branch in options)
         foreach (NodeInputDef child in branch.Inputs)
-            allNames.Add(child.Name);
+            allNames.Add(child.name);
 
         foreach (string name in allNames)
             if (!activeNames.Contains(name))
@@ -89,11 +89,11 @@ public static class ComboHelpers
             ImmutableArray<DynamicComboOptionDef> dyn = inp.DynamicComboOptions;
             if (dyn.IsDefaultOrEmpty) continue;
 
-            ComfyValue selected = inputs.TryGetValue(inp.Name, out ComfyValue? v)
+            ComfyValue selected = inputs.TryGetValue(inp.name, out ComfyValue? v)
                 ? v
                 : NodeInputDefs.GetResolvedInputDefault(inp) ?? new ComfyValue.Null();
 
-            inputs[inp.Name] = selected;
+            inputs[inp.name] = selected;
             SeedDefaults(inputs, dyn, selected);
             PruneInactive(inputs, dyn, selected);
         }

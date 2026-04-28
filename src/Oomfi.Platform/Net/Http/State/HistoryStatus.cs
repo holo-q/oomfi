@@ -10,15 +10,15 @@ namespace Oomfi.Platform.Net.Http.State;
 /// </summary>
 public sealed class HistoryStatus
 {
-    public string    StatusStr = "";
-    public bool      Completed;
-    public JsonArray Messages  = new();
+    public string    statusStr = "";
+    public bool      completed;
+    public JsonArray messages  = new();
 
     public static HistoryStatus FromJson(JsonObject obj) =>
         new()
         {
-            StatusStr = ComfyJson.String(obj, "status_str"),
-            Completed = ComfyJson.Bool(obj, "completed"),
-            Messages  = ComfyJson.CloneArray(obj["messages"])
+            statusStr = ComfyJson.String(obj, "status_str"),
+            completed = ComfyJson.Bool(obj, "completed"),
+            messages  = ComfyJson.CloneArray(obj["messages"])
         };
 }

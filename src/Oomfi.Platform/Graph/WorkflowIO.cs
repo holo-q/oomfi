@@ -53,7 +53,7 @@ namespace Oomfi.Platform.Graph;
 public static class WorkflowIO
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.workflow_io");
-    private static readonly IReadOnlyDictionary<string, NodeDef> NoFallbackTypes =
+    private static readonly IReadOnlyDictionary<string, NodeDef> noFallbackTypes =
         new Dictionary<string, NodeDef>(StringComparer.Ordinal);
 
     /// <summary>
@@ -443,12 +443,12 @@ public static class WorkflowIO
         int wi = 0;
         foreach (NodeInputDef inpDef in cdef.Inputs)
         {
-            if (inputs.ContainsKey(inpDef.Name)) continue;
+            if (inputs.ContainsKey(inpDef.name)) continue;
             if (inpDef.IsConnection) continue;
             while (wi < widgetValues.Count && !WidgetValueMatchesInput(inpDef, widgetValues[wi]))
                 wi++;
             if (wi >= widgetValues.Count) break;
-            inputs[inpDef.Name] = widgetValues[wi];
+            inputs[inpDef.name] = widgetValues[wi];
             wi++;
         }
     }
@@ -476,7 +476,7 @@ public static class WorkflowIO
                 var _    => false
             };
         }
-        return inpDef.Type switch
+        return inpDef.type switch
         {
             "INT"     => value is int && value is not bool,
             "FLOAT"   => value is int or float or double && value is not bool,
@@ -498,7 +498,7 @@ public static class WorkflowIO
             };
         }
 
-        return inpDef.Type switch
+        return inpDef.type switch
         {
             "INT"     => value is ComfyValue.Number { Integral: true },
             "FLOAT"   => value is ComfyValue.Number,
@@ -769,7 +769,7 @@ public static class WorkflowIO
     /// round-tripping.
     /// </summary>
     public static void SaveWorkflow(WorkflowGraph wf, string path, NodeCatalog catalog) =>
-        SaveWorkflow(wf, path, catalog, NoFallbackTypes);
+        SaveWorkflow(wf, path, catalog, noFallbackTypes);
 
     public static void SaveWorkflow(
         WorkflowGraph wf,
@@ -877,7 +877,7 @@ public static class WorkflowIO
     /// Convenience function for POST /prompt submission.
     /// </summary>
     public static Dictionary<string, object?> WorkflowToApiFormat(WorkflowGraph wf, NodeCatalog catalog) =>
-        ToApiFormat(wf, catalog, NoFallbackTypes);
+        ToApiFormat(wf, catalog, noFallbackTypes);
 
     public static Dictionary<string, object?> WorkflowToApiFormat(
         WorkflowGraph wf,
@@ -893,7 +893,7 @@ public static class WorkflowIO
     /// Comfy serializer instead of leaking into WorkflowGraph state.
     /// </summary>
     public static ComfyPromptDocument ToPromptDocument(WorkflowGraph wf, NodeCatalog catalog) =>
-        ToPromptDocument(wf, catalog, NoFallbackTypes);
+        ToPromptDocument(wf, catalog, noFallbackTypes);
 
     public static ComfyPromptDocument ToPromptDocument(
         WorkflowGraph wf,
@@ -942,7 +942,7 @@ public static class WorkflowIO
     }
 
     public static JsonObject ToApiJson(WorkflowGraph wf, NodeCatalog catalog) =>
-        ToPromptDocument(wf, catalog, NoFallbackTypes).ToJson();
+        ToPromptDocument(wf, catalog, noFallbackTypes).ToJson();
 
     public static JsonObject ToApiJson(
         WorkflowGraph wf,
@@ -951,7 +951,7 @@ public static class WorkflowIO
         ToPromptDocument(wf, catalog, fallbackTypes).ToJson();
 
     public static Dictionary<string, object?> ToApiFormat(WorkflowGraph wf, NodeCatalog catalog) =>
-        JsonHelpers.JsonObjectToLegacyDictionary(ToApiJson(wf, catalog, NoFallbackTypes));
+        JsonHelpers.JsonObjectToLegacyDictionary(ToApiJson(wf, catalog, noFallbackTypes));
 
     public static Dictionary<string, object?> ToApiFormat(
         WorkflowGraph wf,
@@ -961,7 +961,7 @@ public static class WorkflowIO
 
     /// <summary>Restart-stable JSON payload with positions and sizes.</summary>
     public static JsonObject Serialize(WorkflowGraph wf, NodeCatalog catalog) =>
-        Serialize(wf, catalog, NoFallbackTypes);
+        Serialize(wf, catalog, noFallbackTypes);
 
     public static JsonObject Serialize(
         WorkflowGraph wf,
@@ -983,7 +983,7 @@ public static class WorkflowIO
     }
 
     public static Dictionary<string, object?> SerializeLegacy(WorkflowGraph wf, NodeCatalog catalog) =>
-        JsonHelpers.JsonObjectToLegacyDictionary(Serialize(wf, catalog, NoFallbackTypes));
+        JsonHelpers.JsonObjectToLegacyDictionary(Serialize(wf, catalog, noFallbackTypes));
 
     public static Dictionary<string, object?> SerializeLegacy(
         WorkflowGraph wf,
@@ -1048,9 +1048,9 @@ public static class WorkflowIO
 
     private static bool TryParseSyntheticOutputPin(string pin, out int index)
     {
-        const string Prefix = "output_";
-        if (pin.StartsWith(Prefix, StringComparison.Ordinal) &&
-            int.TryParse(pin[Prefix.Length..], out index))
+        const string PREFIX = "output_";
+        if (pin.StartsWith(PREFIX, StringComparison.Ordinal) &&
+            int.TryParse(pin[PREFIX.Length..], out index))
             return true;
 
         index = 0;

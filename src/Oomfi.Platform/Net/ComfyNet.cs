@@ -268,7 +268,7 @@ public sealed class ComfyNet
     private void OnExecutionError(PromptId promptId, RunError error)
     {
         EndLivePreview(promptId);
-        GetRun(promptId)?.OnFinished("error", error.ExceptionMessage);
+        GetRun(promptId)?.OnFinished("error", error.exceptionMessage);
     }
 
     private void OnExecutionInterrupted(PromptId promptId)
@@ -451,7 +451,7 @@ public sealed class ComfyNet
                 return;
             }
             QueueStatus status = raw;
-            log.TraceEvent("server.queue.snapshot.loaded", $"running={status.Running.Count} pending={status.Pending.Count}");
+            log.TraceEvent("server.queue.snapshot.loaded", $"running={status.running.Count} pending={status.pending.Count}");
             onLoaded(status);
         });
     }

@@ -216,11 +216,11 @@ public sealed class NodeImageStore : IDisposable
                 existing.Dispose();
             _previews[key] = new NodeImagePreview
             {
-                Texture    = texture,
-                Width      = texture.Width,
-                Height     = texture.Height,
-                ImagePath  = pending.ImagePath,
-                FolderType = pending.FolderType
+                texture    = texture,
+                width      = texture.Width,
+                height     = texture.Height,
+                imagePath  = pending.ImagePath,
+                folderType = pending.FolderType
             };
             lock (_pendingLock)
                 _previewMisses.Remove(key);

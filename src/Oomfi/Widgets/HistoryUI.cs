@@ -14,20 +14,20 @@ namespace Oomfi.Widgets;
 /// renderer-owned image state.
 /// </summary>
 /// <remarks>
-/// Bundling these into a context object keeps <see cref="HistoryUI"/> a
+/// Bundling these into a context object keeps <see cref="HistoryUi"/> a
 /// pure widget — every method shares the same collaborators, so passing them
 /// individually is just noise. The active-workflow accessor is a
 /// <see cref="Func{TResult}"/> because the widget re-queries it every
 /// frame; capturing a stale value would silently drift.
 /// </remarks>
-public sealed class HistoryUIContext
+public sealed class HistoryUiContext
 {
     public OomfiWorkspace                   Workspace           { get; }
     public Func<WorkflowId?>                GetActiveWorkflow   { get; }
     public Func<ArtifactId, TextureRef?>    GetArtifactTexture  { get; }
     public Func<ImageArtifact, string, bool> RevealArtifactEntry { get; }
 
-    public HistoryUIContext(
+    public HistoryUiContext(
         OomfiWorkspace workspace,
         Func<WorkflowId?> getActiveWorkflow,
         Func<ArtifactId, TextureRef?> getArtifactTexture,
@@ -49,17 +49,17 @@ public sealed class HistoryUIContext
 /// timeline. State (last scope/presentation per view) is per-instance
 /// so multiple views don't fight each other.
 /// </summary>
-public class HistoryUI
+public class HistoryUi
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.history.ui");
 
-    private readonly HistoryUIContext        _ctx;
+    private readonly HistoryUiContext        _ctx;
     private readonly Dictionary<string, string>   _lastScopeByView        = new();
     private readonly Dictionary<string, string>   _lastPresentationByView = new();
 
-    public const string SelectArtifactAction = "select_artifact";
+    public const string SELECT_ARTIFACT_ACTION = "select_artifact";
 
-    private const string LegacySelectOutputAction = "select_output";
+    private const string LEGACY_SELECT_OUTPUT_ACTION = "select_output";
 
     // Constant choice tables — shared across all views, not per-instance
     // state. Static so HistoryWindow can hoist label arrays at class init
@@ -68,7 +68,7 @@ public class HistoryUI
     public static readonly IReadOnlyList<string> PRESENTATIONS = ["table", "strip"];
     public static readonly IReadOnlyList<(string Name, string Label)> ACTIONS =
     [
-        (SelectArtifactAction, "Select artifact"),
+        (SELECT_ARTIFACT_ACTION, "Select artifact"),
         ("show_on_bench", "Show on Bench"),
         ("show_on_preview", "Show on Preview"),
         ("focus_workflow", "Focus workflow"),
@@ -78,7 +78,7 @@ public class HistoryUI
     public const float STRIP_THUMB_H = 88.0f;
     public const float TABLE_THUMB_H = 40.0f;
 
-    public HistoryUI(HistoryUIContext ctx)
+    public HistoryUi(HistoryUiContext ctx)
     {
         _ctx = ctx ?? throw new ArgumentNullException(nameof(ctx));
     }
@@ -262,8 +262,8 @@ public class HistoryUI
             {
                 if (ImGui.SmallButton($"{promptLabel}##{viewId}_prompt_{entryId}"))
                 {
-                    TraceEntryAction(viewId, "prompt_column", SelectArtifactAction, entry);
-                    DispatchEntryAction(entry, SelectArtifactAction, "noop", viewId, "prompt_column");
+                    TraceEntryAction(viewId, "prompt_column", SELECT_ARTIFACT_ACTION, entry);
+                    DispatchEntryAction(entry, SELECT_ARTIFACT_ACTION, "noop", viewId, "prompt_column");
                 }
             } else
             {
@@ -293,7 +293,7 @@ public class HistoryUI
         if (!ImGui.BeginPopupContextItem($"##{viewId}_ctx_{entry.artifact}")) return;
         if (ImGui.MenuItem("Select artifact"))
         {
-            TraceEntryAction(viewId, "context_menu", SelectArtifactAction, entry);
+            TraceEntryAction(viewId, "context_menu", SELECT_ARTIFACT_ACTION, entry);
             _ctx.Workspace.SelectArtifactEntry(entry, true);
         }
         if (ImGui.MenuItem("Show on Bench"))
@@ -324,7 +324,7 @@ public class HistoryUI
         bool   shifted = ImGui.GetIO().KeyShift;
         string action  = shifted ? shiftAction : primaryAction;
         TraceEntryAction(viewId, source, action, entry, shifted);
-        if (action == SelectArtifactAction || action == LegacySelectOutputAction)
+        if (action == SELECT_ARTIFACT_ACTION || action == LEGACY_SELECT_OUTPUT_ACTION)
             _ctx.Workspace.SelectArtifactEntry(entry, true);
         else if (action == "show_on_bench")
             _ctx.RevealArtifactEntry(entry, "bench");
