@@ -5,7 +5,6 @@ using Oomfi.Platform.Net.Media;
 using Oomfi.Platform.Net.Runs;
 
 using Vibekit.Nodes.Schema;
-using Vibekit.Platform.Storage;
 using Vibekit.Platform.Workspace;
 
 namespace Oomfi.Platform;
@@ -14,8 +13,7 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
 {
     private static readonly TraceLogger _log = TraceLogger.Get(nameof(OomfiWorkspace));
 
-    private readonly PrefsRegistry _prefs;
-    private readonly Notifier?     _notifier;
+    private readonly Notifier? _notifier;
 
     private readonly Dictionary<PromptId, WorkflowTab>   _promptToTab       = new();
     private readonly Dictionary<ArtifactId, WorkflowTab> _artifactToTab     = new();
@@ -40,9 +38,8 @@ public class OomfiWorkspace : Workspace<WorkflowTab>
     public event Action<WorkflowId>? WorkflowClosed;
     public event Action<WorkflowTab>? TabActivated;
 
-    public OomfiWorkspace(PrefsRegistry prefs, Notifier? notifier)
+    public OomfiWorkspace(Notifier? notifier)
     {
-        _prefs    = prefs;
         _notifier = notifier;
     }
 

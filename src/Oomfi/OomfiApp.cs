@@ -153,7 +153,7 @@ public partial class OomfiApp :
 
     protected override IWorkspace CreateWorkspace()
     {
-        return new OomfiWorkspace(Prefs, notifier);
+        return new OomfiWorkspace(notifier);
     }
 
     protected override void OnSetup()
