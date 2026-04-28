@@ -1,6 +1,8 @@
 using Oomfi.Chrome;
 using Oomfi.Platform.Net;
 
+using Vibekit.Platform;
+
 namespace Oomfi.Windows;
 
 /// <summary>
@@ -17,7 +19,7 @@ namespace Oomfi.Windows;
 /// this window and keep the <see cref="RunnerGizmo"/> visible; both
 /// hosts present the same affordances.
 /// </summary>
-public sealed class RunnerWindow : BaseWindow<OomfiApp>
+public sealed class RunnerWindow : BaseWindow
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.runner");
 
@@ -26,7 +28,7 @@ public sealed class RunnerWindow : BaseWindow<OomfiApp>
     public override string  Title => "Runner";
     public override string? Icon  => null;
 
-    public RunnerWindow(OomfiApp app, ComfyNet server) : base(app)
+    public RunnerWindow(AppKit app, ComfyNet server) : base(app)
     {
         _runner = new RunnerGUI(server);
         _log.TraceEvent("runner.window.server_set", $"address={server.Address}");

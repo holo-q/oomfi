@@ -1,3 +1,5 @@
+using Vibekit.Platform;
+
 namespace Oomfi.Windows;
 
 /// <summary>
@@ -14,7 +16,7 @@ namespace Oomfi.Windows;
 /// The log is bounded to prevent unbounded memory growth (circular buffer).
     /// Handlers match WsListener's typed semantic event delegates.
 /// </summary>
-public sealed class ConsoleWindow : BaseWindow<OomfiApp>
+public sealed class ConsoleWindow : BaseWindow
 {
     private const int MAX_ENTRIES = 500;
 
@@ -30,10 +32,11 @@ public sealed class ConsoleWindow : BaseWindow<OomfiApp>
     private          bool           _autoScroll = true;
     private          string         _filterText = "";
 
-    public override string  Title => "Console";
-    public override string? Icon  => null;
+    public override string  Title      => "Console";
+    public override string? Icon       => null;
+    public override string  StorageKey => "Console";
 
-    public ConsoleWindow(OomfiApp app) : base(app) { }
+    public ConsoleWindow(AppKit app) : base(app) { }
 
     /// <summary>Add a log entry. Evicts oldest when exceeding MaxEntries.</summary>
     public void Log(string text, Vec4? color = null)

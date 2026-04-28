@@ -82,6 +82,12 @@ public partial class OomfiApp {
     /// artifact history in Bench. These defaults belong to the layout preset,
     /// not global prefs, so switching workspace changes the Gallery's intent
     /// too.
+    ///
+    /// Keys come from <c>nameof(GalleryWindow.State.X)</c> so the JSON keys
+    /// track the field names automatically — same pattern as
+    /// <see cref="HistoryConfig"/>. SectionSerializer emits public fields by
+    /// their declared name, so a rename here flows through encode/decode
+    /// without a separate string table.
     /// </summary>
     private static JsonObject GalleryConfig(
         string mode,
@@ -91,12 +97,12 @@ public partial class OomfiApp {
         bool loadEmbeddedWorkflowOnClick,
         string historyScope = "active_workflow") =>
         new() {
-            ["mode"]                            = mode,
-            ["presentation"]                    = presentation,
-            ["primary_action"]                  = primaryAction,
-            ["shift_action"]                    = shiftAction,
-            ["load_embedded_workflow_on_click"] = loadEmbeddedWorkflowOnClick,
-            ["history_scope"]                   = historyScope
+            [nameof(GalleryWindow.State.mode)]                        = mode,
+            [nameof(GalleryWindow.State.presentation)]                = presentation,
+            [nameof(GalleryWindow.State.primaryAction)]               = primaryAction,
+            [nameof(GalleryWindow.State.shiftAction)]                 = shiftAction,
+            [nameof(GalleryWindow.State.loadEmbeddedWorkflowOnClick)] = loadEmbeddedWorkflowOnClick,
+            [nameof(GalleryWindow.State.historyScope)]                = historyScope
         };
 
     /// <summary>

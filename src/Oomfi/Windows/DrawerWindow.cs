@@ -6,6 +6,7 @@ using Vibekit.Core.Widgets;
 using Vibekit.Nodes.Identity;
 using Vibekit.Nodes.Model;
 using Vibekit.Nodes.Schema;
+using Vibekit.Platform;
 
 namespace Oomfi.Windows;
 
@@ -21,22 +22,39 @@ namespace Oomfi.Windows;
 /// rendering — no longer inherits from PropertiesWindow. Each renderer instance
 /// maintains independent multiline editor state (cursor, selection, undo)
 /// while sharing the same ComfyUI widget vocabulary.
+///
+/// Dependencies are injected explicitly: active workflow graph + workflow id,
+/// the workflow-name resolver (for traces only), and the node-def resolver.
 /// </summary>
-public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
+public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig>
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.drawer");
 
-    private readonly ComfyParamRenderer _params;
-    private          string?      _lastWorkflowTrace;
-    private          bool?        _lastShowMetaTrace;
+    private readonly ComfyParamRenderer                         _params;
+    private readonly Func<WorkflowGraph?>                       _activeWorkflow;
+    private readonly Func<WorkflowId?>                          _activeWorkflowId;
+    private readonly Func<WorkflowId, string?>                  _workflowName;
+    private readonly Func<WorkflowGraph, NodeTypeKey, NodeDef?> _resolveNodeDef;
+    private          string?                                    _lastWorkflowTrace;
+    private          bool?                                      _lastShowMetaTrace;
 
-    public override string  Title => "Drawer";
-    public override string? Icon  => null;
+    public override string  Title      => "Drawer";
+    public override string? Icon       => null;
+    public override string  StorageKey => "Drawer";
 
-    public DrawerWindow(OomfiApp app) : base(app)
+    public DrawerWindow(
+        AppKit                                       app,
+        Func<WorkflowGraph?>                         activeWorkflow,
+        Func<WorkflowId?>                            activeWorkflowId,
+        Func<WorkflowId, string?>                    workflowName,
+        Func<WorkflowGraph, NodeTypeKey, NodeDef?>   resolveNodeDef)
+        : base(app)
     {
-        _params = new ComfyParamRenderer("Drawer",
-            () => app.ActiveWorkflow);
+        _activeWorkflow   = activeWorkflow;
+        _activeWorkflowId = activeWorkflowId;
+        _workflowName     = workflowName;
+        _resolveNodeDef   = resolveNodeDef;
+        _params           = new ComfyParamRenderer("Drawer", activeWorkflowId);
     }
 
     public override void GUI_Inside()
@@ -44,7 +62,7 @@ public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
         _params.BeginFrame();
         try
         {
-            WorkflowGraph? workflow = App.Workflow;
+            WorkflowGraph? workflow = _activeWorkflow();
             TraceWorkflowTarget(workflow);
             if (workflow is null)
             {
@@ -64,7 +82,7 @@ public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
                     NodeKey nodeId = ordered[i];
                     GraphNode? node = workflow.GetNode(nodeId);
                     if (node is null) continue;
-                    NodeDef? typeDef = App.ResolveNodeDef(workflow, node.typeId);
+                    NodeDef? typeDef = _resolveNodeDef(workflow, node.typeId);
                     if (typeDef is null) continue;
 
                     List<PinDef> inputs = new();
@@ -96,13 +114,13 @@ public sealed class DrawerWindow : BaseWindow<DrawerWindowConfig, OomfiApp>
 
     private void TraceWorkflowTarget(WorkflowGraph? workflow)
     {
-        WorkflowId? workflowId = App.ActiveWorkflow;
+        WorkflowId? workflowId = _activeWorkflowId();
         string? workflowKey = workflowId?.ToString();
         if (_lastWorkflowTrace == workflowKey) return;
         int nodeCount = workflow?.GetNodes().Count ?? 0;
-        string workflowLabel = workflowId is null
-            ? "<none>"
-            : App.workspace[workflowId]?.Name ?? "<missing>";
+        string workflowLabel = workflowId is { } wid
+            ? _workflowName(wid) ?? "<missing>"
+            : "<none>";
         _log.TraceTransition(
             "drawer.workflow",
             _lastWorkflowTrace ?? "<none>",

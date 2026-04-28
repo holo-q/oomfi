@@ -4,6 +4,7 @@ using Oomfi.Platform.Ids;
 using Oomfi.Platform.Net.Media;
 
 using Vibekit.Core.Render;
+using Vibekit.Platform;
 
 namespace Oomfi.Windows;
 
@@ -22,6 +23,11 @@ namespace Oomfi.Windows;
 /// workflow-scoped artifact list owned by WorkflowTab through OomfiWorkspace
 /// so Bench, History, and the inline preview gallery observe the same timeline.
 ///
+/// Dependencies are passed explicitly at construction so the window never
+/// reaches back into a concrete app shell — the workspace is the artifact
+/// authority, the texture lookups are the ImageArtifactStore boundary, and
+/// the active-workflow accessor is the workspace selection.
+///
 /// Layout:
 ///   ┌─────────────────────────────┐
 ///   │                             │
@@ -32,19 +38,37 @@ namespace Oomfi.Windows;
 ///   │ [thumb] [thumb] [thumb] ... │
 ///   └─────────────────────────────┘
 /// </summary>
-public sealed class PreviewWindow : BaseWindow<OomfiApp>
+public sealed class PreviewWindow : BaseWindow
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.preview");
 
     private const float GALLERY_H = 80.0f;
     private const float THUMB_H   = 64.0f;
 
+    private readonly OomfiWorkspace                _workspace;
+    private readonly Func<WorkflowId?>             _activeWorkflow;
+    private readonly Func<ArtifactId, TextureRef?> _artifactTexture;
+    private readonly Func<PromptId, TextureRef?>   _livePreviewTexture;
+
     private string? _lastDisplaySignature;
 
-    public override string  Title => "Preview";
-    public override string? Icon  => null;
+    public override string  Title      => "Preview";
+    public override string? Icon       => null;
+    public override string  StorageKey => "Preview";
 
-    public PreviewWindow(OomfiApp app) : base(app) { }
+    public PreviewWindow(
+        AppKit                         app,
+        OomfiWorkspace                 workspace,
+        Func<WorkflowId?>              activeWorkflow,
+        Func<ArtifactId, TextureRef?>  artifactTexture,
+        Func<PromptId, TextureRef?>    livePreviewTexture)
+        : base(app)
+    {
+        _workspace          = workspace;
+        _activeWorkflow     = activeWorkflow;
+        _artifactTexture    = artifactTexture;
+        _livePreviewTexture = livePreviewTexture;
+    }
 
     public override void GUI_Inside()
     {
@@ -66,13 +90,13 @@ public sealed class PreviewWindow : BaseWindow<OomfiApp>
 
     /// <summary>
     /// Render the live preview when sampling, otherwise the workflow's selected
-    /// display artifact. Texture lookup goes through ImageArtifactStore via
-    /// <see cref="OomfiApp.GetLivePreviewTexture"/> / <see cref="OomfiApp.GetArtifactTexture"/>;
-    /// metadata lives on WorkflowTab and is read through OomfiWorkspace.
+    /// display artifact. Texture lookup goes through the injected providers
+    /// (ImageArtifactStore in oomfi); metadata lives on WorkflowTab and is read
+    /// through OomfiWorkspace.
     /// </summary>
     private void GuiMainImage()
     {
-        WorkflowId? workflow = App.ActiveWorkflow;
+        WorkflowId? workflow = _activeWorkflow();
 
         if (ActivePreviewTexture() is { } preview)
         {
@@ -80,14 +104,14 @@ public sealed class PreviewWindow : BaseWindow<OomfiApp>
             return;
         }
 
-        ImageArtifact? entry = App.workspace.GetDisplayArtifact(workflow);
+        ImageArtifact? entry = _workspace.GetDisplayArtifact(workflow);
         if (entry is null)
         {
             GuiEmptyPlaceholder("No image");
             return;
         }
 
-        TextureRef? texture = App.GetArtifactTexture(entry.artifact);
+        TextureRef? texture = _artifactTexture(entry.artifact);
         if (texture is null || texture.IsDisposed || entry.height <= 0)
         {
             GuiEmptyPlaceholder("No image");
@@ -136,22 +160,22 @@ public sealed class PreviewWindow : BaseWindow<OomfiApp>
     /// </summary>
     private void GuiGallery()
     {
-        WorkflowId?                  workflow = App.ActiveWorkflow;
-        IReadOnlyList<ImageArtifact> entries  = App.workspace.GetEntriesForWorkflow(workflow);
+        WorkflowId?                  workflow = _activeWorkflow();
+        IReadOnlyList<ImageArtifact> entries  = _workspace.GetEntriesForWorkflow(workflow);
         if (entries.Count == 0)
         {
             ig.TextDisabled("Artifacts will appear here");
             return;
         }
 
-        ImageArtifact? selected   = App.workspace.GetDisplayArtifact(workflow);
+        ImageArtifact? selected   = _workspace.GetDisplayArtifact(workflow);
         string?        selectedId = selected?.artifact;
 
         bool first = true;
         for (int i = 0; i < entries.Count; i++)
         {
             ImageArtifact entry   = entries[i];
-            TextureRef?   texture = App.GetArtifactTexture(entry.artifact);
+            TextureRef?   texture = _artifactTexture(entry.artifact);
             if (texture is null || texture.IsDisposed || entry.height <= 0) continue;
             if (!first) ig.SameLine();
             first = false;
@@ -167,7 +191,7 @@ public sealed class PreviewWindow : BaseWindow<OomfiApp>
                 _log.TraceEvent(
                     "preview.thumbnail.click",
                     $"workflow={entry.workflow} artifact={entry.artifact} prompt={entry.prompt}");
-                App.workspace.SelectArtifactEntry(entry);
+                _workspace.SelectArtifactEntry(entry);
             }
             if (isSelected) ig.PopStyleColor();
             if (ig.IsItemHovered())
@@ -182,13 +206,13 @@ public sealed class PreviewWindow : BaseWindow<OomfiApp>
 
     private TextureRef? ActivePreviewTexture()
     {
-        PromptId? prompt = App.workspace.GetLivePreviewPrompt(App.ActiveWorkflow);
-        return prompt is { } promptId ? App.GetLivePreviewTexture(promptId) : null;
+        PromptId? prompt = _workspace.GetLivePreviewPrompt(_activeWorkflow());
+        return prompt is { } promptId ? _livePreviewTexture(promptId) : null;
     }
 
     private void TraceDisplayTarget()
     {
-        WorkflowId? workflow  = App.ActiveWorkflow;
+        WorkflowId? workflow  = _activeWorkflow();
         string      signature = ComputeDisplaySignature(workflow);
         string?     prev      = _lastDisplaySignature;
         if (prev == signature) return;
@@ -199,10 +223,10 @@ public sealed class PreviewWindow : BaseWindow<OomfiApp>
 
     private string ComputeDisplaySignature(WorkflowId? workflow)
     {
-        PromptId? prompt = App.workspace.GetLivePreviewPrompt(workflow);
-        if (prompt is { } promptId && App.GetLivePreviewTexture(promptId) is not null)
+        PromptId? prompt = _workspace.GetLivePreviewPrompt(workflow);
+        if (prompt is { } promptId && _livePreviewTexture(promptId) is not null)
             return $"preview:{promptId}";
-        ImageArtifact? selected = App.workspace.GetDisplayArtifact(workflow);
+        ImageArtifact? selected = _workspace.GetDisplayArtifact(workflow);
         return selected is null ? "<none>" : $"artifact:{selected.artifact}";
     }
 }

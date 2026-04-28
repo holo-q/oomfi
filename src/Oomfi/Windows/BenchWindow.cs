@@ -3,6 +3,7 @@ using Oomfi.Platform.Net.Media;
 
 using Vibekit.Canvas.Windows;
 using Vibekit.Core.Render;
+using Vibekit.Platform;
 
 namespace Oomfi.Windows;
 
@@ -13,17 +14,43 @@ namespace Oomfi.Windows;
 /// media canvas substrate: screen-space backdrop, centered world-space image,
 /// controller-owned pan/zoom/double-click fit. Oomfi's responsibility is only
 /// selecting which workflow artifact is currently being shown.
+///
+/// Dependencies are passed explicitly at construction so the window never
+/// reaches back into a concrete app shell — the workspace owns the artifact
+/// timeline, the texture lookups are the ImageArtifactStore boundary, and
+/// the History toolbar action is wired by the host shell.
 /// </summary>
-public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
+public sealed class BenchWindow : MediaCanvasWindow
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.bench");
 
+    private readonly OomfiWorkspace                _workspace;
+    private readonly Func<WorkflowId?>             _activeWorkflow;
+    private readonly Func<ArtifactId, TextureRef?> _artifactTexture;
+    private readonly Func<PromptId, TextureRef?>   _livePreviewTexture;
+    private readonly Action?                       _openHistory;
+
     private string? _lastMediaSignature;
 
-    public override string  Title => "Bench";
-    public override string? Icon  => null;
+    public override string  Title      => "Bench";
+    public override string? Icon       => null;
+    public override string  StorageKey => "Bench";
 
-    public BenchWindow(OomfiApp app) : base(app) { }
+    public BenchWindow(
+        AppKit                         app,
+        OomfiWorkspace                 workspace,
+        Func<WorkflowId?>              activeWorkflow,
+        Func<ArtifactId, TextureRef?>  artifactTexture,
+        Func<PromptId, TextureRef?>    livePreviewTexture,
+        Action?                        openHistory = null)
+        : base(app)
+    {
+        _workspace          = workspace;
+        _activeWorkflow     = activeWorkflow;
+        _artifactTexture    = artifactTexture;
+        _livePreviewTexture = livePreviewTexture;
+        _openHistory        = openHistory;
+    }
 
     public override void GUI_Inside()
     {
@@ -39,7 +66,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
             return new PreviewMediaEntry(preview);
         ImageArtifact? entry = ActiveEntry();
         if (entry is null) return null;
-        nint texture = App.GetArtifactTexture(entry.artifact)?.ImGuiId ?? 0;
+        nint texture = _artifactTexture(entry.artifact)?.ImGuiId ?? 0;
         return new ArtifactMediaEntry(entry, texture);
     }
 
@@ -51,20 +78,20 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
 
     private ImageArtifact? ActiveEntry()
     {
-        WorkflowId? workflow = App.ActiveWorkflow;
-        return App.workspace.GetDisplayArtifact(workflow);
+        WorkflowId? workflow = _activeWorkflow();
+        return _workspace.GetDisplayArtifact(workflow);
     }
 
 
     private string? GetMediaSignature(ImageArtifact? entry)
     {
         _ = entry;
-        WorkflowId? workflow = App.ActiveWorkflow;
+        WorkflowId? workflow = _activeWorkflow();
         if (workflow is not { } workflowId) return null;
         PromptId? preview = ActivePreviewPrompt();
         if (preview is { } prompt)
             return $"preview:{prompt}";
-        ImageArtifact? selected = App.workspace.GetDisplayArtifact(workflowId);
+        ImageArtifact? selected = _workspace.GetDisplayArtifact(workflowId);
         return selected is null ? null : $"artifact:{selected.artifact}";
     }
 
@@ -72,19 +99,19 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
     {
         GuiMediaToolbar();
 
-        WorkflowId?               workflow = App.ActiveWorkflow;
-        IReadOnlyList<ImageArtifact> entries  = App.workspace.GetEntriesForWorkflow(workflow);
+        WorkflowId?                  workflow = _activeWorkflow();
+        IReadOnlyList<ImageArtifact> entries  = _workspace.GetEntriesForWorkflow(workflow);
         if (entries.Count == 0) ig.BeginDisabled();
 
         ImageArtifact? current   = ActiveEntry();
-        string?     currentId = current?.artifact;
+        string?        currentId = current?.artifact;
         if (ig.Button("Prev"))
         {
             _log.TraceEvent(
                 "bench.toolbar.action",
                 $"action=prev workflow={workflow} current_artifact={currentId}");
-            if (workflow is { } workflowId) App.workspace.Activate(workflowId);
-            App.workspace.SelectArtifactRelative(1, workflow);
+            if (workflow is { } workflowId) _workspace.Activate(workflowId);
+            _workspace.SelectArtifactRelative(1, workflow);
         }
         ig.SameLine();
         if (ig.Button("Next"))
@@ -92,18 +119,21 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
             _log.TraceEvent(
                 "bench.toolbar.action",
                 $"action=next workflow={workflow} current_artifact={currentId}");
-            App.workspace.SelectArtifactRelative(-1, workflow);
+            _workspace.SelectArtifactRelative(-1, workflow);
         }
 
         if (entries.Count == 0) ig.EndDisabled();
 
-        ig.SameLine();
-        if (ig.Button("History"))
+        if (_openHistory is not null)
         {
-            _log.TraceEvent(
-                "bench.toolbar.action",
-                $"action=open_history workflow={workflow}");
-            App.OpenWindow(App.history);
+            ig.SameLine();
+            if (ig.Button("History"))
+            {
+                _log.TraceEvent(
+                    "bench.toolbar.action",
+                    $"action=open_history workflow={workflow}");
+                _openHistory();
+            }
         }
 
         ig.Separator();
@@ -144,7 +174,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
 
     private void TraceMediaTarget()
     {
-        WorkflowId?  workflow  = App.ActiveWorkflow;
+        WorkflowId?  workflow  = _activeWorkflow();
         ImageArtifact?  entry     = ActiveEntry();
         string?      signature = GetMediaSignature(entry);
         string?      prev      = _lastMediaSignature;
@@ -156,7 +186,7 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
             signature ?? "<none>");
         string workflowLabel = workflow is null
             ? "<none>"
-            : App.workspace[workflow]?.Name ?? "<missing>";
+            : _workspace[workflow]?.Name ?? "<missing>";
         _log.TraceEvent(
             "bench.media.target.detail",
             $"workflow={workflow} workflow_label={workflowLabel} " +
@@ -167,8 +197,8 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
 
     private PromptId? ActivePreviewPrompt()
     {
-        PromptId? prompt = App.workspace.GetLivePreviewPrompt(App.ActiveWorkflow);
-        return prompt is { } promptId && App.GetLivePreviewTexture(promptId) is not null
+        PromptId? prompt = _workspace.GetLivePreviewPrompt(_activeWorkflow());
+        return prompt is { } promptId && _livePreviewTexture(promptId) is not null
             ? promptId
             : null;
     }
@@ -176,6 +206,6 @@ public sealed class BenchWindow : MediaCanvasWindow<OomfiApp>
     private TextureRef? ActivePreviewTexture()
     {
         PromptId? prompt = ActivePreviewPrompt();
-        return prompt is { } promptId ? App.GetLivePreviewTexture(promptId) : null;
+        return prompt is { } promptId ? _livePreviewTexture(promptId) : null;
     }
 }

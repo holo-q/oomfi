@@ -37,26 +37,67 @@ public partial class OomfiApp
     // ════════════════════════════════════════════════════════════════════
 
     /// <summary>
-    /// Build and wire the long-lived windows.
+    /// Build and wire the long-lived windows. Construction order matters
+    /// where one window holds a direct reference to another (PropertiesWindow
+    /// → ModelBrowserWindow, BenchWindow → HistoryWindow open action), so
+    /// referenced windows are constructed before their consumers.
     /// </summary>
     private void CreateWindows()
     {
-        editor = new NodesWindow(this);
+        editor = new NodesWindow(this, openProperties: () => OpenWindow(properties));
         AddWindow(editor);
         EnsureEditorWindowConnected(editor, "startup");
         workspace.TabActivated += OnWorkspaceTabActivated;
 
-        queue = new QueueWindow(this, net);
+        // QueueWindow takes the reveal-prompt callback explicitly instead of
+        // reaching back through the host app — one less concrete dependency
+        // for the migration to BaseWindow + AppKit. RevealPrompt's bool
+        // result is discarded; QueueWindow only fires-and-forgets.
+        queue = new QueueWindow(this, net, promptId => RevealPrompt(promptId));
         AddWindow(queue);
 
         AddWindow(runner = new RunnerWindow(this, net));
 
-        AddWindow(drawer     = new DrawerWindow(this));
-        AddWindow(bench      = new BenchWindow(this));
-        AddWindow(preview    = new PreviewWindow(this));
-        AddWindow(history    = new HistoryWindow(this));
-        AddWindow(console    = new ConsoleWindow(this));
-        AddWindow(properties = new PropertiesWindow(this));
+        AddWindow(drawer = new DrawerWindow(
+            this,
+            activeWorkflow:   () => Workflow,
+            activeWorkflowId: () => ActiveWorkflow,
+            workflowName:     wid => workspace[wid]?.Name,
+            resolveNodeDef:   ResolveNodeDef));
+
+        // HistoryWindow takes the shared HistoryUi widget plus the
+        // server-history delete callback directly. App.historyUi /
+        // App.net.DeleteHistoryEntry hops are gone.
+        AddWindow(history = new HistoryWindow(this, historyUi, net.DeleteHistoryEntry));
+
+        AddWindow(bench = new BenchWindow(
+            this,
+            workspace:          workspace,
+            activeWorkflow:     () => ActiveWorkflow,
+            artifactTexture:    GetArtifactTexture,
+            livePreviewTexture: GetLivePreviewTexture,
+            openHistory:        () => OpenWindow(history)));
+
+        AddWindow(preview = new PreviewWindow(
+            this,
+            workspace:          workspace,
+            activeWorkflow:     () => ActiveWorkflow,
+            artifactTexture:    GetArtifactTexture,
+            livePreviewTexture: GetLivePreviewTexture));
+
+        AddWindow(console = new ConsoleWindow(this));
+
+        // ModelBrowserWindow must precede PropertiesWindow because Properties
+        // takes a direct ModelBrowserWindow reference for its "Browse" button.
+        AddWindow(modelBrowser = new ModelBrowserWindow(this, net, () => Workflow, () => ActiveTab, GetSelectedEditorNode));
+
+        AddWindow(properties = new PropertiesWindow(
+            this,
+            activeEditorWidget: () => editor?.ActiveWidget,
+            activeWorkflow:     () => Workflow,
+            activeWorkflowId:   () => ActiveWorkflow,
+            resolveNodeDef:     ResolveNodeDef,
+            modelBrowser:       modelBrowser));
 
         AddWindow(gallery = new GalleryWindow(this)
         {
@@ -65,8 +106,6 @@ public partial class OomfiApp
             // OpenFromPng via the notifier.
             OnLoadWorkflow = p => OpenFromPng(p)
         });
-
-        AddWindow(modelBrowser = new ModelBrowserWindow(this, net, () => Workflow, () => ActiveTab, GetSelectedEditorNode));
 
         AddWindow(prefs = new PreferencesWindow(
             this,

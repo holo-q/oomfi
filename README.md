@@ -172,7 +172,7 @@ src/Oomfi/
 | Menu item w/ keybind hint          | `[Command("File/Foo", Icon="fa-x")] void Foo() { }` in any `OomfiApp.*.cs` partial |
 | Plain menu item (no action)        | `[Menu("View/Foo")] void Foo() { }` likewise                     |
 | Plain keybind                      | `[Shortcut("ctrl+s")] void Save() { }` likewise                  |
-| New window                         | Add file under `Windows/` subclassing `BaseWindow<TState, OomfiApp>`; add slot + ctor in `OomfiApp.Windows.cs` |
+| New window                         | Add file under `Windows/` subclassing `BaseWindow`, `BaseWindow<TState>`, or `BaseWindow<TPrefs,TState>`; inject exact collaborators in `OomfiApp.Windows.cs` |
 | New ComfyUI WS message type        | `Net/Ws/Messages/...` + handler in `WSListener`                  |
 | New prefs section                  | Sealed class in `Prefs/`; tab in `Prefs/Tabs/`; register in `PreferenceTabs.Build` |
 | New layout preset                  | Add to `BuiltinLayoutBlueprints` in `OomfiApp.Layouts.cs`        |

@@ -1,4 +1,5 @@
 using Oomfi.Prefs.Tabs;
+using Oomfi.Windows.Gallery;
 
 namespace Oomfi.Prefs;
 
@@ -55,7 +56,7 @@ public static class PreferenceTabs
         host.Prefs.Save(new EditorPrefs());
         host.Prefs.Save(new PerformancePrefs());
         host.Prefs.Save(new StartupPrefs());
-        host.Prefs.Save(new GalleryPrefs());
+        host.Prefs.Save(new GalleryWindow.Prefs());
         host.Prefs.Save(new KeybindPrefs());
         host.Prefs.Save(OmfiThemePrefs.CreateDefault());
         host.ReloadKeybinds();

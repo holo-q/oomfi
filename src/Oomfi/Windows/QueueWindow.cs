@@ -5,29 +5,34 @@ using Oomfi.Platform.Net.Http.State;
 using Oomfi.Platform.Net.Runs;
 using Oomfi.Platform.Net.Ws.State;
 
+using Vibekit.Platform;
+
 namespace Oomfi.Windows;
 
 /// <summary>Execution queue display with task management and server visibility.</summary>
-public sealed class QueueWindow : BaseWindow<OomfiApp>
+public sealed class QueueWindow : BaseWindow
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.queue");
 
     private static readonly Vec4 colExecuting = new(0.2f, 0.8f, 0.2f, 1.0f);
     private static readonly Vec4 colError     = new(1.0f, 0.3f, 0.3f, 1.0f);
 
-    private readonly ComfyNet              _net;
+    private readonly ComfyNet          _net;
+    private readonly Action<PromptId>  _revealPrompt;
 
     private QueueStatus? _pendingQueue;
     private bool         _pollInFlight;
     private double       _lastPollAt;
 
-    public override string  Title => "Queue";
-    public override string? Icon  => null;
+    public override string  Title      => "Queue";
+    public override string? Icon       => null;
+    public override string  StorageKey => "Queue";
 
-    public QueueWindow(OomfiApp app, ComfyNet net)
+    public QueueWindow(AppKit app, ComfyNet net, Action<PromptId> revealPrompt)
         : base(app)
     {
         this._net     = net;
+        _revealPrompt = revealPrompt;
         _pendingQueue = null;
         _pollInFlight = false;
         _lastPollAt   = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
@@ -231,7 +236,7 @@ public sealed class QueueWindow : BaseWindow<OomfiApp>
                 _log.TraceEvent("queue.item.reveal.clicked",
                     $"prompt_id={promptId} prompt_number={item.number} running={running} " +
                     $"workflow={run?.workflow} status={statusText}");
-                App.RevealPrompt(promptId);
+                _revealPrompt(promptId);
             }
 
             if (onRemove is not null)

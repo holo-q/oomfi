@@ -274,26 +274,6 @@ public partial class OomfiApp :
         TraceColors.Register("oomfi", TraceColors.HIGHLIGHT);
     }
 
-    // ════════════════════════════════════════════════════════════════════
-    // Preferences wiring
-    // ════════════════════════════════════════════════════════════════════
-
-    /// <summary>
-    /// Typed registry of user-editable preferences, reached by section type.
-    /// Python: ``OmfiApp.prefs``.
-    /// </summary>
-    public PrefsRegistry Prefs
-    {
-        get
-        {
-            if (store is null)
-                throw new InvalidOperationException(
-                    "OomfiApp.Prefs accessed before OnSetup — AppKit has not launched yet.");
-            return store.Prefs;
-        }
-    }
-
-
     /// <summary>
     /// Re-scan keybind actions with current overrides. Stacks an app-level
     /// traced <c>escape</c> → <see cref="Quit"/> on top of the AppKit base

@@ -1,11 +1,16 @@
 using Oomfi.Widgets;
 
+using Vibekit.Platform;
+
 namespace Oomfi.Windows;
 
 /// <summary>Global-first artifact history with workflow drill-down.</summary>
-public sealed class HistoryWindow : BaseWindow<HistoryWindow.State, OomfiApp>
+public sealed class HistoryWindow : BaseWindow<HistoryWindow.State>
 {
     private static readonly TraceLogger _log = TraceLogger.Get("oomfi.history");
+
+    private readonly HistoryUi        _historyUi;
+    private readonly Action<string>?  _deleteHistoryEntry;
 
     /// <summary>Per-window layout state stored under the window's layout slot.</summary>
     public class State
@@ -41,8 +46,17 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindow.State, OomfiApp>
 
     public override string  Title => "History";
     public override string? Icon  => null;
+    public override string  StorageKey => "History";
 
-    public HistoryWindow(OomfiApp app) : base(app) { }
+    public HistoryWindow(
+        AppKit app,
+        HistoryUi historyUi,
+        Action<string>? deleteHistoryEntry)
+        : base(app)
+    {
+        _historyUi          = historyUi ?? throw new ArgumentNullException(nameof(historyUi));
+        _deleteHistoryEntry = deleteHistoryEntry;
+    }
 
     public override void GUI_Inside()
     {
@@ -53,13 +67,13 @@ public sealed class HistoryWindow : BaseWindow<HistoryWindow.State, OomfiApp>
             ? "Artifacts from all workflows will appear here"
             : "Artifacts from the active workflow will appear here";
 
-        App.historyUi.GUI("history_window",
+        _historyUi.GUI("history_window",
             state.scope,
             state.presentation,
             state.primaryAction,
             state.shiftAction,
             empty,
-            App.net.DeleteHistoryEntry);
+            _deleteHistoryEntry);
     }
 
     private void SetScope(string value)

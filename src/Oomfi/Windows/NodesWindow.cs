@@ -11,7 +11,6 @@ using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 
 using Oomfi.Chrome;
-using Oomfi.Platform;
 using Oomfi.Platform.Graph;
 using Oomfi.Platform.Net;
 
@@ -22,6 +21,7 @@ using Vibekit.Nodes.Model;
 using Vibekit.Nodes.Render;
 using Vibekit.Nodes.Schema;
 using Vibekit.Nodes.State;
+using Vibekit.Platform;
 using Vibekit.Platform.Render;
 using Vibekit.Platform.Undo;
 
@@ -67,8 +67,13 @@ namespace Oomfi.Windows;
 /// window-owned gizmo actors, undo wiring, and workspace tabs are bridged
 /// through narrow typed methods on this window instead of leaking Python-era
 /// manager internals back into OomfiApp.
+///
+/// Constructor dependencies are explicit: AppKit (only for generic window
+/// management — opening dialogs and child windows), and the
+/// <c>openProperties</c> action so the "Info" gesture on a node can surface
+/// the Properties window without reaching back through a concrete app shell.
 /// </summary>
-public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
+public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState>
 {
     private static readonly TraceLogger _trace       = TraceLogger.Get("oomfi.nodes.editor");
     private static readonly TraceLogger _windowTrace = TraceLogger.Get("oomfi.nodes.editor.window");
@@ -135,10 +140,16 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     /// </summary>
     public Action<int>? OnGalleryDrop { get; set; }
 
-    public override string  Title => "Nodes";
-    public override string? Icon  => null;
+    private readonly Action _openProperties;
 
-    public NodesWindow(OomfiApp app) : base(app) { }
+    public override string  Title      => "Nodes";
+    public override string? Icon       => null;
+    public override string  StorageKey => "Nodes";
+
+    public NodesWindow(AppKit app, Action openProperties) : base(app)
+    {
+        _openProperties = openProperties;
+    }
 
     // ── Tab management — single reusable widget, state stashed per tab ─────
 
@@ -778,8 +789,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState, OomfiApp>
     private void OnNodeInfo(NodeKey node)
     {
         _trace.TraceEvent("nodes.info.open", $"node={node}");
-        if (App.properties is not null)
-            App.OpenWindow(App.properties);
+        _openProperties();
     }
 
     private void CancelNodeRename(BaseWindow _)
