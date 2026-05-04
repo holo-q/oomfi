@@ -581,7 +581,7 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState>
         }
         else
         {
-            Vector2 avail = ig.GetContentRegionAvail();
+            Vec2 avail = ig.GetContentRegionAvail();
             ig.Dummy(new Vec2(MathF.Max(1.0f, avail.X), MathF.Max(1.0f, avail.Y)));
             DrawEditorOverlay("No workflow loaded", "Connect to ComfyUI or open a workflow to start editing.");
             _pendingGizmoCtx = null;
@@ -592,12 +592,12 @@ public sealed class NodesWindow : BaseWindow<NodesWindowLayoutState>
     private void DrawEditorOverlay(string title, string detail)
     {
         ImDrawListPtr drawList   = ig.GetWindowDrawList();
-        Vector2       windowPos  = ig.GetWindowPos();
-        Vector2       windowSize = ig.GetWindowSize();
+        Vec2       windowPos  = ig.GetWindowPos();
+        Vec2       windowSize = ig.GetWindowSize();
         if (windowSize.X <= 1.0f || windowSize.Y <= 1.0f) return;
 
-        Vector2 titleSize  = ig.CalcTextSize(title);
-        Vector2 detailSize = ig.CalcTextSize(detail);
+        Vec2 titleSize  = ig.CalcTextSize(title);
+        Vec2 detailSize = ig.CalcTextSize(detail);
         float   boxW       = MathF.Min(windowSize.X - 24.0f, MathF.Max(titleSize.X, detailSize.X) + 44.0f);
         float   boxH       = titleSize.Y + detailSize.Y + 30.0f;
         if (boxW <= 1.0f || boxH <= 1.0f) return;

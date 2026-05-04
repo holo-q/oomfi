@@ -1,12 +1,26 @@
 # oomfi
 
-C# port of `../../repositories/oomfi/`. ComfyUI desktop frontend built on
-`vibekit`. Validator project — if oomfi parity holds, vibekit's C# port is
-proven ready for hoho.
+A native ComfyUI workflow editor built on [vibekit](https://github.com/holo-q/vibekit), targeting .NET 10 with Dear ImGui.
 
 > **Read order for new agents.** This README → `git log --oneline -n 40`
 > in this repo → `vibekit/README.md` if you'll touch the platform layer →
 > `Read` files only after that.
+
+## Getting Started
+
+**Prerequisites:** .NET 10 SDK
+
+**Sibling dependency:** oomfi depends on vibekit via path reference. Clone it alongside:
+
+```sh
+git clone https://github.com/holo-q/vibekit ../vibekit
+```
+
+**Build:**
+
+```sh
+dotnet build
+```
 
 ---
 

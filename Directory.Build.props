@@ -47,6 +47,11 @@
     <!-- Ergonomics -->
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AccelerateBuildsInVisualStudio>true</AccelerateBuildsInVisualStudio>
+
+    <!-- NuGet / GitHub publishing metadata -->
+    <RepositoryUrl>https://github.com/holo-q/oomfi</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
 
   <!-- Shared global usings — same alias set as vibekit's Directory.Build.props.

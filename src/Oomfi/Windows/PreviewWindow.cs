@@ -144,9 +144,9 @@ public sealed class PreviewWindow : BaseWindow
 
     private static void GuiEmptyPlaceholder(string text)
     {
-        Vector2 avail = ig.GetContentRegionAvail();
-        Vector2 cur   = ig.GetCursorPos();
-        Vector2 tsz   = ig.CalcTextSize(text);
+        Vec2 avail = ig.GetContentRegionAvail();
+        Vec2 cur   = ig.GetCursorPos();
+        Vec2 tsz   = ig.CalcTextSize(text);
         ig.SetCursorPos(new Vec2(cur.X + (avail.X - tsz.X) * 0.5f,
             cur.Y + (avail.Y - tsz.Y) * 0.5f));
         ig.TextDisabled(text);

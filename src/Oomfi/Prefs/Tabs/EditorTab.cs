@@ -27,8 +27,8 @@ public sealed class EditorTab : IPrefTab
 
     public IReadOnlyList<PrefTabGroup> PrefGroups() =>
     [
-        new(PrefTabGroupKind.Standard, GuiStandard),
-        new(PrefTabGroupKind.Extension, GuiExtensions)
+        new(PrefTabGroupKind.Standard, GUI_Standard),
+        new(PrefTabGroupKind.Extension, GUI_Extensions)
     ];
 
     public void Gui()
@@ -62,99 +62,40 @@ public sealed class EditorTab : IPrefTab
         return true;
     }
 
-    private void GuiStandard()
+    private void GUI_Standard()
     {
         EditorPrefs prefs    = _editor;
         EditorPrefs defaults = new();
 
         if (PrefEditor.BeginTable("editor_standard", 2, PrefEditor.PrefsTableFlags))
         {
+            // TODO can't we pass ref instead of doing the reflection stuff with nameof and target object
             PrefEditor.SetupPrefsTable();
-
             PrefEditor.Section("Grid");
-            CommitLoggedPrefEdit(PrefEditor.RowCheckbox("Snap to Grid",
-                prefs.SnapToGrid, defaults.SnapToGrid, "ed_snap",
-                "Snap nodes to grid"), prefs, nameof(prefs.SnapToGrid));
-            CommitLoggedPrefEdit(PrefEditor.RowFloat("Grid Size",
-                prefs.GridSize, defaults.GridSize, "ed_grid",
-                1f, 4f, 64f, "%.0f",
-                "Grid spacing in pixels"), prefs, nameof(prefs.GridSize));
+            CommitLoggedPrefEdit(PrefEditor.RowCheckbox("Snap to Grid", prefs.SnapToGrid, defaults.SnapToGrid, "ed_snap", "Snap nodes to grid"), prefs, nameof(prefs.SnapToGrid));
+            CommitLoggedPrefEdit(PrefEditor.RowFloat("Grid Size", prefs.GridSize, defaults.GridSize, "ed_grid", 1f, 4f, 64f, "%.0f", "Grid spacing in pixels"), prefs, nameof(prefs.GridSize));
 
             PrefEditor.Section("Appearance");
-            CommitLoggedPrefEdit(PrefEditor.RowFloat("Link Thickness",
-                prefs.LinkThickness, defaults.LinkThickness, "ed_link",
-                0.1f, 0.5f, 5f, "%.1f",
-                "Connection line width"), prefs, nameof(prefs.LinkThickness));
-            CommitLoggedPrefEdit(PrefEditor.RowFloat("Node Rounding",
-                prefs.NodeRounding, defaults.NodeRounding, "ed_round",
-                0.5f, 0f, 20f, "%.1f",
-                "Corner rounding radius"), prefs, nameof(prefs.NodeRounding));
-            CommitLoggedPrefEdit(PrefEditor.RowFloat("Node Border Width",
-                prefs.NodeBorderWidth, defaults.NodeBorderWidth, "ed_border_w",
-                0.1f, 0f, 8f, "%.1f",
-                "Node border stroke thickness"), prefs, nameof(prefs.NodeBorderWidth));
-            CommitLoggedPrefEdit(PrefEditor.RowFloat("Selection Outline Width",
-                prefs.NodeSelectionOutlineWidth, defaults.NodeSelectionOutlineWidth, "ed_sel_outline_w",
-                0.1f, 0f, 12f, "%.1f",
-                "Selected-node ring thickness"), prefs, nameof(prefs.NodeSelectionOutlineWidth));
+            CommitLoggedPrefEdit(PrefEditor.RowFloat("Link Thickness", prefs.LinkThickness, defaults.LinkThickness, "ed_link", 0.1f, 0.5f, 5f, "%.1f", "Connection line width"), prefs, nameof(prefs.LinkThickness));
+            CommitLoggedPrefEdit(PrefEditor.RowFloat("Node Rounding", prefs.NodeRounding, defaults.NodeRounding, "ed_round", 0.5f, 0f, 20f, "%.1f", "Corner rounding radius"), prefs, nameof(prefs.NodeRounding));
+            CommitLoggedPrefEdit(PrefEditor.RowFloat("Node Border Width", prefs.NodeBorderWidth, defaults.NodeBorderWidth, "ed_border_w", 0.1f, 0f, 8f, "%.1f", "Node border stroke thickness"), prefs, nameof(prefs.NodeBorderWidth));
+            CommitLoggedPrefEdit(PrefEditor.RowFloat("Selection Outline Width", prefs.NodeSelectionOutlineWidth, defaults.NodeSelectionOutlineWidth, "ed_sel_outline_w", 0.1f, 0f, 12f, "%.1f", "Selected-node ring thickness"), prefs, nameof(prefs.NodeSelectionOutlineWidth));
 
             PrefEditor.Section("Node Layout");
-            CommitLoggedPrefEdit(PrefEditor.RowFloat("Node Padding X",
-                    prefs.NodePaddingX, defaults.NodePaddingX, "ed_pad_x",
-                    0.5f, 0f, 64f, "%.1f",
-                    "Inner left/right margin between node border and content"),
-                prefs, nameof(prefs.NodePaddingX));
-            CommitLoggedPrefEdit(PrefEditor.RowFloat("Node Padding Y",
-                    prefs.NodePaddingY, defaults.NodePaddingY, "ed_pad_y",
-                    0.5f, 0f, 64f, "%.1f",
-                    "Inner top/bottom margin between node border and content"),
-                prefs, nameof(prefs.NodePaddingY));
-            CommitLoggedPrefEdit(PrefEditor.RowFloat("Item Spacing X",
-                    prefs.NodeItemSpacingX, defaults.NodeItemSpacingX, "ed_item_sp_x",
-                    0.5f, 0f, 40f, "%.1f",
-                    "Horizontal spacing between inline items inside nodes"),
-                prefs, nameof(prefs.NodeItemSpacingX));
-            CommitLoggedPrefEdit(PrefEditor.RowFloat("Item Spacing Y",
-                    prefs.NodeItemSpacingY, defaults.NodeItemSpacingY, "ed_item_sp_y",
-                    0.5f, 0f, 40f, "%.1f",
-                    "Vertical spacing between rows inside nodes"),
-                prefs, nameof(prefs.NodeItemSpacingY));
-            CommitLoggedPrefEdit(PrefEditor.RowFloat("Column Spacing",
-                    prefs.NodeColumnSpacing, defaults.NodeColumnSpacing, "ed_col_sp",
-                    0.5f, 0f, 120f, "%.1f",
-                    "Gap between input and output pin columns"),
-                prefs, nameof(prefs.NodeColumnSpacing));
-            CommitLoggedPrefEdit(PrefEditor.RowFloat("Pin Radius",
-                prefs.PinRadius, defaults.PinRadius, "ed_pin_r",
-                0.25f, 1f, 20f, "%.1f",
-                "Pin marker circle radius"), prefs, nameof(prefs.PinRadius));
-            CommitLoggedPrefEdit(PrefEditor.RowFloat("Pin Label Spacing",
-                prefs.PinSpacing, defaults.PinSpacing, "ed_pin_sp",
-                0.25f, 0f, 20f, "%.1f",
-                "Gap between pin marker and label text"), prefs, nameof(prefs.PinSpacing));
-
+            CommitLoggedPrefEdit(PrefEditor.RowFloat("Node Padding X", prefs.NodePaddingX, defaults.NodePaddingX, "ed_pad_x", 0.5f, 0f, 64f, "%.1f", "Inner left/right margin between node border and content"), prefs, nameof(prefs.NodePaddingX));
+            CommitLoggedPrefEdit(PrefEditor.RowFloat("Node Padding Y", prefs.NodePaddingY, defaults.NodePaddingY, "ed_pad_y", 0.5f, 0f, 64f, "%.1f", "Inner top/bottom margin between node border and content"), prefs, nameof(prefs.NodePaddingY));
+            CommitLoggedPrefEdit(PrefEditor.RowFloat("Item Spacing X", prefs.NodeItemSpacingX, defaults.NodeItemSpacingX, "ed_item_sp_x", 0.5f, 0f, 40f, "%.1f", "Horizontal spacing between inline items inside nodes"), prefs, nameof(prefs.NodeItemSpacingX));
+            CommitLoggedPrefEdit(PrefEditor.RowFloat("Item Spacing Y", prefs.NodeItemSpacingY, defaults.NodeItemSpacingY, "ed_item_sp_y", 0.5f, 0f, 40f, "%.1f", "Vertical spacing between rows inside nodes"), prefs, nameof(prefs.NodeItemSpacingY));
+            CommitLoggedPrefEdit(PrefEditor.RowFloat("Column Spacing", prefs.NodeColumnSpacing, defaults.NodeColumnSpacing, "ed_col_sp", 0.5f, 0f, 120f, "%.1f", "Gap between input and output pin columns"), prefs, nameof(prefs.NodeColumnSpacing));
+            CommitLoggedPrefEdit(PrefEditor.RowFloat("Pin Radius", prefs.PinRadius, defaults.PinRadius, "ed_pin_r", 0.25f, 1f, 20f, "%.1f", "Pin marker circle radius"), prefs, nameof(prefs.PinRadius));
+            CommitLoggedPrefEdit(PrefEditor.RowFloat("Pin Label Spacing", prefs.PinSpacing, defaults.PinSpacing, "ed_pin_sp", 0.25f, 0f, 20f, "%.1f", "Gap between pin marker and label text"), prefs, nameof(prefs.PinSpacing));
             PrefEditor.Section("Header Layout");
-            CommitLoggedPrefEdit(PrefEditor.RowFloat("Header Title Y",
-                    prefs.NodeHeaderTitleOffsetY, defaults.NodeHeaderTitleOffsetY, "ed_hdr_y",
-                    0.25f, -10f, 20f, "%.1f",
-                    "Vertical offset for node title text inside the header"),
-                prefs, nameof(prefs.NodeHeaderTitleOffsetY));
-            CommitLoggedPrefEdit(PrefEditor.RowFloat("Header Body Gap",
-                    prefs.NodeHeaderBodySpacing, defaults.NodeHeaderBodySpacing, "ed_hdr_gap",
-                    0.25f, 0f, 20f, "%.1f",
-                    "Gap below header before first body row"),
-                prefs, nameof(prefs.NodeHeaderBodySpacing));
-            CommitLoggedPrefEdit(PrefEditor.RowFloat("Header Bottom Extra",
-                    prefs.NodeHeaderBottomPadding, defaults.NodeHeaderBottomPadding, "ed_hdr_pad_b",
-                    0.25f, 0f, 20f, "%.1f",
-                    "Extra bottom header padding added on top of Node Padding Y"),
-                prefs, nameof(prefs.NodeHeaderBottomPadding));
+            CommitLoggedPrefEdit(PrefEditor.RowFloat("Header Title Y", prefs.NodeHeaderTitleOffsetY, defaults.NodeHeaderTitleOffsetY, "ed_hdr_y", 0.25f, -10f, 20f, "%.1f", "Vertical offset for node title text inside the header"), prefs, nameof(prefs.NodeHeaderTitleOffsetY));
+            CommitLoggedPrefEdit(PrefEditor.RowFloat("Header Body Gap", prefs.NodeHeaderBodySpacing, defaults.NodeHeaderBodySpacing, "ed_hdr_gap", 0.25f, 0f, 20f, "%.1f", "Gap below header before first body row"), prefs, nameof(prefs.NodeHeaderBodySpacing));
+            CommitLoggedPrefEdit(PrefEditor.RowFloat("Header Bottom Extra", prefs.NodeHeaderBottomPadding, defaults.NodeHeaderBottomPadding, "ed_hdr_pad_b", 0.25f, 0f, 20f, "%.1f", "Extra bottom header padding added on top of Node Padding Y"), prefs, nameof(prefs.NodeHeaderBottomPadding));
 
             PrefEditor.Section("Features");
-            CommitLoggedPrefEdit(PrefEditor.RowCheckbox("Minimap",
-                prefs.Minimap, defaults.Minimap, "ed_minimap",
-                "Show navigation minimap"), prefs, nameof(prefs.Minimap));
-
+            CommitLoggedPrefEdit(PrefEditor.RowCheckbox("Minimap", prefs.Minimap, defaults.Minimap, "ed_minimap", "Show navigation minimap"), prefs, nameof(prefs.Minimap));
             PrefEditor.Section("Canvas Input");
             // TODO[integration]: CANVAS_PAN_BUTTON_BINDING_VALUES / _LABELS
             // + row_toggle_set live in Vibekit.Widgets.Canvas. Wiring pending.
@@ -170,7 +111,7 @@ public sealed class EditorTab : IPrefTab
         }
     }
 
-    private void GuiExtensions()
+    private void GUI_Extensions()
     {
         EditorPrefs prefs          = _editor;
         EditorPrefs defaults       = new();
@@ -190,9 +131,7 @@ public sealed class EditorTab : IPrefTab
                 return Array.IndexOf(modifierValues, value) is var i && i >= 0 ? i : fallback;
             }
 
-            CommitLoggedPrefEdit(
-                PrefEditor.RowCombo(
-                    "New Tab Modifier",
+            CommitLoggedPrefEdit(PrefEditor.RowCombo("New Tab Modifier",
                     CurrentIndex(prefs.DropNewTabModifier, 1),
                     modifierLabels,
                     Array.IndexOf(modifierValues, defaults.DropNewTabModifier),

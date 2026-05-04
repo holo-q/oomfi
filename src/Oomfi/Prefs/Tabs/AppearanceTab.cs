@@ -134,8 +134,8 @@ public sealed class AppearanceTab : IPrefTab
             mode,
             false));
         ImDrawListPtr draw    = ig.GetWindowDrawList();
-        Vector2       pos     = ig.GetCursorScreenPos();
-        Vector2       size    = new(84, 34);
+        Vec2       pos     = ig.GetCursorScreenPos();
+        Vec2       size    = new(84, 34);
         bool           clicked = ig.InvisibleButton($"##{uid}", size);
 
         float xmin    = pos.X;
@@ -146,14 +146,14 @@ public sealed class AppearanceTab : IPrefTab
         float headerY = ymin + 8f;
         float accentY = ymin + size.Y * 0.52f;
 
-        draw.AddRectFilled(pos, new Vector2(xmax, ymax), Color(palette[PaletteSlot.BgChild]), 8f);
-        draw.AddRectFilled(new Vector2(xmin + 4f, ymin + 4f), new Vector2(mid - 2f, ymax - 4f), Color(palette[PaletteSlot.BgFrame]), 5f);
-        draw.AddRectFilled(new Vector2(mid + 2f, ymin + 4f), new Vector2(xmax - 4f, ymax - 4f), Color(palette[PaletteSlot.Accent]), 5f);
-        draw.AddRectFilled(new Vector2(xmin + 9f, headerY), new Vector2(mid - 9f, headerY + 4f), Color(palette[PaletteSlot.Text]), 2f);
-        draw.AddRectFilled(new Vector2(xmin + 9f, accentY), new Vector2(mid - 16f, accentY + 3f), Color(palette[PaletteSlot.Text]), 1.5f);
+        draw.AddRectFilled(pos, new Vec2(xmax, ymax), Color(palette[PaletteSlot.BgChild]), 8f);
+        draw.AddRectFilled(new Vec2(xmin + 4f, ymin + 4f), new Vec2(mid - 2f, ymax - 4f), Color(palette[PaletteSlot.BgFrame]), 5f);
+        draw.AddRectFilled(new Vec2(mid + 2f, ymin + 4f), new Vec2(xmax - 4f, ymax - 4f), Color(palette[PaletteSlot.Accent]), 5f);
+        draw.AddRectFilled(new Vec2(xmin + 9f, headerY), new Vec2(mid - 9f, headerY + 4f), Color(palette[PaletteSlot.Text]), 2f);
+        draw.AddRectFilled(new Vec2(xmin + 9f, accentY), new Vec2(mid - 16f, accentY + 3f), Color(palette[PaletteSlot.Text]), 1.5f);
 
         Vec4 border = selected ? palette[PaletteSlot.Accent] : palette[PaletteSlot.Border];
-        draw.AddRect(pos, new Vector2(xmax, ymax), Color(border), 8f, ImDrawFlags.None, selected ? 2f : 1f);
+        draw.AddRect(pos, new Vec2(xmax, ymax), Color(border), 8f, ImDrawFlags.None, selected ? 2f : 1f);
         if (ig.IsItemHovered())
             PrefEditor.Tooltip($"{label} palette preview");
         return clicked;
